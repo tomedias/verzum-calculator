@@ -33,11 +33,13 @@ export function defaultSettings(data) {
   // Biologist: missions from..to (positions in extra.biology, both included), items already handed in for the first,
   // and whether time removers are used and the biologist event is on. Elixirs are always used: with one a hand-in never fails.
   const bio = { from: 0, to: data.extra.biology.length - 1, done: 0, timer: true, event: false };
+  // Crafting: the materials one try takes ([name, quantity]), the Yang fee per try, the success chance and how many to make.
+  const craft = { rows: [], yang: 0, chance: 1, count: 1 };
   return {
     v: 1,
     over: {},          // prices changed in this browser only, on top of the shared ones
     localCfg: false,   // true when rules or recipes were changed in this browser only
-    ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount, bio },
+    ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount, bio, craft },
     prices: d.prices,
     gaya: d.gaya,
     rules: d.rules,
@@ -78,6 +80,14 @@ export function mergeSettings(current, saved, data) {
       db.to = isFinite(+sb.to) ? pos(sb.to) : last;
       db.done = Math.max(Math.floor(+sb.done) || 0, 0);
       for (const k of ["timer", "event"]) if (typeof sb[k] === "boolean") db[k] = sb[k];
+    }
+    const sc = saved.ext.craft, dc = d.ext.craft;
+    state.ext.craft = dc;
+    if (sc && typeof sc === "object") {
+      if (Array.isArray(sc.rows)) dc.rows = sc.rows.filter(r => Array.isArray(r) && typeof r[0] === "string" && isFinite(+r[1]) && +r[1] >= 0).map(r => [r[0], +r[1]]);
+      if (isFinite(+sc.yang) && +sc.yang >= 0) dc.yang = +sc.yang;
+      if (+sc.chance > 0 && +sc.chance <= 1) dc.chance = +sc.chance;
+      if (isFinite(+sc.count) && +sc.count >= 0) dc.count = Math.floor(+sc.count);
     }
   }
   if (saved.prices) for (const m of data.allm) if (isFinite(+saved.prices[m])) state.prices[m] = +saved.prices[m];
