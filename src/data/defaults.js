@@ -50,7 +50,11 @@ export const xmats = [
   "Zen bean",
   "Horse medal",
   "Horse medal (Advanced)",
-  "Horse medal (Professional)"
+  "Horse medal (Professional)",
+  "Researcher's elixir",
+  "Biologist time remover",
+  "Fortified researcher's elixir",
+  "Fortified biologist time remover"
 ];
 
 // The five upgrade scrolls, in the order the maths uses them.
@@ -456,5 +460,21 @@ export const extra = {
       {"name": "Elemental Power", "unlock": 25, "bonus": "Strength against all elements", "levels": [{"value": "1%", "yang": 150000000.0, "items": [["Companion skill book (Legendary)", 2], ["Flame stone", 1], ["Ice flame stone", 1]]}, {"value": "2%", "yang": 50000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 25], ["Demon's ashes", 4], ["Dragon Claw and Scale", 4]]}, {"value": "3%", "yang": 50000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 25], ["Demon's ashes", 4], ["Dragon Claw and Scale", 4]]}, {"value": "4%", "yang": 60000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 30], ["Demon's ashes", 5], ["Dragon Claw and Scale", 5]]}, {"value": "5%", "yang": 60000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 30], ["Demon's ashes", 5], ["Dragon Claw and Scale", 5]]}, {"value": "6%", "yang": 60000000.0, "items": [["Companion skill book (Legendary)", 2], ["Ruby Gemstone", 30], ["Demon's ashes", 5], ["Dragon Claw and Scale", 5]]}, {"value": "7%", "yang": 70000000.0, "items": [["Companion skill book (Legendary)", 2], ["Ruby Gemstone", 30], ["Gold yarn", 4], ["Flame stone", 2], ["Ice flame stone", 2]]}, {"value": "8%", "yang": 70000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 30], ["Gold yarn", 4], ["Flame stone", 2], ["Ice flame stone", 2]]}, {"value": "9%", "yang": 85000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 40], ["Gold yarn", 4], ["Flame stone", 4], ["Ice flame stone", 4]]}, {"value": "10%", "yang": 100000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 50], ["Gold yarn", 5], ["Flame stone", 5], ["Ice flame stone", 5]]}]},
       {"name": "Critical Damage", "unlock": 30, "bonus": "Critical attack bonus", "levels": [{"value": "1%", "yang": 250000000.0, "items": [["Companion skill book (Legendary)", 3], ["Flame stone", 2], ["Ice flame stone", 2]]}, {"value": "2%", "yang": 65000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 30], ["Demon's ashes", 5], ["Dragon Claw and Scale", 5]]}, {"value": "3%", "yang": 65000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 30], ["Demon's ashes", 5], ["Dragon Claw and Scale", 5]]}, {"value": "4%", "yang": 80000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 40], ["Demon's ashes", 6], ["Dragon Claw and Scale", 6]]}, {"value": "5%", "yang": 80000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 40], ["Demon's ashes", 6], ["Dragon Claw and Scale", 6]]}, {"value": "6%", "yang": 80000000.0, "items": [["Companion skill book (Legendary)", 2], ["Ruby Gemstone", 40], ["Demon's ashes", 6], ["Dragon Claw and Scale", 6]]}, {"value": "7%", "yang": 90000000.0, "items": [["Companion skill book (Legendary)", 2], ["Ruby Gemstone", 40], ["Gold yarn", 5], ["Flame stone", 3], ["Ice flame stone", 3]]}, {"value": "8%", "yang": 90000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 40], ["Gold yarn", 5], ["Flame stone", 3], ["Ice flame stone", 3]]}, {"value": "9%", "yang": 110000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 50], ["Gold yarn", 6], ["Flame stone", 5], ["Ice flame stone", 5]]}, {"value": "10%", "yang": 140000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 65], ["Gold yarn", 7], ["Flame stone", 7], ["Ice flame stone", 7]]}]}
     ]
-  }
+  },
+  "biology": [
+    {"npc": "bio", "level": 30, "item": "Orc tooth", "count": 10, "cd": 0, "offers": [{"yang": 50000, "items": [["Emerald Gemstone", 1]]}, {"yang": 50000, "items": [["Citrine Gemstone", 1]]}], "reward": ["Movement Speed +10%", "Strength against monsters +3%"]},
+    {"npc": "bio", "level": 40, "item": "Curse book", "count": 15, "cd": 10, "offers": [{"yang": 50000, "items": [["Emerald Gemstone", 1]]}, {"yang": 50000, "items": [["Citrine Gemstone", 1]]}], "reward": ["Attack Speed +5%", "Strength against Metin stones +3%"]},
+    {"npc": "bio", "level": 50, "item": "Demon's keepsake", "count": 15, "cd": 20, "offers": [{"yang": 50000, "items": [["Citrine Gemstone", 2]]}], "reward": ["Defence +60", "Strength against bosses +3%"]},
+    {"npc": "bio", "level": 60, "item": "Ice marble", "count": 20, "cd": 30, "offers": [{"yang": 100000, "items": [["Citrine Gemstone", 3]]}], "reward": ["Attack Value +50"]},
+    {"npc": "bio", "level": 70, "item": "Zelkova branch", "count": 25, "cd": 30, "offers": [{"yang": 100000, "items": [["Amber Gemstone", 3]]}], "reward": ["Defense against monsters +10%", "Strength against monsters +3%"]},
+    {"npc": "bio", "level": 80, "item": "Tugyi's tablet", "count": 30, "cd": 30, "offers": [{"yang": 100000, "items": [["Amber Gemstone", 4]]}], "reward": ["Attack Value +10%"]},
+    {"npc": "bio", "level": 85, "item": "Red ghost tree branch", "count": 40, "cd": 60, "offers": [{"yang": 200000, "items": [["Amber Gemstone", 4]]}], "reward": ["Defense against all races +10%", "Strength against Metin stones +3%"]},
+    {"npc": "bio", "level": 90, "item": "Leaders' notes", "count": 50, "cd": 60, "offers": [{"yang": 200000, "items": [["Amber Gemstone", 5]]}], "reward": ["Strength against all races +8%", "Strength against bosses +3%"]},
+    {"npc": "seon", "level": 92, "item": "Jewel of Resentment", "count": 15, "cd": 120, "offers": [{"yang": 500000, "items": [["Amber Gemstone", 7]]}], "reward": ["Max. HP +1000", "Attack Value +50"]},
+    {"npc": "seon", "level": 94, "item": "Jewels of Wisdom", "count": 20, "cd": 180, "offers": [{"yang": 500000, "items": [["Ruby Gemstone", 5]]}], "reward": ["Max. HP +1000", "Attack Value +60"]},
+    {"npc": "seon", "level": 96, "item": "Gnoll Armour", "count": 25, "cd": 180, "offers": [{"yang": 1500000, "items": [["Ruby Gemstone", 7]]}], "reward": ["Strength in dungeons +5%"]},
+    {"npc": "seon", "level": 98, "item": "Triton Scale", "count": 30, "cd": 180, "offers": [{"yang": 1500000, "items": [["Ruby Gemstone", 7]]}], "reward": ["Strength against Razador and Nemere +20%"]},
+    {"npc": "seon", "level": 100, "item": "Scorched emerald", "count": 35, "cd": 240, "offers": [{"yang": 3500000, "items": [["Ruby Gemstone", 9]]}], "reward": ["Strength against Metin stones +5%", "Strong against Half Humans +5%"]},
+    {"npc": "seon", "level": 102, "item": "Frozen emerald", "count": 40, "cd": 240, "offers": [{"yang": 3500000, "items": [["Ruby Gemstone", 9]]}], "reward": ["Strength against bosses +5%", "Defense against Half-humans +5%"]}
+  ]
 };

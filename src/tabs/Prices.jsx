@@ -7,7 +7,7 @@ import CommitInput from "../components/CommitInput.jsx";
 import { useT, Rich } from "../i18n/index.jsx";
 import { useName } from "../i18n/index.jsx";
 
-function PriceRow({ id, name, label, value }) {
+export function PriceRow({ id, name, label, value }) {
   const t = useT();
   const [bad, setBad] = useState(false);
   const commit = text => {

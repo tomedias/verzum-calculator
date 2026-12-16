@@ -30,11 +30,14 @@ export function defaultSettings(data) {
   data.extra.skins.forEach((_, i) => (skins[i] = [false, false]));
   const M = data.extra.mount, mount = { lv: [1, 1], skills: {} };   // evolutions follow from the levels, so they are not stored
   M.skills.forEach((_, i) => (mount.skills[i] = [0, 0]));
+  // Biologist: missions from..to (positions in extra.biology, both included), items already handed in for the first,
+  // the success chance in percent without and with an elixir, and whether elixirs and time removers are used.
+  const bio = { from: 0, to: data.extra.biology.length - 1, done: 0, chance: { bio: [50, 80], seon: [50, 80] }, elixir: true, timer: true, event: false };
   return {
     v: 1,
     over: {},          // prices changed in this browser only, on top of the shared ones
     localCfg: false,   // true when rules or recipes were changed in this browser only
-    ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount },
+    ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount, bio },
     prices: d.prices,
     gaya: d.gaya,
     rules: d.rules,
@@ -66,6 +69,16 @@ export function mergeSettings(current, saved, data) {
     if (sm && typeof sm === "object") {
       if (Array.isArray(sm.lv)) dm.lv = [0, 1].map(i => (+sm.lv[i] >= 1 && +sm.lv[i] <= 30 ? Math.floor(+sm.lv[i]) : 1));
       if (sm.skills) for (const i in dm.skills) if (Array.isArray(sm.skills[i])) dm.skills[i] = sm.skills[i].slice(0, 2);
+    }
+    const sb = saved.ext.bio, db = d.ext.bio, last = db.to;
+    state.ext.bio = db;
+    if (sb && typeof sb === "object") {
+      const pos = v => Math.min(Math.max(Math.floor(+v) || 0, 0), last);
+      db.from = pos(sb.from);
+      db.to = isFinite(+sb.to) ? pos(sb.to) : last;
+      db.done = Math.max(Math.floor(+sb.done) || 0, 0);
+      for (const k of ["bio", "seon"]) if (sb.chance && Array.isArray(sb.chance[k])) db.chance[k] = [0, 1].map(i => (+sb.chance[k][i] > 0 && +sb.chance[k][i] <= 100 ? +sb.chance[k][i] : db.chance[k][i]));
+      for (const k of ["elixir", "timer", "event"]) if (typeof sb[k] === "boolean") db[k] = sb[k];
     }
   }
   if (saved.prices) for (const m of data.allm) if (isFinite(+saved.prices[m])) state.prices[m] = +saved.prices[m];
