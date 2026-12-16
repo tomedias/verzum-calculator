@@ -219,5 +219,19 @@ export const icons = {
   "Researcher's elixir": [15, 10, 32],
   "Biologist time remover": [16, 10, 32],
   "Fortified researcher's elixir": [17, 10, 32],
-  "Fortified biologist time remover": [18, 10, 32]
+  "Fortified biologist time remover": [18, 10, 32],
+  "Orc tooth": [0, 11, 32],
+  "Curse book": [1, 11, 32],
+  "Demon's keepsake": [2, 11, 32],
+  "Ice marble": [3, 11, 32],
+  "Zelkova branch": [4, 11, 32],
+  "Tugyi's tablet": [5, 11, 32],
+  "Red ghost tree branch": [6, 11, 32],
+  "Leaders' notes": [7, 11, 32],
+  "Jewel of Resentment": [8, 11, 32],
+  "Jewels of Wisdom": [9, 11, 32],
+  "Gnoll Armour": [10, 11, 32],
+  "Triton Scale": [11, 11, 32],
+  "Scorched emerald": [12, 11, 32],
+  "Frozen emerald": [13, 11, 32]
 };

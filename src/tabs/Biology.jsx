@@ -4,6 +4,7 @@ import { missionPlan, dhm, TOOLS } from "../lib/biology.js";
 import { qty } from "../lib/format.js";
 import Yang from "../components/Yang.jsx";
 import Chips from "../components/Chips.jsx";
+import Icon from "../components/Icon.jsx";
 import Bill from "../components/Bill.jsx";
 import CommitInput from "../components/CommitInput.jsx";
 import { PriceRow } from "./Prices.jsx";
@@ -43,7 +44,7 @@ export default function Biology() {
     return (
       <tr key={i} className={on ? "" : "row-off"}>
         <td>
-          <b>{label(m)}</b>
+          <span className="name"><Icon name={m.item} size={26} /><b>{label(m)}</b></span>
           <span className="sub" style={{ whiteSpace: "normal" }}>{m.reward.map(n).join(", ")}</span>
         </td>
         <td><Chips items={[["Yang", P.offer.yang], ...P.offer.items]} /></td>
