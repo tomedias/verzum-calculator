@@ -31,8 +31,8 @@ export function defaultSettings(data) {
   const M = data.extra.mount, mount = { lv: [1, 1], skills: {} };   // evolutions follow from the levels, so they are not stored
   M.skills.forEach((_, i) => (mount.skills[i] = [0, 0]));
   // Biologist: missions from..to (positions in extra.biology, both included), items already handed in for the first,
-  // the success chance in percent without and with an elixir, and whether elixirs and time removers are used.
-  const bio = { from: 0, to: data.extra.biology.length - 1, done: 0, chance: { bio: [50, 80], seon: [50, 80] }, elixir: true, timer: true, event: false };
+  // and whether time removers are used and the biologist event is on. Elixirs are always used: with one a hand-in never fails.
+  const bio = { from: 0, to: data.extra.biology.length - 1, done: 0, timer: true, event: false };
   return {
     v: 1,
     over: {},          // prices changed in this browser only, on top of the shared ones
@@ -77,8 +77,7 @@ export function mergeSettings(current, saved, data) {
       db.from = pos(sb.from);
       db.to = isFinite(+sb.to) ? pos(sb.to) : last;
       db.done = Math.max(Math.floor(+sb.done) || 0, 0);
-      for (const k of ["bio", "seon"]) if (sb.chance && Array.isArray(sb.chance[k])) db.chance[k] = [0, 1].map(i => (+sb.chance[k][i] > 0 && +sb.chance[k][i] <= 100 ? +sb.chance[k][i] : db.chance[k][i]));
-      for (const k of ["elixir", "timer", "event"]) if (typeof sb[k] === "boolean") db[k] = sb[k];
+      for (const k of ["timer", "event"]) if (typeof sb[k] === "boolean") db[k] = sb[k];
     }
   }
   if (saved.prices) for (const m of data.allm) if (isFinite(+saved.prices[m])) state.prices[m] = +saved.prices[m];

@@ -32,7 +32,7 @@ export default function Biology() {
   let minutes = 0, tries = 0;
   const rows = B.map((m, i) => {
     const on = i >= from && i <= to;
-    const P = missionPlan(m, { done: i === from ? E.done : 0, chance: E.chance[m.npc].map(c => c / 100), elixir: E.elixir, timer: E.timer, event: E.event }, px);
+    const P = missionPlan(m, { done: i === from ? E.done : 0, timer: E.timer, event: E.event }, px);
     if (on) { lines.push(...P.lines); minutes += P.minutes; tries += P.tries; }
     const tool = (x, count) => (
       <>
@@ -48,7 +48,7 @@ export default function Biology() {
         </td>
         <td><Chips items={[["Yang", P.offer.yang], ...P.offer.items]} /></td>
         <td className="num">{qty(P.tries)}</td>
-        <td className="num">{E.elixir ? tool(P.elixir, P.tries) : <span className="mute">-</span>}</td>
+        <td className="num">{tool(P.elixir, P.tries)}</td>
         <td className="num">{E.timer ? tool(P.timer, P.waits) : <span className="mute">-</span>}</td>
         <td className="num">{time(P.minutes)}</td>
         <td className="num"><Yang n={bill(P.lines, px).total} /></td>
@@ -66,10 +66,6 @@ export default function Biology() {
       <input type="checkbox" id={"bio-" + key} checked={E[key]} onChange={ev => update(s => { s.ext.bio[key] = ev.target.checked; })} />
       {text}
     </label>
-  );
-  const chanceInput = (npc, k, aria) => (
-    <CommitInput className="fld" style={{ width: 70 }} id={`bio-chance-${npc}-${k}`} inputMode="decimal" aria-label={aria} value={E.chance[npc][k]}
-      onCommit={text => { const v = parseFloat(String(text).replace(",", ".")); if (v > 0 && v <= 100) update(s => { s.ext.bio.chance[npc][k] = v; }); }} />
   );
   const doneMax = B[from].count;
 
@@ -94,29 +90,11 @@ export default function Biology() {
                       <span className="mute"> / {doneMax}</span>
                     </td>
                   </tr>
-                  <tr><td><b>{t("bio.skip")}</b></td><td style={{ display: "grid", gap: 6 }}>{check("elixir", t("bio.useElixir"))}{check("timer", t("bio.useTimer"))}{check("event", t("bio.event"))}</td></tr>
+                  <tr><td><b>{t("bio.skip")}</b></td><td style={{ display: "grid", gap: 6 }}>{check("timer", t("bio.useTimer"))}{check("event", t("bio.event"))}</td></tr>
                 </tbody>
               </table>
             </div>
             {to < from && <p className="pad miss" style={help}>{t("bio.toBelow")}</p>}
-          </section>
-          <section className="card">
-            <h2>{t("bio.chance")}</h2>
-            <p className="pad mute" style={help}>{t("bio.chanceHelp")}</p>
-            <div className="scrollx">
-              <table id="bio-chance">
-                <thead><tr><th></th><th>{t("bio.noElixir")}</th><th>{t("bio.withElixir")}</th></tr></thead>
-                <tbody>
-                  {["bio", "seon"].map(npc => (
-                    <tr key={npc}>
-                      <td><b>{t("bio.npc." + npc)}</b></td>
-                      <td>{chanceInput(npc, 0, t("bio.npc." + npc) + ": " + t("bio.noElixir"))} %</td>
-                      <td>{chanceInput(npc, 1, t("bio.npc." + npc) + ": " + t("bio.withElixir"))} %</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </section>
           <section className="card">
             <h2>{t("bio.prices")}</h2>

@@ -1,8 +1,8 @@
 // Biologist missions: what finishing them costs when the waiting is skipped. Pure functions, no React and no DOM.
 //
-// Every hand-in uses up one research item, whether it succeeds or not, and starts a cooldown before the next one.
-// With a success chance p, finishing n items takes n / p hand-ins on average. An elixir raises p for one hand-in;
-// a time remover ends one cooldown, so skipping all the waiting takes one remover per hand-in except the last.
+// With an elixir a hand-in always succeeds, so a mission of n items is n hand-ins and n elixirs. Every hand-in
+// starts a cooldown before the next one; a time remover ends one, so skipping all the waiting takes one remover
+// per hand-in except the last.
 
 export const RUBY = "Ruby Gemstone";
 export const FORTIFY_YANG = 1000000;   // the biologist shop makes a fortified elixir or remover from 3 normal ones, 3 rubies and 1kk
@@ -27,21 +27,18 @@ export function oneOf(name, makeFrom, px) {
 // The cheapest shop offer for a research item. Offers are { yang, items }.
 export const cheapestOffer = (offers, px) => offers.slice().sort((a, b) => lineCost(a, px) - lineCost(b, px))[0];
 
-// One mission. opt: { done, chance: [without, with elixir] as fractions, elixir, timer, event }.
-// Returns the expected hand-ins, the bill lines and the waiting time (minutes) the removers skip or that is left.
+// One mission. opt: { done, timer, event }.
+// Returns the hand-ins, the bill lines and the waiting time (minutes) the removers skip or that is left.
 export function missionPlan(m, opt, px) {
   const tools = TOOLS[m.npc], from = tools.from || {};
-  const p = Math.min(Math.max(opt.elixir ? opt.chance[1] : opt.chance[0], 0.01), 1);
-  const left = Math.max(m.count - (opt.done || 0), 0);
-  const tries = left / p;
+  const tries = Math.max(m.count - (opt.done || 0), 0);
   const waits = m.cd && tries > 0 ? Math.max(tries - 1, 0) : 0;
   const cd = m.npc === "bio" && opt.event ? m.cd / 2 : m.cd;
   const offer = cheapestOffer(m.offers, px);
   const elixir = oneOf(tools.elixir, from.elixir, px), timer = oneOf(tools.timer, from.timer, px);
-  const lines = [{ ...offer, mult: tries }];
-  if (opt.elixir) lines.push({ ...elixir, mult: tries });
+  const lines = [{ ...offer, mult: tries }, { ...elixir, mult: tries }];
   if (opt.timer) lines.push({ ...timer, mult: waits });
-  return { left, tries, waits, minutes: waits * cd, offer, elixir, timer, lines };
+  return { tries, waits, minutes: waits * cd, offer, elixir, timer, lines };
 }
 
 // 4530 minutes -> [3, 3, 30]: days, hours, minutes.
