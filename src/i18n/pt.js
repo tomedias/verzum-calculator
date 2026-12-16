@@ -259,7 +259,7 @@ export default {
   "pas.title": "Passivas",
   "pas.intro": "Livros necessários para subir cada habilidade passiva. A cana de pesca e a picareta estão na lista de itens do separador Calculadora, em Ferramentas.",
   "pas.skills": "Habilidades passivas",
-  "pas.help": "Leituras necessárias: 20 até M1, 55 até G1, 155 até P. Cada leitura usa um livro, uma Leitura Concentrada e um Pergaminho do Exorcismo, por isso nenhuma leitura falha. Guerreiro Valente, Guerreiro do Deus Dragão e Campeão das Masmorras usam as versões passivas dos dois auxiliares; Liderança usa as normais. Os auxiliares passivos e os livros são fabricados, não comprados: as receitas estão em <a>Pergaminhos e regras</a>, e é usada a receita mais barata.",
+  "pas.help": "Leituras necessárias: 20 até M1, 55 até G1, 155 até P. Cada leitura usa um livro, um Conselho do Eremita e um Pergaminho do Exorcismo, por isso nenhuma leitura falha. Guerreiro Corajoso, Guerreiro do Deus Dragão e Campeão das Masmorras usam as versões passivas dos dois auxiliares; Liderança usa as normais. Os auxiliares passivos e os livros são fabricados, não comprados: as receitas estão em <a>Pergaminhos e regras</a>, e é usada a receita mais barata.",
   "pas.perRead": "Necessário por leitura",
   "pas.madeFrom": "Feito com",
   "pas.book": "Livro: {grade}",
@@ -306,7 +306,7 @@ export default {
   "crafted.bookM1": "Livro passivo, até M1",
   "crafted.bookG1": "Livro passivo, Mestre até G1",
   "crafted.bookP": "Livro passivo, Grande Mestre até P",
-  "crafted.profBook": "Livro do Pescador ou Guia de Mineração",
+  "crafted.profBook": "Livro do Pescador ou Livro de Garimpar",
 
   "rule.bless": "Preço do Pergaminho da Bênção (Yang)",
   "rule.warMax": "O Pergaminho da Guerra funciona em melhorias até +",
