@@ -3,3 +3,4 @@ dist
 *.bat
 *.txt
 *.sql
+scripts/out

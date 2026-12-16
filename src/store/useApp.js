@@ -24,12 +24,15 @@ export const useApp = create((set, get) => {
   // A message in the database strip, kept as a key from the i18n files so it follows the language.
   const note = (key, vars, bad) => patchDb({ note: { key, vars, bad: !!bad } });
   const shared = () => DB_ON && get().db.status === "ok";
+  // Changes reach the database only for an editor who has switched admin mode on (top right).
+  // Otherwise every change stays in this browser.
+  const live = () => shared() && get().db.editor && get().db.adminMode;
 
   function setSession(j) {
     const old = get().db.session;
     const session = j ? { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000, email: (j.user && j.user.email) || (old && old.email) || "" } : null;
     try { if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
-    patchDb(session ? { session } : { session: null, editor: false, admin: false });
+    patchDb(session ? { session } : { session: null, editor: false, admin: false, adminMode: false });
     return session;
   }
   // The current session, renewed first when it is about to run out.
@@ -42,10 +45,10 @@ export const useApp = create((set, get) => {
   async function upsert(table, rows, key, keepExisting) {
     return dbUpsert(table, rows, key, await freshSession(), keepExisting);
   }
-  // After a rule or recipe change: editors save it for everyone, others keep it in this browser.
+  // After a rule or recipe change: in admin mode it is saved for everyone, otherwise it stays in this browser.
   function shareConfig(which) {
     if (!shared()) return;
-    if (!get().db.editor) { get().update(s => { s.localCfg = true; }); return; }
+    if (!live()) { get().update(s => { s.localCfg = true; }); return; }
     const s = get().settings;
     const row = which === "rules" ? { key: "rules", value: { rules: s.rules, thr: s.thr } } : { key: "recipes", value: s.recipes };
     upsert("vz_settings", [row], "key")
@@ -56,7 +59,8 @@ export const useApp = create((set, get) => {
   return {
     data: data0,                                                        // items, materials, pet and passive data
     settings: mergeSettings(defaultSettings(data0), read(KEY), data0),  // everything the user can change
-    db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, admin: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
+    // adminMode always starts off: it has to be switched on again after every reload.
+    db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, admin: false, adminMode: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
     lang: firstLanguage(),
 
     setLang(lang) {
@@ -80,10 +84,10 @@ export const useApp = create((set, get) => {
         if (p.picks[level] === scroll) delete p.picks[level]; else p.picks[level] = scroll;
       });
     },
-    // An admin changed a "fails until guaranteed" number: it is saved for everyone. 0 removes the number.
+    // An admin in admin mode changed a "fails until guaranteed" number: it is saved for everyone. 0 removes the number.
     // Everyone else's numbers are temporary and never reach the store (see Calculator.jsx).
     savePity(item, level, n) {
-      if (!shared() || !get().db.admin) return;
+      if (!live() || !get().db.admin) return;
       const before = (get().data.pity[item] || {})[level];
       if (n >= 1 ? before === n : before === undefined) return;
       const show = value => set(s => {
@@ -101,12 +105,12 @@ export const useApp = create((set, get) => {
         .catch(e => { show(before); note("db.note.pityFailed", { ...vars, error: e.message }, true); });
     },
     setPrice(name, value) {
-      const isShared = shared(), editor = get().db.editor;
+      const isShared = shared(), writes = live();
       get().update(s => {
         if (name === "Gaya") s.gaya = value; else s.prices[name] = value;
-        if (isShared) { if (editor) delete s.over[name]; else s.over[name] = value; }
+        if (isShared) { if (writes) delete s.over[name]; else s.over[name] = value; }
       });
-      if (!isShared || !editor) return;
+      if (!writes) return;
       upsert("vz_prices", [{ name: name === "Gaya" ? GAYA_ROW : name, price: value }], "name")
         .then(() => note("db.note.savedPrice", { name }))
         .catch(e => { get().update(s => { s.over[name] = value; }); note("db.note.priceFailed", { name, error: e.message }, true); });
@@ -131,6 +135,12 @@ export const useApp = create((set, get) => {
     },
 
     // ----- shared database
+    // The switch at the top right. Only editors can turn it on; signing out or losing editor rights turns it off.
+    setAdminMode(on) {
+      const adminMode = !!on && shared() && get().db.editor;
+      if (adminMode === get().db.adminMode) return;
+      patchDb({ adminMode, note: { key: adminMode ? "db.note.adminOn" : "db.note.adminOff", bad: false } });
+    },
     async loadShared() {
       if (!DB_ON) return;
       patchDb({ status: "loading" });
@@ -146,7 +156,7 @@ export const useApp = create((set, get) => {
         const editor = session ? await dbIsEditor(session) : false;
         const admin = editor ? await dbIsAdmin(session) : false;
         const now = get();
-        set({ ...applyShared(now.settings, now.data, prices, settings, items, pity), db: { ...now.db, status: "ok", editor, admin, empty: !items.length || !prices.length || !settings.length } });
+        set({ ...applyShared(now.settings, now.data, prices, settings, items, pity), db: { ...now.db, status: "ok", editor, admin, adminMode: editor && now.db.adminMode, empty: !items.length || !prices.length || !settings.length } });
       } catch (e) {
         patchDb({ status: "error" });
       }
@@ -173,7 +183,7 @@ export const useApp = create((set, get) => {
     },
     // First-time fill: copies what this page currently shows into the database. Rows already there are kept.
     async seedShared() {
-      if (get().db.seeding) return;
+      if (get().db.seeding || !live()) return;
       patchDb({ seeding: true, note: { key: "db.note.copying", bad: false } });
       try {
         const { settings: s, data } = get();

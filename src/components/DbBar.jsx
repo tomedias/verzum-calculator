@@ -31,7 +31,7 @@ export default function DbBar() {
     body = <>
       <span className="dot ok" />
       {db.session ? <>
-        <span><Rich text={t(db.admin ? "db.signedInAdmin" : db.editor ? "db.signedInEditor" : "db.signedInOther", { email: db.session.email })} /></span>
+        <span><Rich text={t(!db.editor ? "db.signedInOther" : !db.adminMode ? "db.signedInLocal" : db.admin ? "db.signedInAdmin" : "db.signedInEditor", { email: db.session.email })} /></span>
         <button type="button" className="btn" id="db-out" onClick={signOut}>{t("db.signOut")}</button>
       </> : <>
         <span>{t("db.source")}</span>
@@ -44,8 +44,8 @@ export default function DbBar() {
         )}
       </>}
       {db.empty && (db.editor ? <>
-        <span style={{ color: "var(--warn)" }}>{t("db.empty")}</span>
-        <button type="button" className="btn" id="db-seed" onClick={seedShared}>{t("db.fill")}</button>
+        <span style={{ color: "var(--warn)" }}>{t(db.adminMode ? "db.empty" : "db.emptyAdminOff")}</span>
+        {db.adminMode && <button type="button" className="btn" id="db-seed" onClick={seedShared}>{t("db.fill")}</button>}
       </> : (
         <span style={{ color: "var(--warn)" }}>{t("db.emptyAnon")}</span>
       ))}

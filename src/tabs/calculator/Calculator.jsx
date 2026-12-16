@@ -15,7 +15,7 @@ export default function Calculator() {
   const t = useT();
   const s = useApp(st => st.settings);
   const data = useApp(st => st.data);
-  const admin = useApp(st => st.db.admin && st.db.status === "ok");
+  const admin = useApp(st => st.db.admin && st.db.adminMode && st.db.status === "ok");
   const item = data.byName[s.sel.item];
 
   // "Fails until guaranteed": the numbers come from the shared database. An admin's change is saved there.
