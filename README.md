@@ -35,9 +35,18 @@ src/tabs/Pet.jsx            Pet tab
 src/tabs/Passives.jsx       Passives tab
 src/tabs/Prices.jsx         Prices tab
 src/tabs/Scrolls.jsx        Scrolls and rules tab (parts in src/tabs/scrolls/)
+src/i18n/en.js, pt.js        every piece of interface text, one file per language
+src/i18n/names.pt.js        Portuguese names of items, materials, scrolls, skills and bonuses
+src/i18n/index.jsx          the t() and n() helpers and the list of languages
 src/data/                   built-in items, icon positions and starting values (the fallback when the database is unreachable)
 src/assets/                 the icon sheet and the logo
 ```
+
+## Languages
+
+The interface text lives in `src/i18n/en.js` and `src/i18n/pt.js`, with the same keys in both.
+In a component, `const t = useT();` then `t("calc.plan")`. To add a language, copy `en.js`, translate the values and list it in `src/i18n/index.jsx`.
+Item, material, scroll and skill names come from the game data in English. `src/i18n/names.pt.js` maps each to its Portuguese name, shown with `const n = useName();` then `n(item.n)`. A name missing from that file is shown in English.
 
 ## Publishing
 

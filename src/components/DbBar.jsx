@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useApp } from "../store/useApp.js";
+import { useT, Rich } from "../i18n/index.jsx";
 
 // The strip under the header: where the data comes from, editor sign-in, refresh.
 export default function DbBar() {
+  const t = useT();
   const db = useApp(s => s.db);
   const hasLocal = useApp(s => Object.keys(s.settings.over).length > 0 || s.settings.localCfg);
   const { signIn, signOut, refreshShared, discardLocal, seedShared } = useApp.getState();
@@ -18,47 +20,44 @@ export default function DbBar() {
 
   let body;
   if (db.status === "loading") {
-    body = <><span className="dot" /><span>Loading shared data…</span></>;
+    body = <><span className="dot" /><span>{t("db.loading")}</span></>;
   } else if (db.status === "error") {
     body = <>
       <span className="dot bad" />
-      <span>The shared database could not be reached, so the built-in values are shown.</span>
-      <button type="button" className="btn" id="db-retry" onClick={refreshShared}>Try again</button>
+      <span>{t("db.unreachable")}</span>
+      <button type="button" className="btn" id="db-retry" onClick={refreshShared}>{t("db.retry")}</button>
     </>;
   } else {
     body = <>
       <span className="dot ok" />
       {db.session ? <>
-        <span>
-          Signed in as <b>{db.session.email}</b>
-          {db.editor ? ". Price, rule and recipe changes are saved for everyone." : ", which is not on the editors list. Your changes stay in this browser."}
-        </span>
-        <button type="button" className="btn" id="db-out" onClick={signOut}>Sign out</button>
+        <span><Rich text={t(db.editor ? "db.signedInEditor" : "db.signedInOther", { email: db.session.email })} /></span>
+        <button type="button" className="btn" id="db-out" onClick={signOut}>{t("db.signOut")}</button>
       </> : <>
-        <span>Prices, rules and item data come from the shared database. Your changes stay in this browser.</span>
+        <span>{t("db.source")}</span>
         {formOpen ? <>
-          <label htmlFor="db-email" className="mute">Email <input id="db-email" type="email" autoComplete="username" autoFocus value={email} onChange={e => setEmail(e.target.value)} /></label>
-          <label htmlFor="db-pass" className="mute">Password <input id="db-pass" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submit(); }} /></label>
-          <button type="button" className="btn" id="db-in" onClick={submit}>Sign in</button>
+          <label htmlFor="db-email" className="mute">{t("db.email")} <input id="db-email" type="email" autoComplete="username" autoFocus value={email} onChange={e => setEmail(e.target.value)} /></label>
+          <label htmlFor="db-pass" className="mute">{t("db.password")} <input id="db-pass" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => { if (e.key === "Enter") submit(); }} /></label>
+          <button type="button" className="btn" id="db-in" onClick={submit}>{t("db.signIn")}</button>
         </> : (
-          <button type="button" className="btn" id="db-open" onClick={() => { setFormOpen(true); useApp.setState(s => ({ db: { ...s.db, note: "" } })); }}>Editor sign-in</button>
+          <button type="button" className="btn" id="db-open" onClick={() => { setFormOpen(true); useApp.setState(s => ({ db: { ...s.db, note: null } })); }}>{t("db.openSignIn")}</button>
         )}
       </>}
       {db.empty && (db.editor ? <>
-        <span style={{ color: "var(--warn)" }}>The database is still empty.</span>
-        <button type="button" className="btn" id="db-seed" onClick={seedShared}>Fill it with this page's data</button>
+        <span style={{ color: "var(--warn)" }}>{t("db.empty")}</span>
+        <button type="button" className="btn" id="db-seed" onClick={seedShared}>{t("db.fill")}</button>
       </> : (
-        <span style={{ color: "var(--warn)" }}>The database is still empty, so the built-in values are shown. An editor has to sign in and fill it.</span>
+        <span style={{ color: "var(--warn)" }}>{t("db.emptyAnon")}</span>
       ))}
-      <button type="button" className="btn" id="db-retry" onClick={refreshShared}>Refresh</button>
-      {hasLocal && <button type="button" className="btn" id="db-drop" onClick={discardLocal}>Discard my local changes</button>}
+      <button type="button" className="btn" id="db-retry" onClick={refreshShared}>{t("db.refresh")}</button>
+      {hasLocal && <button type="button" className="btn" id="db-drop" onClick={discardLocal}>{t("db.discard")}</button>}
     </>;
   }
 
   return (
     <div className="dbbar on" id="db-bar">
       {body}
-      {db.note && <span style={{ color: db.noteBad ? "var(--bad)" : "var(--good)" }}>{db.note}</span>}
+      {db.note && <span style={{ color: db.note.bad ? "var(--bad)" : "var(--good)" }}>{t(db.note.key, db.note.vars)}</span>}
     </div>
   );
 }

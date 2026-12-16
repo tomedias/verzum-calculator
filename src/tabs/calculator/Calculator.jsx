@@ -6,10 +6,12 @@ import SelectedItem from "./SelectedItem.jsx";
 import Totals from "./Totals.jsx";
 import PlanTable from "./PlanTable.jsx";
 import { MaterialsTable, ScrollsTable, CostBreakdown } from "./Summary.jsx";
+import { useT, Rich } from "../../i18n/index.jsx";
 
 const NO_PLAN = { picks: {}, pity: {} };
 
 export default function Calculator() {
+  const t = useT();
   const s = useApp(st => st.settings);
   const data = useApp(st => st.data);
   const item = data.byName[s.sel.item];
@@ -28,24 +30,24 @@ export default function Calculator() {
         <SelectedItem item={item} result={result} noRange={noRange} />
         <Totals totals={result.totals} noRange={noRange} />
 
-        <section className="card" aria-label="Upgrade plan">
-          <h2>Upgrade plan</h2>
+        <section className="card" aria-label={t("calc.plan")}>
+          <h2>{t("calc.plan")}</h2>
           <p className="pad mute" style={{ paddingTop: 4, paddingBottom: 8, margin: 0, maxWidth: "95ch" }}>
-            Click a scroll under <b>Your scroll</b> to override the recommendation, and click it again to go back to the recommended one. Red means the scroll cannot be used on that step. Orange means it costs much more on average than the best scroll. <b>Fails until guaranteed</b> is the Verzum blessing number from the item tooltip; -1 means none. Your choices are remembered per item.
+            <Rich text={t("calc.planHelp")} />
           </p>
           <div className="scrollx"><PlanTable item={item} result={result} /></div>
         </section>
 
         <div className="two">
-          <section className="card" aria-label="Materials to collect">
-            <h2>Materials to collect</h2>
-            <p className="pad mute" style={{ paddingTop: 4, paddingBottom: 8, margin: 0 }}>Scroll ingredients are not in this list; their cost is in the totals.</p>
+          <section className="card" aria-label={t("calc.materials")}>
+            <h2>{t("calc.materials")}</h2>
+            <p className="pad mute" style={{ paddingTop: 4, paddingBottom: 8, margin: 0 }}>{t("calc.materialsHelp")}</p>
             <div className="scrollx"><MaterialsTable result={result} /></div>
           </section>
-          <section className="card" aria-label="Scrolls in your plan">
-            <h2>Scrolls in your plan</h2>
+          <section className="card" aria-label={t("calc.scrollsInPlan")}>
+            <h2>{t("calc.scrollsInPlan")}</h2>
             <div className="scrollx" style={{ marginTop: 8 }}><ScrollsTable result={result} /></div>
-            <h2 style={{ fontSize: 20, padding: "14px 14px 0" }}>Cost breakdown</h2>
+            <h2 style={{ fontSize: 20, padding: "14px 14px 0" }}>{t("calc.breakdown")}</h2>
             <div className="scrollx" style={{ marginTop: 8 }}><CostBreakdown totals={result.totals} /></div>
           </section>
         </div>

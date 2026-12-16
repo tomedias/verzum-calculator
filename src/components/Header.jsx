@@ -1,25 +1,28 @@
 import logo from "../assets/logo.svg";
+import { useT, LANGUAGES } from "../i18n/index.jsx";
+import { useApp } from "../store/useApp.js";
 
-export const TABS = [
-  ["calculator", "Calculator"],
-  ["pet", "Pet"],
-  ["passives", "Passives"],
-  ["prices", "Prices"],
-  ["scrolls", "Scrolls and rules"],
-];
+export const TABS = ["calculator", "pet", "passives", "prices", "scrolls"];
 
 export default function Header({ tab }) {
+  const t = useT();
+  const lang = useApp(s => s.lang);
   return (
     <header className="top">
       <div className="brand">
         <img src={logo} alt="Verzum" width="157" height="38" />
-        <div><h1>Upgrade calculator</h1><small>Unofficial fan tool</small></div>
+        <div><h1>{t("app.title")}</h1><small>{t("app.fanTool")}</small></div>
       </div>
-      <nav className="tabs" aria-label="Sections">
-        {TABS.map(([id, label]) => (
-          <a key={id} href={"#" + id} id={"tab-" + id} aria-current={tab === id ? "page" : undefined}>{label}</a>
+      <nav className="tabs" aria-label={t("app.sections")}>
+        {TABS.map(id => (
+          <a key={id} href={"#" + id} id={"tab-" + id} aria-current={tab === id ? "page" : undefined}>{t("tab." + id)}</a>
         ))}
       </nav>
+      <div className="chips lang" role="group" aria-label={t("app.language")}>
+        {Object.entries(LANGUAGES).map(([code, name]) => (
+          <button key={code} type="button" className="chip" lang={code} title={name} aria-pressed={lang === code} onClick={() => useApp.getState().setLang(code)}>{code.toUpperCase()}</button>
+        ))}
+      </div>
     </header>
   );
 }

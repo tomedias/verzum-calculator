@@ -137,3 +137,4 @@ td input[type=checkbox]{accent-color:var(--gold-deep);width:16px;height:16px}
   .bk{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
   #bk-text{width:100%;min-height:70px;margin-top:10px;padding:8px;border:1px solid var(--line2);border-radius:3px;background:var(--well);color:var(--ink);font:13px/1.4 ui-monospace,Consolas,monospace}
   
+.top .lang{margin-left:auto;padding-bottom:10px;flex-wrap:nowrap}

@@ -5,15 +5,24 @@ import { clone, initialData, defaultSettings, mergeSettings } from "./settings.j
 import { applyShared, toDbItem, GAYA_ROW } from "./shared.js";
 import { DB_ON, authCall, dbGet, dbUpsert, dbIsEditor } from "../lib/supabase.js";
 
-const KEY = "vz-calc-v1", SESSION_KEY = "vz-db-session";
+const KEY = "vz-calc-v1", SESSION_KEY = "vz-db-session", LANG_KEY = "vz-lang";
 const read = key => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } };
 
 const data0 = initialData();
 
+// The language picked before, or the browser's language the first time.
+function firstLanguage() {
+  let saved = null;
+  try { saved = localStorage.getItem(LANG_KEY); } catch (e) {}
+  if (saved === "en" || saved === "pt") return saved;
+  return (navigator.language || "").toLowerCase().startsWith("pt") ? "pt" : "en";
+}
+
 export const useApp = create((set, get) => {
   // ----- small helpers
   const patchDb = p => set(s => ({ db: { ...s.db, ...p } }));
-  const note = (text, bad) => patchDb({ note: text, noteBad: !!bad });
+  // A message in the database strip, kept as a key from the i18n files so it follows the language.
+  const note = (key, vars, bad) => patchDb({ note: { key, vars, bad: !!bad } });
   const shared = () => DB_ON && get().db.status === "ok";
 
   function setSession(j) {
@@ -40,14 +49,20 @@ export const useApp = create((set, get) => {
     const s = get().settings;
     const row = which === "rules" ? { key: "rules", value: { rules: s.rules, thr: s.thr } } : { key: "recipes", value: s.recipes };
     upsert("vz_settings", [row], "key")
-      .then(() => note("Saved for everyone."))
-      .catch(e => { get().update(x => { x.localCfg = true; }); note("Could not save to the shared database (" + e.message + "). The change is kept in this browser only.", true); });
+      .then(() => note("db.note.savedAll"))
+      .catch(e => { get().update(x => { x.localCfg = true; }); note("db.note.cfgFailed", { error: e.message }, true); });
   }
 
   return {
     data: data0,                                                        // items, materials, pet and passive data
     settings: mergeSettings(defaultSettings(data0), read(KEY), data0),  // everything the user can change
-    db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, session: DB_ON ? read(SESSION_KEY) : null, note: "", noteBad: false },
+    db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
+    lang: firstLanguage(),
+
+    setLang(lang) {
+      try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+      set({ lang });
+    },
 
     // ----- settings
     // Change settings by editing a copy: update(s => { s.sel.frm = 3; })
@@ -79,8 +94,8 @@ export const useApp = create((set, get) => {
       });
       if (!isShared || !editor) return;
       upsert("vz_prices", [{ name: name === "Gaya" ? GAYA_ROW : name, price: value }], "name")
-        .then(() => note("Saved for everyone: " + name + "."))
-        .catch(e => { get().update(s => { s.over[name] = value; }); note("Could not save " + name + " to the shared database (" + e.message + "). It is kept in this browser only.", true); });
+        .then(() => note("db.note.savedPrice", { name }))
+        .catch(e => { get().update(s => { s.over[name] = value; }); note("db.note.priceFailed", { name, error: e.message }, true); });
     },
     setRule(key, value) {
       get().update(s => { if (key === "thr") s.thr = value; else s.rules[key] = value; });
@@ -120,29 +135,29 @@ export const useApp = create((set, get) => {
       }
     },
     async signIn(email, password) {
-      if (!email || !password) { note("Type your email and password first.", true); return false; }
+      if (!email || !password) { note("db.note.needCreds", null, true); return false; }
       try {
         setSession(await authCall("password", { email, password }));
-        patchDb({ note: "" });
+        patchDb({ note: null });
         await get().loadShared();
-        if (!get().db.editor) note("You are signed in, but this email is not on the editors list.", true);
+        if (!get().db.editor) note("db.note.notEditor", null, true);
         return true;
       } catch (e) {
-        note("Sign-in failed: " + e.message + ".", true);
+        note("db.note.signInFailed", { error: e.message }, true);
         return false;
       }
     },
-    signOut() { setSession(null); note("Signed out."); },
-    refreshShared() { patchDb({ note: "" }); return get().loadShared(); },
+    signOut() { setSession(null); note("db.note.signedOut"); },
+    refreshShared() { patchDb({ note: null }); return get().loadShared(); },
     discardLocal() {
       get().update(s => { s.over = {}; s.localCfg = false; });
-      patchDb({ note: "" });
+      patchDb({ note: null });
       return get().loadShared();
     },
     // First-time fill: copies what this page currently shows into the database. Rows already there are kept.
     async seedShared() {
       if (get().db.seeding) return;
-      patchDb({ seeding: true, note: "Copying this page's data into the database…", noteBad: false });
+      patchDb({ seeding: true, note: { key: "db.note.copying", bad: false } });
       try {
         const { settings: s, data } = get();
         const prices = [{ name: GAYA_ROW, price: +s.gaya || 0 }].concat(data.allm.map(n => ({ name: n, price: +s.prices[n] || 0 })));
@@ -152,10 +167,10 @@ export const useApp = create((set, get) => {
         get().update(x => { x.over = {}; x.localCfg = false; });
         patchDb({ seeding: false });
         await get().loadShared();
-        note("The database now holds " + get().data.items.length + " items and " + (get().data.allm.length + 1) + " prices.");
+        note("db.note.filled", { items: get().data.items.length, prices: get().data.allm.length + 1 });
       } catch (e) {
         patchDb({ seeding: false });
-        note("Could not fill the database (" + e.message + "). Check that the tables were created and that your email is on the editors list.", true);
+        note("db.note.fillFailed", { error: e.message }, true);
       }
     },
   };

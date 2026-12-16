@@ -7,11 +7,16 @@ import Pet from "./tabs/Pet.jsx";
 import Passives from "./tabs/Passives.jsx";
 import Prices from "./tabs/Prices.jsx";
 import Scrolls from "./tabs/Scrolls.jsx";
+import { useT } from "./i18n/index.jsx";
 
 const VIEWS = { calculator: Calculator, pet: Pet, passives: Passives, prices: Prices, scrolls: Scrolls };
-const tabFromHash = () => (TABS.some(([id]) => id === location.hash.slice(1)) ? location.hash.slice(1) : "calculator");
+const tabFromHash = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "calculator");
 
 export default function App() {
+  const t = useT();
+  const lang = useApp(s => s.lang);
+  useEffect(() => { document.documentElement.lang = lang; document.title = "Verzum: " + t("app.title"); }, [lang, t]);
+
   // The open tab follows the address: #calculator, #pet, #passives, #prices, #scrolls.
   const [tab, setTab] = useState(tabFromHash);
   useEffect(() => {
@@ -32,7 +37,7 @@ export default function App() {
         <View />
       </main>
       <footer style={{ padding: "0 20px 28px", color: "var(--mute)", fontSize: 13, maxWidth: "80ch" }}>
-        Unofficial fan-made tool, not affiliated with Verzum. Item data and icons come from the Verzum wiki; the Verzum name and logo belong to their owners.
+        {t("app.footer")}
       </footer>
     </>
   );
