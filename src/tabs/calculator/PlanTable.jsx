@@ -41,7 +41,7 @@ export default function PlanTable({ item: it, result: r }) {
               <tr className={(note ? "haznote" : "") + dim}>
                 <td style={{ whiteSpace: "nowrap" }}>
                   <b>+{j} → +{j + 1}</b>
-                  {it.need && <span className="sub">{it.need[j]} {it.needLabel.replace(" needed", "").toLowerCase()}</span>}
+                  {it.need && <span className="sub">{t("plan.need." + it.needLabel, { n: it.need[j] }, it.need[j] + " " + it.needLabel.replace(" needed", "").toLowerCase())}</span>}
                 </td>
                 <td className="num">{pct(x.p)}</td>
                 <td className="num" style={{ whiteSpace: "nowrap" }}><Yang n={x.m} />{!it.noScroll && x.cu > 0 && <span className="mute" title={t("plan.scroll")}> + <Yang n={x.cu} /></span>}</td>

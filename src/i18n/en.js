@@ -128,6 +128,9 @@ export default {
   "plan.ariaPity": "Fails until guaranteed for +{from} to +{to}",
   "plan.evolve": "Evolve",
   "plan.into": "into {name}",
+  // what a tool needs before each upgrade; the part after "plan.need." is the label in the item data
+  "plan.need.Catches needed": "{n} catches",
+  "plan.need.Mining needed": "{n} mining",
   "plan.alwaysBlessing": "Always a Blessing Scroll",
 
   "sum.material": "Material",

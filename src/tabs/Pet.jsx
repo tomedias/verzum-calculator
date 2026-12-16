@@ -56,7 +56,7 @@ export default function Pet() {
       <tr key={i} className={on ? "" : "row-off"}>
         <td><input type="checkbox" id={"skin-" + i} checked={!!on} aria-label={t("pet.ariaSkin", { name: n(sk.name) })} onChange={ev => update(s => { s.ext.skins[i][0] = ev.target.checked; })} /></td>
         <td><b>{n(sk.name)}</b><span className="sub" style={{ whiteSpace: "normal", maxWidth: "26ch" }}>{n(sk.bonus)}</span></td>
-        <td>{sk.kills ? t("pet.kill", { n: sk.kills[0], mob: sk.kills[1] }) : <span className="mute">{t("pet.noKills")}</span>}</td>
+        <td>{sk.kills ? t("pet.kill", { n: sk.kills[0], mob: n(sk.kills[1]) }) : <span className="mute">{t("pet.noKills")}</span>}</td>
         <td>{sk.limit ? <label style={{ whiteSpace: "nowrap" }}><input type="checkbox" id={"skin2-" + i} checked={!!E.skins[i][1]} onChange={ev => update(s => { s.ext.skins[i][1] = ev.target.checked; })} /> {t("pet.aboveLevel", { lv: sk.limit })}</label> : null}</td>
         <td><Chips items={sk.items.map(([n, q]) => [n, q * k])} /></td>
         <td className="num"><Yang n={sk.yang * k} /></td>
