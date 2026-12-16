@@ -27,7 +27,7 @@ export function defaultSettings(data) {
   const skills = {}, skins = {};
   data.extra.skills.forEach((_, i) => (skills[i] = [0, 0]));
   data.extra.skins.forEach((_, i) => (skins[i] = [false, false]));
-  const M = data.extra.mount, mount = { lv: [1, 1], evo: M.evo.map(() => false), skills: {} };
+  const M = data.extra.mount, mount = { lv: [1, 1], skills: {} };   // evolutions follow from the levels, so they are not stored
   M.skills.forEach((_, i) => (mount.skills[i] = [0, 0]));
   return {
     v: 1,
@@ -61,7 +61,6 @@ export function mergeSettings(current, saved, data) {
     state.ext.mount = dm;
     if (sm && typeof sm === "object") {
       if (Array.isArray(sm.lv)) dm.lv = [0, 1].map(i => (+sm.lv[i] >= 1 && +sm.lv[i] <= 30 ? Math.floor(+sm.lv[i]) : 1));
-      if (Array.isArray(sm.evo)) dm.evo = dm.evo.map((_, i) => !!sm.evo[i]);
       if (sm.skills) for (const i in dm.skills) if (Array.isArray(sm.skills[i])) dm.skills[i] = sm.skills[i].slice(0, 2);
     }
   }

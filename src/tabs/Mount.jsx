@@ -5,8 +5,7 @@ import Chips from "../components/Chips.jsx";
 import Bill from "../components/Bill.jsx";
 import LevelSelect from "../components/LevelSelect.jsx";
 import { useT, useName } from "../i18n/index.jsx";
-
-const MAX_LEVEL = 30;
+import { MAX_LEVEL, evoNeeded } from "../lib/mount.js";
 
 export default function Mount() {
   const t = useT();
@@ -29,12 +28,14 @@ export default function Mount() {
     </select>
   );
 
+  // Evolutions are not a choice: the level range decides them, so the boxes only show the result.
   const evoRows = M.evo.map((e, i) => {
-    if (E.evo[i]) lines.push(e);
+    const on = evoNeeded(e, from, to);
+    if (on) lines.push(e);
     const name = t("mount.evoAt", { n: i + 1, lv: e.level });
     return (
-      <tr key={i} className={E.evo[i] ? "" : "row-off"}>
-        <td><input type="checkbox" id={"mount-evo-" + i} checked={!!E.evo[i]} aria-label={t("pet.ariaEvo", { name })} onChange={ev => update(s => { s.ext.mount.evo[i] = ev.target.checked; })} /></td>
+      <tr key={i} className={on ? "" : "row-off"}>
+        <td><input type="checkbox" id={"mount-evo-" + i} checked={on} disabled aria-label={t("pet.ariaEvo", { name })} title={t("mount.evoLocked")} /></td>
         <td style={{ whiteSpace: "nowrap" }}><b>{name}</b></td>
         <td><Chips items={e.items} /></td>
         <td className="num"><Yang n={e.yang} /></td>
@@ -89,7 +90,8 @@ export default function Mount() {
           </section>
           <section className="card">
             <h2>{t("pet.evolutions")}</h2>
-            <div className="scrollx" style={{ marginTop: 8 }}>
+            <p className="pad mute" style={{ paddingTop: 4, paddingBottom: 8, margin: 0, maxWidth: "85ch" }}>{t("mount.evoHelp")}</p>
+            <div className="scrollx">
               <table id="mount-evo">
                 <thead><tr><th>{t("common.include")}</th><th>{t("pet.evolution")}</th><th>{t("common.items")}</th><th className="num">Yang</th><th className="num">{t("common.cost")}</th></tr></thead>
                 <tbody>{evoRows}</tbody>

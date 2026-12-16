@@ -177,9 +177,11 @@ export default {
   "pet.empty": "Nothing selected yet. Tick an evolution or a skin, or set a skill target.",
 
   "mount.title": "Mount",
-  "mount.intro": "Set the mount's level, tick the evolutions you want and set the skill levels. The bill on the right adds everything up with your prices. Skins and bonus switchers are not included.",
+  "mount.intro": "Set the mount's level and the skill levels; the evolutions on the way are added for you. The bill on the right adds everything up with your prices. Skins and bonus switchers are not included.",
   "mount.levelling": "Levelling",
-  "mount.levelHelp": "Every level is filled with horse medals. Levels 10, 20, 25 and 29 also need an evolution before the mount goes on: tick those below.",
+  "mount.levelHelp": "Every level is filled with horse medals. Levels 10, 20, 25 and 29 also need an evolution before the mount goes on: those are added below for you.",
+  "mount.evoHelp": "These follow the levels above. An evolution is included whenever the mount has to get past its level, and it cannot be left out.",
+  "mount.evoLocked": "Set by the mount levels above",
   "mount.level": "Mount level",
   "mount.medals": "Medals for this range",
   "mount.levelNow": "Mount level now",
@@ -188,7 +190,7 @@ export default {
   "mount.skillsHelp": "Level 1 is the unlock. Pick the level the skill is at now and the level you want.",
   "mount.unlocks": "Unlocks at mount level {lv}.",
   "mount.billAria": "Mount bill",
-  "mount.empty": "Nothing selected yet. Raise the target level, tick an evolution, or set a skill target.",
+  "mount.empty": "Nothing selected yet. Raise the target level or set a skill target.",
 
   "pas.title": "Passives",
   "pas.intro": "Books needed to raise each passive skill. The fishing pole and the pickaxe are in the item list on the Calculator tab, under Tools.",

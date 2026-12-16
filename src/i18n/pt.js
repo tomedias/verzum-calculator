@@ -177,9 +177,11 @@ export default {
   "pet.empty": "Ainda não escolheste nada. Assinala uma evolução ou uma skin, ou define um objetivo para uma habilidade.",
 
   "mount.title": "Montada",
-  "mount.intro": "Escolhe o nível da montada, assinala as evoluções que queres e escolhe os níveis das habilidades. A conta à direita soma tudo com os teus preços. As skins e os trocadores de bónus não estão incluídos.",
+  "mount.intro": "Escolhe o nível da montada e os níveis das habilidades; as evoluções pelo caminho são adicionadas automaticamente. A conta à direita soma tudo com os teus preços. As skins e os trocadores de bónus não estão incluídos.",
   "mount.levelling": "Subir de nível",
-  "mount.levelHelp": "Cada nível é preenchido com medalhas do cavalo. Os níveis 10, 20, 25 e 29 também precisam de uma evolução para a montada avançar: assinala-as abaixo.",
+  "mount.levelHelp": "Cada nível é preenchido com medalhas do cavalo. Os níveis 10, 20, 25 e 29 também precisam de uma evolução para a montada avançar: essas são adicionadas abaixo automaticamente.",
+  "mount.evoHelp": "Seguem os níveis acima. Uma evolução é incluída sempre que a montada tem de passar o nível dessa evolução, e não pode ser retirada.",
+  "mount.evoLocked": "Definido pelos níveis da montada acima",
   "mount.level": "Nível da montada",
   "mount.medals": "Medalhas para este intervalo",
   "mount.levelNow": "Nível atual da montada",
@@ -188,7 +190,7 @@ export default {
   "mount.skillsHelp": "O nível 1 é o desbloqueio. Escolhe o nível em que a habilidade está agora e o nível que queres.",
   "mount.unlocks": "Desbloqueia no nível {lv} da montada.",
   "mount.billAria": "Conta da montada",
-  "mount.empty": "Ainda não escolheste nada. Sobe o nível pretendido, assinala uma evolução ou define um objetivo para uma habilidade.",
+  "mount.empty": "Ainda não escolheste nada. Sobe o nível pretendido ou define um objetivo para uma habilidade.",
 
   "pas.title": "Passivas",
   "pas.intro": "Livros necessários para subir cada habilidade passiva. A cana de pesca e a picareta estão na lista de itens do separador Calculadora, em Ferramentas.",
