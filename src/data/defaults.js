@@ -54,7 +54,8 @@ export const xmats = [
   "Researcher's elixir",
   "Biologist time remover",
   "Fortified researcher's elixir",
-  "Fortified biologist time remover"
+  "Fortified biologist time remover",
+  "Cor Draconis"
 ];
 
 // The five upgrade scrolls, in the order the maths uses them.

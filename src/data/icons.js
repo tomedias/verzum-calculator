@@ -233,5 +233,6 @@ export const icons = {
   "Gnoll Armour": [10, 11, 32],
   "Triton Scale": [11, 11, 32],
   "Scorched emerald": [12, 11, 32],
-  "Frozen emerald": [13, 11, 32]
+  "Frozen emerald": [13, 11, 32],
+  "Cor Draconis": [14, 11, 32]
 };
