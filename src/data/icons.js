@@ -215,5 +215,9 @@ export const icons = {
   "Concentrated reading (Passive)": [6, 10, 32],
   "Horse medal": [7, 10, 32],
   "Horse medal (Advanced)": [8, 10, 32],
-  "Horse medal (Professional)": [9, 10, 32]
+  "Horse medal (Professional)": [9, 10, 32],
+  "Researcher's elixir": [15, 10, 32],
+  "Biologist time remover": [16, 10, 32],
+  "Fortified researcher's elixir": [17, 10, 32],
+  "Fortified biologist time remover": [18, 10, 32]
 };
