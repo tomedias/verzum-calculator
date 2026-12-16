@@ -63,21 +63,6 @@ export default function Mount() {
     );
   });
 
-  // Skins bought with items and Yang can be ticked; the rest only say where they come from.
-  const skinRows = M.skins.map((sk, i) => {
-    const priced = !!sk.items, on = priced && !!E.skins[i];
-    if (on) lines.push(sk);
-    return (
-      <tr key={i} className={on ? "" : "row-off"}>
-        <td>{priced && <input type="checkbox" id={"mount-skin-" + i} checked={on} aria-label={t("pet.ariaSkin", { name: sk.name })} onChange={ev => update(s => { s.ext.mount.skins[i] = ev.target.checked; })} />}</td>
-        <td><b>{sk.name}</b></td>
-        <td>{priced ? <Chips items={sk.items} /> : <span className="mute">{t("mount.how." + sk.how.type, { dc: sk.how.dc, chest: n(sk.how.chest) })}</span>}</td>
-        <td className="num">{priced ? <Yang n={sk.yang} /> : ""}</td>
-        <td className="num">{priced ? <Yang n={lineCost(sk, px)} /> : ""}</td>
-      </tr>
-    );
-  });
-
   return (
     <>
       <h2 style={{ fontSize: 28 }}>{t("mount.title")}</h2>
@@ -118,16 +103,6 @@ export default function Mount() {
               <table id="mount-skills">
                 <thead><tr><th>{t("common.skill")}</th><th>{t("common.now")}</th><th>{t("common.target")}</th><th>{t("pet.itemsRange")}</th><th className="num">Yang</th><th className="num">{t("common.cost")}</th></tr></thead>
                 <tbody>{skillRows}</tbody>
-              </table>
-            </div>
-          </section>
-          <section className="card">
-            <h2>{t("pet.skins")}</h2>
-            <p className="pad mute" style={{ paddingTop: 4, paddingBottom: 8, margin: 0, maxWidth: "85ch" }}>{t("mount.skinsHelp")}</p>
-            <div className="scrollx">
-              <table id="mount-skins">
-                <thead><tr><th>{t("common.include")}</th><th>{t("pet.skin")}</th><th>{t("mount.howToGet")}</th><th className="num">Yang</th><th className="num">{t("common.cost")}</th></tr></thead>
-                <tbody>{skinRows}</tbody>
               </table>
             </div>
           </section>

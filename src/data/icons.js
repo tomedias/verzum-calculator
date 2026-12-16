@@ -215,10 +215,5 @@ export const icons = {
   "Concentrated reading (Passive)": [6, 10, 32],
   "Horse medal": [7, 10, 32],
   "Horse medal (Advanced)": [8, 10, 32],
-  "Horse medal (Professional)": [9, 10, 32],
-  "Soul Fragment": [10, 10, 32],
-  "Shadow Fragment": [11, 10, 32],
-  "Dark Dragon Gem": [12, 10, 32],
-  "Jinryong Diamond": [13, 10, 32],
-  "Scorched Horseshoe": [14, 10, 32]
+  "Horse medal (Professional)": [9, 10, 32]
 };

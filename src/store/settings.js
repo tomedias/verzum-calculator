@@ -27,9 +27,8 @@ export function defaultSettings(data) {
   const skills = {}, skins = {};
   data.extra.skills.forEach((_, i) => (skills[i] = [0, 0]));
   data.extra.skins.forEach((_, i) => (skins[i] = [false, false]));
-  const M = data.extra.mount, mount = { lv: [1, 1], evo: M.evo.map(() => false), skills: {}, skins: {} };
+  const M = data.extra.mount, mount = { lv: [1, 1], evo: M.evo.map(() => false), skills: {} };
   M.skills.forEach((_, i) => (mount.skills[i] = [0, 0]));
-  M.skins.forEach((_, i) => (mount.skins[i] = false));
   return {
     v: 1,
     over: {},          // prices changed in this browser only, on top of the shared ones
@@ -64,7 +63,6 @@ export function mergeSettings(current, saved, data) {
       if (Array.isArray(sm.lv)) dm.lv = [0, 1].map(i => (+sm.lv[i] >= 1 && +sm.lv[i] <= 30 ? Math.floor(+sm.lv[i]) : 1));
       if (Array.isArray(sm.evo)) dm.evo = dm.evo.map((_, i) => !!sm.evo[i]);
       if (sm.skills) for (const i in dm.skills) if (Array.isArray(sm.skills[i])) dm.skills[i] = sm.skills[i].slice(0, 2);
-      if (sm.skins) for (const i in dm.skins) dm.skins[i] = !!sm.skins[i];
     }
   }
   if (saved.prices) for (const m of data.allm) if (isFinite(+saved.prices[m])) state.prices[m] = +saved.prices[m];

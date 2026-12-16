@@ -211,13 +211,6 @@ export default {
   "Horse medal": "Medalha do Cavalo",
   "Horse medal (Advanced)": "Medalha do Cavalo (Avançada)",
   "Horse medal (Professional)": "Medalha do Cavalo (Profissional)",
-  "Soul Fragment": "Fragmento de Alma",
-  "Shadow Fragment": "Fragmento de Sombra",
-  "Dark Dragon Gem": "Gema do Dragão Negro",
-  "Jinryong Diamond": "Diamante Jinryong",
-  "Scorched Horseshoe": "Ferradura Chamuscada",
-  "Razador's chest": "Cofre do Razador",
-  "Nemere's chest": "Cofre do Nemere",
   // ----- passive skills
   "Leadership": "Liderança",
   "Brave warrior": "Guerreiro Valente",

@@ -50,12 +50,7 @@ export const xmats = [
   "Zen bean",
   "Horse medal",
   "Horse medal (Advanced)",
-  "Horse medal (Professional)",
-  "Soul Fragment",
-  "Shadow Fragment",
-  "Dark Dragon Gem",
-  "Jinryong Diamond",
-  "Scorched Horseshoe"
+  "Horse medal (Professional)"
 ];
 
 // The five upgrade scrolls, in the order the maths uses them.
@@ -460,22 +455,6 @@ export const extra = {
       {"name": "Defense against Half-Humans", "unlock": 16, "bonus": "Defense against Half-humans", "levels": [{"value": "0.5%", "yang": 50000000.0, "items": [["Companion skill book (Normal)", 2], ["Gold yarn", 1]]}, {"value": "1%", "yang": 20000000.0, "items": [["Companion skill book (Normal)", 1], ["Amber Gemstone", 7], ["Citrine Gemstone", 3], ["Orc club", 2], ["Unknown talisman", 2]]}, {"value": "1.5%", "yang": 20000000.0, "items": [["Companion skill book (Normal)", 1], ["Amber Gemstone", 7], ["Citrine Gemstone", 3], ["Spider legs", 2], ["Finger bones", 1]]}, {"value": "2%", "yang": 30000000.0, "items": [["Companion skill book (Normal)", 1], ["Amber Gemstone", 7], ["Dragon Claw and Scale", 1], ["Finger bones", 1]]}, {"value": "2.5%", "yang": 30000000.0, "items": [["Companion skill book (Normal)", 1], ["Amber Gemstone", 7], ["Dragon Claw and Scale", 1], ["Finger bones", 1]]}, {"value": "3%", "yang": 30000000.0, "items": [["Companion skill book (Normal)", 1], ["Amber Gemstone", 7], ["Dragon Claw and Scale", 1], ["Finger bones", 1]]}, {"value": "3.5%", "yang": 40000000.0, "items": [["Companion skill book (Normal)", 1], ["Ruby Gemstone", 10], ["Dragon Claw and Scale", 2], ["Gold yarn", 1], ["Finger bones", 3]]}, {"value": "4%", "yang": 40000000.0, "items": [["Companion skill book (Normal)", 2], ["Ruby Gemstone", 10], ["Dragon Claw and Scale", 2], ["Gold yarn", 1], ["Finger bones", 3]]}, {"value": "4.5%", "yang": 50000000.0, "items": [["Companion skill book (Normal)", 2], ["Ruby Gemstone", 15], ["Gold yarn", 2], ["Dragon Claw and Scale", 2], ["Finger bones", 4]]}, {"value": "5%", "yang": 50000000.0, "items": [["Companion skill book (Normal)", 2], ["Ruby Gemstone", 20], ["Gold yarn", 3], ["Dragon Claw and Scale", 2], ["Finger bones", 6]]}]},
       {"name": "Elemental Power", "unlock": 25, "bonus": "Strength against all elements", "levels": [{"value": "1%", "yang": 150000000.0, "items": [["Companion skill book (Legendary)", 2], ["Flame stone", 1], ["Ice flame stone", 1]]}, {"value": "2%", "yang": 50000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 25], ["Demon's ashes", 4], ["Dragon Claw and Scale", 4]]}, {"value": "3%", "yang": 50000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 25], ["Demon's ashes", 4], ["Dragon Claw and Scale", 4]]}, {"value": "4%", "yang": 60000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 30], ["Demon's ashes", 5], ["Dragon Claw and Scale", 5]]}, {"value": "5%", "yang": 60000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 30], ["Demon's ashes", 5], ["Dragon Claw and Scale", 5]]}, {"value": "6%", "yang": 60000000.0, "items": [["Companion skill book (Legendary)", 2], ["Ruby Gemstone", 30], ["Demon's ashes", 5], ["Dragon Claw and Scale", 5]]}, {"value": "7%", "yang": 70000000.0, "items": [["Companion skill book (Legendary)", 2], ["Ruby Gemstone", 30], ["Gold yarn", 4], ["Flame stone", 2], ["Ice flame stone", 2]]}, {"value": "8%", "yang": 70000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 30], ["Gold yarn", 4], ["Flame stone", 2], ["Ice flame stone", 2]]}, {"value": "9%", "yang": 85000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 40], ["Gold yarn", 4], ["Flame stone", 4], ["Ice flame stone", 4]]}, {"value": "10%", "yang": 100000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 50], ["Gold yarn", 5], ["Flame stone", 5], ["Ice flame stone", 5]]}]},
       {"name": "Critical Damage", "unlock": 30, "bonus": "Critical attack bonus", "levels": [{"value": "1%", "yang": 250000000.0, "items": [["Companion skill book (Legendary)", 3], ["Flame stone", 2], ["Ice flame stone", 2]]}, {"value": "2%", "yang": 65000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 30], ["Demon's ashes", 5], ["Dragon Claw and Scale", 5]]}, {"value": "3%", "yang": 65000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 30], ["Demon's ashes", 5], ["Dragon Claw and Scale", 5]]}, {"value": "4%", "yang": 80000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 40], ["Demon's ashes", 6], ["Dragon Claw and Scale", 6]]}, {"value": "5%", "yang": 80000000.0, "items": [["Companion skill book (Legendary)", 1], ["Ruby Gemstone", 40], ["Demon's ashes", 6], ["Dragon Claw and Scale", 6]]}, {"value": "6%", "yang": 80000000.0, "items": [["Companion skill book (Legendary)", 2], ["Ruby Gemstone", 40], ["Demon's ashes", 6], ["Dragon Claw and Scale", 6]]}, {"value": "7%", "yang": 90000000.0, "items": [["Companion skill book (Legendary)", 2], ["Ruby Gemstone", 40], ["Gold yarn", 5], ["Flame stone", 3], ["Ice flame stone", 3]]}, {"value": "8%", "yang": 90000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 40], ["Gold yarn", 5], ["Flame stone", 3], ["Ice flame stone", 3]]}, {"value": "9%", "yang": 110000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 50], ["Gold yarn", 6], ["Flame stone", 5], ["Ice flame stone", 5]]}, {"value": "10%", "yang": 140000000.0, "items": [["Companion skill book (Legendary)", 3], ["Ruby Gemstone", 65], ["Gold yarn", 7], ["Flame stone", 7], ["Ice flame stone", 7]]}]}
-    ],
-    "skins": [
-      {"name": "Manny", "how": {"type": "dcChest", "dc": 200, "chest": "Razador's chest"}},
-      {"name": "Ellie", "how": {"type": "dcChest", "dc": 200, "chest": "Nemere's chest"}},
-      {"name": "Sabertooth (Infernal)", "how": {"type": "dc", "dc": 200}},
-      {"name": "Sabertooth (Black)", "how": {"type": "dc", "dc": 200}},
-      {"name": "Manny (Blue)", "yang": 0, "items": [["Gaya", 1000]]},
-      {"name": "Manny (White)", "how": {"type": "battlepass"}},
-      {"name": "Manny (Brown)", "how": {"type": "event"}},
-      {"name": "Sabertooth (Sacred)", "how": {"type": "battlepass"}},
-      {"name": "Sabertooth (Turquoise)", "yang": 150000000.0, "items": [["Soul Fragment", 200]]},
-      {"name": "Sabertooth (Shadow)", "yang": 250000000.0, "items": [["Shadow Fragment", 50]]},
-      {"name": "Manny (Devil's horn)", "yang": 500000000.0, "items": [["Dark Dragon Gem", 200]]},
-      {"name": "Blue-eyed Snow Dragon", "yang": 250000000.0, "items": [["Jinryong Diamond", 100]]},
-      {"name": "Sol", "yang": 250000000.0, "items": [["Scorched Horseshoe", 100]]},
-      {"name": "Frozen Hwang Lion", "how": {"type": "battlepass"}}
     ]
   }
 };
