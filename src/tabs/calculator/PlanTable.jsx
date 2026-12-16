@@ -44,7 +44,7 @@ export default function PlanTable({ item: it, result: r }) {
                   {it.need && <span className="sub">{it.need[j]} {it.needLabel.replace(" needed", "").toLowerCase()}</span>}
                 </td>
                 <td className="num">{pct(x.p)}</td>
-                <td className="num"><Yang n={x.m} /></td>
+                <td className="num" style={{ whiteSpace: "nowrap" }}><Yang n={x.m} />{!it.noScroll && x.cu > 0 && <span className="mute" title={t("plan.scroll")}> + <Yang n={x.cu} /></span>}</td>
                 {it.noScroll ? <>
                   <td colSpan={2} className="mute">{t("plan.ownScroll")}</td>
                   <td></td>
@@ -77,7 +77,7 @@ export default function PlanTable({ item: it, result: r }) {
           <tr>
             <td><b>{t("plan.evolve")}</b><span className="sub">{t("plan.into", { name: n(it.evo) })}</span></td>
             <td className="num">{pct(r.evo.p)}</td>
-            <td className="num"><Yang n={r.evo.m} /></td>
+            <td className="num" style={{ whiteSpace: "nowrap" }}><Yang n={r.evo.m} />{r.evo.cu > 0 && <span className="mute" title={t("plan.scroll")}> + <Yang n={r.evo.cu} /></span>}</td>
             <td><span className="rec"><Icon name={S[0]} size={26} />{n(S[0])}</span></td>
             <td className="mute">{t("plan.alwaysBlessing")}</td>
             <td></td>
