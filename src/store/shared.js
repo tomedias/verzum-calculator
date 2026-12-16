@@ -1,0 +1,50 @@
+// Converting between the page's data and the rows kept in the shared database.
+import { clone, indexItems } from "./settings.js";
+
+export const GAYA_ROW = "Gaya (price of 1 Gaya)";
+
+// Lays the database rows over the current settings and data. Returns the new { settings, data }.
+export function applyShared(settings, data, priceRows, settingRows, itemRows) {
+  const s = clone(settings);
+  const xmats = [...data.xmats], allm = [...data.allm];
+  let extra = data.extra;
+
+  // position of a material in allm, adding it when the database knows one the page does not
+  const idx = n => {
+    let i = allm.indexOf(n);
+    if (i < 0) { xmats.push(n); allm.push(n); i = allm.length - 1; if (!(n in s.prices)) s.prices[n] = 0; }
+    return i;
+  };
+  const step = x => (x ? [+x.yang || 0, +x.gaya || 0, +x.p > 0 ? +x.p : 1, (x.mats || []).map(m => [idx(m[0]), +m[1] || 0])] : null);
+  const fromDbItem = d => {
+    const steps = (d.steps || []).map(step);
+    return { n: d.n, id: d.id || 0, cat: d.cat || "Other", cls: d.cls || "", lv: +d.lv || 0, mx: steps.length, evo: d.evo || null, ev: step(d.ev), steps, noScroll: !!d.noScroll, need: d.need, needLabel: d.needLabel };
+  };
+
+  for (const r of priceRows) {
+    const v = +r.price || 0;
+    if (r.name === GAYA_ROW) { if (!("Gaya" in s.over)) s.gaya = v; continue; }
+    if (!allm.includes(r.name)) { xmats.push(r.name); allm.push(r.name); }
+    if (!(r.name in s.over)) s.prices[r.name] = v;
+  }
+  const cfg = Object.fromEntries(settingRows.map(r => [r.key, r.value]));
+  if (!s.localCfg) {
+    if (cfg.rules && cfg.rules.rules) {
+      s.rules = Object.assign({}, s.rules, cfg.rules.rules);
+      if (isFinite(+cfg.rules.thr)) s.thr = +cfg.rules.thr;
+    }
+    if (Array.isArray(cfg.recipes) && cfg.recipes.length) s.recipes = cfg.recipes;
+  }
+  if (cfg.extra && cfg.extra.skills) extra = cfg.extra;
+
+  const indexed = indexItems(itemRows.length ? itemRows.map(r => fromDbItem(r.data)) : data.items);
+  if (!indexed.byName[s.sel.item]) s.sel = { item: indexed.items[0].n, frm: 0, to: indexed.items[0].mx, evo: false };
+  return { settings: s, data: { ...indexed, xmats, allm, extra } };
+}
+
+export function toDbItem(it, allm) {
+  const step = x => (x ? { yang: x[0], gaya: x[1], p: x[2], mats: x[3].map(m => [allm[m[0]], m[1]]) } : null);
+  const d = { n: it.n, id: it.id, cat: it.cat, cls: it.cls, lv: it.lv, evo: it.evo || null, steps: it.steps.map(step), ev: step(it.ev) };
+  if (it.noScroll) { d.noScroll = true; d.need = it.need; d.needLabel = it.needLabel; }
+  return d;
+}
