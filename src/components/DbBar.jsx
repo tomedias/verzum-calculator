@@ -31,7 +31,7 @@ export default function DbBar() {
     body = <>
       <span className="dot ok" />
       {db.session ? <>
-        <span><Rich text={t(db.editor ? "db.signedInEditor" : "db.signedInOther", { email: db.session.email })} /></span>
+        <span><Rich text={t(db.admin ? "db.signedInAdmin" : db.editor ? "db.signedInEditor" : "db.signedInOther", { email: db.session.email })} /></span>
         <button type="button" className="btn" id="db-out" onClick={signOut}>{t("db.signOut")}</button>
       </> : <>
         <span>{t("db.source")}</span>

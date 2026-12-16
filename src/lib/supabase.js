@@ -27,6 +27,17 @@ export async function dbGet(path, session) {
   return r.json();
 }
 
+// Every row of a table, read in pages: the database hands out at most 1000 rows per request.
+// `path` must sort the rows (order=...) so that the pages do not overlap.
+export async function dbGetAll(path, session) {
+  const size = 1000, rows = [];
+  for (;;) {
+    const page = await dbGet(path + "&limit=" + size + "&offset=" + rows.length, session);
+    rows.push(...page);
+    if (page.length < size) return rows;
+  }
+}
+
 export async function dbUpsert(table, rows, key, session, keepExisting) {
   const r = await fetch(base() + "/rest/v1/" + table + "?on_conflict=" + key, {
     method: "POST",
@@ -39,11 +50,26 @@ export async function dbUpsert(table, rows, key, session, keepExisting) {
   }
 }
 
-export async function dbIsEditor(session) {
+// Removes the rows that `path` selects and returns them, so the caller can tell whether anything was removed:
+// the database answers "done" without an error when the user is not allowed to remove a row.
+export async function dbDelete(path, session) {
+  const r = await fetch(base() + "/rest/v1/" + path, { method: "DELETE", headers: { ...headers(session), Prefer: "return=representation" } });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(j.message || "the server answered " + r.status);
+  }
+  return r.json();
+}
+
+// Asks a database function that answers true or false. Anything else counts as false, including a function
+// that does not exist yet.
+async function dbAsk(fn, session) {
   try {
-    const r = await fetch(base() + "/rest/v1/rpc/vz_is_editor", { method: "POST", headers: headers(session), body: "{}" });
+    const r = await fetch(base() + "/rest/v1/rpc/" + fn, { method: "POST", headers: headers(session), body: "{}" });
     return r.ok && (await r.json()) === true;
   } catch (e) {
     return false;
   }
 }
+export const dbIsEditor = session => dbAsk("vz_is_editor", session);   // may change prices, rules and recipes
+export const dbIsAdmin = session => dbAsk("vz_is_admin", session);     // may also change the "fails until guaranteed" numbers

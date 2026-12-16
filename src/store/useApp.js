@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { clone, initialData, defaultSettings, mergeSettings } from "./settings.js";
 import { applyShared, toDbItem, GAYA_ROW } from "./shared.js";
-import { DB_ON, authCall, dbGet, dbUpsert, dbIsEditor } from "../lib/supabase.js";
+import { DB_ON, authCall, dbGet, dbGetAll, dbUpsert, dbDelete, dbIsEditor, dbIsAdmin } from "../lib/supabase.js";
 
 const KEY = "vz-calc-v1", SESSION_KEY = "vz-db-session", LANG_KEY = "vz-lang";
 const read = key => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } };
@@ -29,7 +29,7 @@ export const useApp = create((set, get) => {
     const old = get().db.session;
     const session = j ? { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000, email: (j.user && j.user.email) || (old && old.email) || "" } : null;
     try { if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
-    patchDb(session ? { session } : { session: null, editor: false });
+    patchDb(session ? { session } : { session: null, editor: false, admin: false });
     return session;
   }
   // The current session, renewed first when it is about to run out.
@@ -56,7 +56,7 @@ export const useApp = create((set, get) => {
   return {
     data: data0,                                                        // items, materials, pet and passive data
     settings: mergeSettings(defaultSettings(data0), read(KEY), data0),  // everything the user can change
-    db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
+    db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, admin: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
     lang: firstLanguage(),
 
     setLang(lang) {
@@ -76,15 +76,29 @@ export const useApp = create((set, get) => {
     // Clicking the scroll already picked goes back to the recommended one.
     togglePick(level, scroll) {
       get().update(s => {
-        const p = s.plans[s.sel.item] || (s.plans[s.sel.item] = { picks: {}, pity: {} });
+        const p = s.plans[s.sel.item] || (s.plans[s.sel.item] = { picks: {} });
         if (p.picks[level] === scroll) delete p.picks[level]; else p.picks[level] = scroll;
       });
     },
-    setPity(level, n) {
-      get().update(s => {
-        const p = s.plans[s.sel.item] || (s.plans[s.sel.item] = { picks: {}, pity: {} });
-        if (n >= 1) p.pity[level] = n; else delete p.pity[level];
+    // An admin changed a "fails until guaranteed" number: it is saved for everyone. 0 removes the number.
+    // Everyone else's numbers are temporary and never reach the store (see Calculator.jsx).
+    savePity(item, level, n) {
+      if (!shared() || !get().db.admin) return;
+      const before = (get().data.pity[item] || {})[level];
+      if (n >= 1 ? before === n : before === undefined) return;
+      const show = value => set(s => {
+        const forItem = { ...s.data.pity[item] };
+        if (value === undefined) delete forItem[level]; else forItem[level] = value;
+        return { data: { ...s.data, pity: { ...s.data.pity, [item]: forItem } } };
       });
+      show(n >= 1 ? n : undefined);
+      const vars = { item, from: level, to: level + 1 };
+      freshSession()
+        .then(session => n >= 1
+          ? dbUpsert("vz_pity", [{ item, level, fails: n }], "item,level", session)
+          : dbDelete("vz_pity?item=eq." + encodeURIComponent(item) + "&level=eq." + level, session).then(rows => { if (!rows.length) throw new Error("nothing was removed"); }))
+        .then(() => note(n >= 1 ? "db.note.savedPity" : "db.note.removedPity", vars))
+        .catch(e => { show(before); note("db.note.pityFailed", { ...vars, error: e.message }, true); });
     },
     setPrice(name, value) {
       const isShared = shared(), editor = get().db.editor;
@@ -122,14 +136,17 @@ export const useApp = create((set, get) => {
       patchDb({ status: "loading" });
       try {
         const session = await freshSession();
-        const [prices, settings, items] = await Promise.all([
+        const [prices, settings, items, pity] = await Promise.all([
           dbGet("vz_prices?select=name,price", session),
           dbGet("vz_settings?select=key,value", session),
           dbGet("vz_items?select=name,sort,data&order=sort", session),
+          // this table only exists once supabase-admin-pity.sql has been run: until then there are simply no numbers
+          dbGetAll("vz_pity?select=item,level,fails&order=item,level", session).catch(() => []),
         ]);
         const editor = session ? await dbIsEditor(session) : false;
+        const admin = editor ? await dbIsAdmin(session) : false;
         const now = get();
-        set({ ...applyShared(now.settings, now.data, prices, settings, items), db: { ...now.db, status: "ok", editor, empty: !items.length || !prices.length || !settings.length } });
+        set({ ...applyShared(now.settings, now.data, prices, settings, items, pity), db: { ...now.db, status: "ok", editor, admin, empty: !items.length || !prices.length || !settings.length } });
       } catch (e) {
         patchDb({ status: "error" });
       }

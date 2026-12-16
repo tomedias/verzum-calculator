@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Running…</title>
+<style>
+  body { font: 14px/1.5 ui-monospace, Consolas, monospace; margin: 20px; }
+  .fail { color: #b00020; font-weight: bold; }
+</style>
+</head>
+<body>
+<!-- Checks for the parts of the calculator that need no page: open this file through any static server,
+     for example run `python -m http.server` in the project folder and open http://localhost:8000/tests/ -->
+<pre id="out">Running…</pre>
+<script type="module" src="./pity.test.js"></script>
+<script>
+  // If the test file cannot even be loaded (a missing module, a syntax error), say so instead of staying on "Running…".
+  addEventListener("error", e => { document.title = "FAILED TO LOAD"; document.getElementById("out").textContent = "FAILED TO LOAD: " + (e.message || "a module could not be loaded"); }, true);
+</script>
+</body>
+</html>

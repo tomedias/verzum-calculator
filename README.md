@@ -29,6 +29,7 @@ src/lib/logic.js            the upgrade maths (no React)
 src/lib/format.js           number parsing and formatting
 src/lib/bills.js            adding up items and Yang for the Pet and Passives tabs
 src/lib/mount.js            mount levelling rules: which evolutions a level range needs
+src/lib/pity.js             the "fails until guaranteed" numbers: database rows, a visitor's temporary numbers, typed input
 src/lib/supabase.js         fetch calls to Supabase
 src/components/             small shared pieces: Icon, Yang, Chips, Bill, CommitInput, Header, DbBar
 src/tabs/calculator/        Calculator tab
@@ -42,6 +43,7 @@ src/i18n/names.pt.js        Portuguese names of items, materials, scrolls, skill
 src/i18n/index.jsx          the t() and n() helpers and the list of languages
 src/data/                   built-in items, icon positions and starting values (the fallback when the database is unreachable)
 src/assets/                 the icon sheet and the logo
+tests/                      checks for the parts that need no page (see Checks below)
 ```
 
 ## Languages
@@ -49,6 +51,23 @@ src/assets/                 the icon sheet and the logo
 The interface text lives in `src/i18n/en.js` and `src/i18n/pt.js`, with the same keys in both.
 In a component, `const t = useT();` then `t("calc.plan")`. To add a language, copy `en.js`, translate the values and list it in `src/i18n/index.jsx`.
 Item, material, scroll and skill names come from the game data in English. `src/i18n/names.pt.js` maps each to its Portuguese name, shown with `const n = useName();` then `n(item.n)`. A name missing from that file is shown in English.
+
+## Shared database
+
+The site reads prices, rules, recipes, item data and the "fails until guaranteed" numbers from a Supabase database, and falls back to the built-in data when it cannot be reached. Two SQL scripts set it up; they are kept outside the repository and are run once each in the Supabase SQL Editor:
+
+- `supabase-setup.sql`: the tables for prices, settings and items, and the list of editors (`vz_editors`).
+- `supabase-admin-pity.sql`: the `role` of each editor and the `vz_pity` table.
+
+Who can change what:
+
+- **Editors** (any email in `vz_editors`): prices, rules and recipes. Their changes are saved for everyone.
+- **Admins** (`role = 'admin'` in `vz_editors`): the same, plus the "fails until guaranteed" numbers.
+- **Everyone else**: their price, rule and recipe changes stay in their own browser. A "fails until guaranteed" number they type is only for trying out: it is not saved, and it is gone when they pick another item, leave the Calculator tab or reload.
+
+## Checks
+
+`tests/` holds checks for the code that needs no page. They run in a browser, without Node: serve the project folder with any static server, for example `python -m http.server`, and open `/tests/`. The page lists each check as PASS or FAIL.
 
 ## Publishing
 

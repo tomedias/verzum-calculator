@@ -6,6 +6,7 @@ import Icon from "../../components/Icon.jsx";
 import Yang from "../../components/Yang.jsx";
 import Chips from "../../components/Chips.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
+import { shownPity } from "../../lib/pity.js";
 import { useT } from "../../i18n/index.jsx";
 import { useName } from "../../i18n/index.jsx";
 
@@ -20,11 +21,12 @@ function noteFor(x, r, it, R, t, n) {
 }
 
 // One row per upgrade step, with the scroll picker and the guarantee box.
-export default function PlanTable({ item: it, result: r }) {
+// onPity(level, text) is called with what was typed in a guarantee box; the Calculator decides what to do with it.
+export default function PlanTable({ item: it, result: r, onPity }) {
   const t = useT();
   const n = useName();
   const R = useApp(s => s.settings.rules);
-  const { togglePick, setPity } = useApp.getState();
+  const { togglePick } = useApp.getState();
   const mats = useApp(s => s.data.allm);
   const named = list => list.map(([i, q]) => [mats[i], q]);
 
@@ -60,7 +62,7 @@ export default function PlanTable({ item: it, result: r }) {
                     </div>
                   </td>
                   <td>
-                    <CommitInput className="pity" type="number" min="-1" step="1" id={"pity-" + j} value={x.pity} aria-label={t("plan.ariaPity", { from: j, to: j + 1 })} onCommit={t => setPity(j, Math.floor(+t))} />
+                    <CommitInput className="pity" type="number" min="0" step="1" id={"pity-" + j} value={shownPity(x.pity)} aria-label={t("plan.ariaPity", { from: j, to: j + 1 })} onCommit={text => onPity(j, text)} />
                   </td>
                 </>}
                 <td style={{ whiteSpace: "nowrap" }}>{pct(x.pu)}{!it.noScroll && <>, {t("plan.scroll")} <Yang n={x.cu} /></>}</td>

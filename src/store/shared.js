@@ -1,10 +1,11 @@
 // Converting between the page's data and the rows kept in the shared database.
 import { clone, indexItems } from "./settings.js";
+import { pityFromRows } from "../lib/pity.js";
 
 export const GAYA_ROW = "Gaya (price of 1 Gaya)";
 
 // Lays the database rows over the current settings and data. Returns the new { settings, data }.
-export function applyShared(settings, data, priceRows, settingRows, itemRows) {
+export function applyShared(settings, data, priceRows, settingRows, itemRows, pityRows) {
   const s = clone(settings);
   const xmats = [...data.xmats], allm = [...data.allm];
   let extra = data.extra;
@@ -40,7 +41,7 @@ export function applyShared(settings, data, priceRows, settingRows, itemRows) {
 
   const indexed = indexItems(itemRows.length ? itemRows.map(r => fromDbItem(r.data)) : data.items);
   if (!indexed.byName[s.sel.item]) s.sel = { item: indexed.items[0].n, frm: 0, to: indexed.items[0].mx, evo: false };
-  return { settings: s, data: { ...indexed, xmats, allm, extra } };
+  return { settings: s, data: { ...indexed, xmats, allm, extra, pity: pityFromRows(pityRows) } };
 }
 
 export function toDbItem(it, allm) {

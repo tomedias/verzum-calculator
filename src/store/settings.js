@@ -16,8 +16,9 @@ export function indexItems(list) {
 
 // Everything the page shows that is not a user setting. The shared database can replace it.
 // allm is every priced material: item steps refer to materials by their position in it.
+// pity is the "fails until guaranteed" numbers, { item: { level: fails } }. None are built in: they only come from the database.
 export function initialData() {
-  return { ...indexItems(builtInItems), xmats: [...builtInXmats], allm: mats.concat(builtInXmats), extra: builtInExtra };
+  return { ...indexItems(builtInItems), xmats: [...builtInXmats], allm: mats.concat(builtInXmats), extra: builtInExtra, pity: {} };
 }
 
 export function defaultSettings(data) {
@@ -41,7 +42,7 @@ export function defaultSettings(data) {
     own: {},           // the user's own price for a scroll, by scroll number
     thr: d.thr,
     sel: d.sel,        // { item, frm, to, evo }
-    plans: d.plans,    // per item: { picks: { level: scroll }, pity: { level: fails } }
+    plans: d.plans,    // per item: { picks: { level: scroll } }
     filt: { cat: "", cls: "", q: "" },
   };
 }
@@ -52,6 +53,9 @@ export function mergeSettings(current, saved, data) {
   const state = clone(current), d = defaultSettings(data);
   for (const k of ["gaya", "thr"]) if (isFinite(+saved[k])) state[k] = +saved[k];
   for (const k of ["rules", "own", "sel", "plans", "filt"]) if (saved[k] && typeof saved[k] === "object") state[k] = Object.assign({}, d[k], saved[k]);
+  // Only the scroll picks are kept per item. The "fails until guaranteed" numbers used to be stored here as well;
+  // they now come from the shared database, so any found in old saved settings are dropped.
+  state.plans = Object.fromEntries(Object.entries(state.plans).map(([name, plan]) => [name, { picks: (plan && typeof plan.picks === "object" && plan.picks) || {} }]));
   if (saved.ext && typeof saved.ext === "object") {
     for (const k of ["rod", "pick", "fish", "mine", "lead", "brave", "dragon", "champ", "evo"]) if (Array.isArray(saved.ext[k])) state.ext[k] = saved.ext[k].slice(0, d.ext[k].length);
     if (Array.isArray(saved.ext.pchance)) state.ext.pchance = [0, 1].map(i => (+saved.ext.pchance[i] > 0 && +saved.ext.pchance[i] <= 1 ? +saved.ext.pchance[i] : 0.5));
