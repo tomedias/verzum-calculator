@@ -32,6 +32,7 @@ src/lib/supabase.js         fetch calls to Supabase
 src/components/             small shared pieces: Icon, Yang, Chips, Bill, CommitInput, Header, DbBar
 src/tabs/calculator/        Calculator tab
 src/tabs/Pet.jsx            Pet tab
+src/tabs/Mount.jsx          Mount tab
 src/tabs/Passives.jsx       Passives tab
 src/tabs/Prices.jsx         Prices tab
 src/tabs/Scrolls.jsx        Scrolls and rules tab (parts in src/tabs/scrolls/)

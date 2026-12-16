@@ -2,7 +2,7 @@ import logo from "../assets/logo.svg";
 import { useT, LANGUAGES } from "../i18n/index.jsx";
 import { useApp } from "../store/useApp.js";
 
-export const TABS = ["calculator", "pet", "passives", "prices", "scrolls"];
+export const TABS = ["calculator", "pet", "mount", "passives", "prices", "scrolls"];
 
 export default function Header({ tab }) {
   const t = useT();

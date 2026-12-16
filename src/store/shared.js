@@ -35,7 +35,8 @@ export function applyShared(settings, data, priceRows, settingRows, itemRows) {
     }
     if (Array.isArray(cfg.recipes) && cfg.recipes.length) s.recipes = cfg.recipes;
   }
-  if (cfg.extra && cfg.extra.skills) extra = cfg.extra;
+  // the database's copy wins, but anything it does not have yet (such as the mount data) stays built-in
+  if (cfg.extra && cfg.extra.skills) extra = { ...data.extra, ...cfg.extra };
 
   const indexed = indexItems(itemRows.length ? itemRows.map(r => fromDbItem(r.data)) : data.items);
   if (!indexed.byName[s.sel.item]) s.sel = { item: indexed.items[0].n, frm: 0, to: indexed.items[0].mx, evo: false };

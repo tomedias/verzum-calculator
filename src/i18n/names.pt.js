@@ -187,7 +187,7 @@ export default {
   "Spider legs": "Pernas de Aranha",
   "Unknown talisman": "Talismã Desconhecido",
   "Stone of the blacksmith": "Pedra do Ferreiro",
-  // ----- pet and passive items
+  // ----- pet, mount and passive items
   "Skill Book Page": "Página de Livro de Habilidade",
   "Young Companion book": "Livro do Companheiro Jovem",
   "Wild Companion book": "Livro do Companheiro Selvagem",
@@ -208,6 +208,16 @@ export default {
   "Zen bean": "Feijão Zen",
   "Fisherman Book": "Livro do Pescador",
   "Mining guide": "Guia de Mineração",
+  "Horse medal": "Medalha do Cavalo",
+  "Horse medal (Advanced)": "Medalha do Cavalo (Avançada)",
+  "Horse medal (Professional)": "Medalha do Cavalo (Profissional)",
+  "Soul Fragment": "Fragmento de Alma",
+  "Shadow Fragment": "Fragmento de Sombra",
+  "Dark Dragon Gem": "Gema do Dragão Negro",
+  "Jinryong Diamond": "Diamante Jinryong",
+  "Scorched Horseshoe": "Ferradura Chamuscada",
+  "Razador's chest": "Cofre do Razador",
+  "Nemere's chest": "Cofre do Nemere",
   // ----- passive skills
   "Leadership": "Liderança",
   "Brave warrior": "Guerreiro Valente",
@@ -215,7 +225,7 @@ export default {
   "Champion of the dungeons": "Campeão das Masmorras",
   "Fishing skill": "Habilidade de pesca",
   "Mining skill": "Habilidade de mineração",
-  // ----- pet skills
+  // ----- pet and mount skills
   "Monster Power": "Poder contra Monstros",
   "Critical Chance": "Probabilidade de Crítico",
   "Metin Power": "Poder contra Metins",
@@ -223,6 +233,11 @@ export default {
   "Melee Block": "Bloqueio Corpo a Corpo",
   "Power against Razador and Nemere": "Poder contra Razador e Nemere",
   "Magic and Melee Power": "Poder Mágico e Corpo a Corpo",
+  "Piercing Chance": "Probabilidade de Perfuração",
+  "Boss Power": "Poder contra Bosses",
+  "Defense against Half-Humans": "Defesa contra Meio-Humanos",
+  "Elemental Power": "Poder Elemental",
+  "Critical Damage": "Dano Crítico",
   // ----- bonuses
   "Strength against monsters": "Força contra monstros",
   "Chance of critical hit": "Probabilidade de golpe crítico",
@@ -235,6 +250,9 @@ export default {
   "Strength in dungeons": "Força em masmorras",
   "Critical attack bonus": "Bónus de ataque crítico",
   "Chance for double drop from monsters": "Probabilidade de drop a dobrar de monstros",
+  "Chance for piercing Hits": "Probabilidade de golpes perfurantes",
+  "Defense against Half-humans": "Defesa contra Meio-Humanos",
+  "Strength against all elements": "Força contra todos os elementos",
   // ----- pet skins
   "Monkey": "Macaco",
   "Orc": "Orc",

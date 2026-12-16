@@ -212,5 +212,13 @@ export const icons = {
   "Dragon God's Warrior book (M)": [3, 10, 32],
   "Champion of the dungeons book (M)": [4, 10, 32],
   "Sun zi art of war": [5, 10, 32],
-  "Concentrated reading (Passive)": [6, 10, 32]
+  "Concentrated reading (Passive)": [6, 10, 32],
+  "Horse medal": [7, 10, 32],
+  "Horse medal (Advanced)": [8, 10, 32],
+  "Horse medal (Professional)": [9, 10, 32],
+  "Soul Fragment": [10, 10, 32],
+  "Shadow Fragment": [11, 10, 32],
+  "Dark Dragon Gem": [12, 10, 32],
+  "Jinryong Diamond": [13, 10, 32],
+  "Scorched Horseshoe": [14, 10, 32]
 };

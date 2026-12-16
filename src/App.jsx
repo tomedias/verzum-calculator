@@ -4,12 +4,13 @@ import Header, { TABS } from "./components/Header.jsx";
 import DbBar from "./components/DbBar.jsx";
 import Calculator from "./tabs/calculator/Calculator.jsx";
 import Pet from "./tabs/Pet.jsx";
+import Mount from "./tabs/Mount.jsx";
 import Passives from "./tabs/Passives.jsx";
 import Prices from "./tabs/Prices.jsx";
 import Scrolls from "./tabs/Scrolls.jsx";
 import { useT } from "./i18n/index.jsx";
 
-const VIEWS = { calculator: Calculator, pet: Pet, passives: Passives, prices: Prices, scrolls: Scrolls };
+const VIEWS = { calculator: Calculator, pet: Pet, mount: Mount, passives: Passives, prices: Prices, scrolls: Scrolls };
 const tabFromHash = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "calculator");
 
 export default function App() {
@@ -17,7 +18,7 @@ export default function App() {
   const lang = useApp(s => s.lang);
   useEffect(() => { document.documentElement.lang = lang; document.title = "Verzum: " + t("app.title"); }, [lang, t]);
 
-  // The open tab follows the address: #calculator, #pet, #passives, #prices, #scrolls.
+  // The open tab follows the address: #calculator, #pet, #mount, #passives, #prices, #scrolls.
   const [tab, setTab] = useState(tabFromHash);
   useEffect(() => {
     const onHash = () => setTab(tabFromHash());

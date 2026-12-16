@@ -27,11 +27,14 @@ export function defaultSettings(data) {
   const skills = {}, skins = {};
   data.extra.skills.forEach((_, i) => (skills[i] = [0, 0]));
   data.extra.skins.forEach((_, i) => (skins[i] = [false, false]));
+  const M = data.extra.mount, mount = { lv: [1, 1], evo: M.evo.map(() => false), skills: {}, skins: {} };
+  M.skills.forEach((_, i) => (mount.skills[i] = [0, 0]));
+  M.skins.forEach((_, i) => (mount.skins[i] = false));
   return {
     v: 1,
     over: {},          // prices changed in this browser only, on top of the shared ones
     localCfg: false,   // true when rules or recipes were changed in this browser only
-    ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins },
+    ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount },
     prices: d.prices,
     gaya: d.gaya,
     rules: d.rules,
@@ -55,6 +58,14 @@ export function mergeSettings(current, saved, data) {
     if (Array.isArray(saved.ext.pchance)) state.ext.pchance = [0, 1].map(i => (+saved.ext.pchance[i] > 0 && +saved.ext.pchance[i] <= 1 ? +saved.ext.pchance[i] : 0.5));
     if (isFinite(+saved.ext.chance) && +saved.ext.chance > 0) state.ext.chance = +saved.ext.chance;
     for (const k of ["skills", "skins"]) if (saved.ext[k]) for (const i in d.ext[k]) if (Array.isArray(saved.ext[k][i])) state.ext[k][i] = saved.ext[k][i].slice(0, 2);
+    const sm = saved.ext.mount, dm = d.ext.mount;
+    state.ext.mount = dm;
+    if (sm && typeof sm === "object") {
+      if (Array.isArray(sm.lv)) dm.lv = [0, 1].map(i => (+sm.lv[i] >= 1 && +sm.lv[i] <= 30 ? Math.floor(+sm.lv[i]) : 1));
+      if (Array.isArray(sm.evo)) dm.evo = dm.evo.map((_, i) => !!sm.evo[i]);
+      if (sm.skills) for (const i in dm.skills) if (Array.isArray(sm.skills[i])) dm.skills[i] = sm.skills[i].slice(0, 2);
+      if (sm.skins) for (const i in dm.skins) dm.skins[i] = !!sm.skins[i];
+    }
   }
   if (saved.prices) for (const m of data.allm) if (isFinite(+saved.prices[m])) state.prices[m] = +saved.prices[m];
   if (Array.isArray(saved.recipes) && saved.recipes.length === d.recipes.length) {
