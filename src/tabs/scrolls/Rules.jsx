@@ -1,5 +1,6 @@
 import { useApp } from "../../store/useApp.js";
 import { parseNum, short } from "../../lib/format.js";
+import { nobleRamp } from "../../lib/logic.js";
 import CommitInput from "../../components/CommitInput.jsx";
 import { useT } from "../../i18n/index.jsx";
 
@@ -31,6 +32,7 @@ export default function Rules() {
       <RuleInput id="rule-warp" rule="warP" kind="pct" type="number" min="1" max="100" value={Math.round(R.warP * 100)} label={t("rule.warP")} />
       <RuleInput id="rule-hb" rule="hb" kind="pct" type="number" min="0" max="100" value={Math.round(R.hb * 100)} label={t("rule.hb")} />
       <RuleInput id="rule-noble" rule="nobleMax" kind="int" type="number" min="0" value={R.nobleMax} label={t("rule.noble")} />
+      <RuleInput id="rule-noble-ramp" rule="nobleRamp" kind="pct" type="number" min="0" max="100" step="any" value={Math.round(nobleRamp(R) * 1000) / 10} label={t("rule.nobleRamp")} />
       <label htmlFor="rule-magic">{t("rule.magic")}
         <select className="fld" id="rule-magic" value={R.magicPity ? "1" : "0"} onChange={e => setRule("magicPity", e.target.value === "1")}>
           <option value="1">{t("common.yes")}</option>

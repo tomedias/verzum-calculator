@@ -3,6 +3,7 @@ import { useApp } from "../../store/useApp.js";
 import { useAdmin, current } from "../../store/admin.js";
 import { useT } from "../../i18n/index.jsx";
 import { NumField, BoolField, Row } from "./fields.jsx";
+import { nobleRamp } from "../../lib/logic.js";
 
 const FIELDS = [
   ["bless", "rule.bless", "yang"],
@@ -26,6 +27,9 @@ export default function AdminRules() {
           <NumField id={"adm-rule-" + key} label={t(label)} kind={kind} max={max} value={R.rules[key]} was={P.rules[key]} onChange={v => edit("rules", r => { r.rules[key] = v; })} />
         </Row>
       ))}
+      <Row label={t("rule.nobleRamp")}>
+        <NumField id="adm-rule-nobleRamp" label={t("rule.nobleRamp")} kind="pct" max={1} value={nobleRamp(R.rules)} was={nobleRamp(P.rules)} onChange={v => edit("rules", r => { r.rules.nobleRamp = v; })} />
+      </Row>
       <Row label={t("rule.magic")}>
         <BoolField id="adm-rule-magic" label={t("rule.magic")} value={!!R.rules.magicPity} was={!!P.rules.magicPity} onChange={v => edit("rules", r => { r.rules.magicPity = v; })} />
       </Row>

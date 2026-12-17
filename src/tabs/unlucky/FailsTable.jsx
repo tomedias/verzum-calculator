@@ -59,7 +59,12 @@ export default function FailsTable({ segs, mine, sim, blocked, onFail, onWon }) 
                 const word = blocked || x.bad || x.S === 0 ? null : luckWord(x.U, x.L);
                 const notes = [];
                 if (x.bad === "sure") notes.push(["n2", t("luck.noFail")]);
-                if (x.bad === "tooMany") notes.push(["n2", t("luck.tooMany", { n: st.n, max: st.n * x.S })]);
+                if (x.bad === "tooMany") {
+                  // Noble's rising chance can reach 100% before the guarantee: say which limit was passed
+                  notes.push(["n2", x.nobleOver
+                    ? t("luck.tooManyNoble", { k: st.nobleMax, max: x.maxNoble })
+                    : t("luck.tooMany", { n: st.n, max: x.maxG })]);
+                }
                 if (x.bad === "unreached") notes.push(["n2", t("luck.unreached")]);
                 if (!st.inr && x.S > 0) notes.push(["", t("luck.redo")]);
                 if (j === 0 && mine.segs[gi].reverts > 0) notes.push(["", t("luck.revert", { n: mine.segs[gi].reverts, prev: n(g.item.prev.n) })]);

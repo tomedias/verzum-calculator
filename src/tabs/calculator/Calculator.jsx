@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../../store/useApp.js";
-import { computeChain, evoChain, haveCover, bonusOf } from "../../lib/logic.js";
+import { computeChain, evoChain, haveCover, bonusOf, nobleRamp } from "../../lib/logic.js";
 import { effectivePity, parsePity } from "../../lib/pity.js";
 import ItemPicker from "./ItemPicker.jsx";
 import SelectedItem from "./SelectedItem.jsx";
@@ -51,7 +51,7 @@ export default function Calculator() {
         <section className="card" aria-label={t("calc.plan")}>
           <h2>{t("calc.plan")}</h2>
           <p className="pad mute" style={{ paddingTop: 4, paddingBottom: 8, margin: 0, maxWidth: "95ch" }}>
-            <Rich text={t("calc.planHelp")} /> {t("calc.pityVisitor")}
+            <Rich text={t("calc.planHelp")} /> {nobleRamp(s.rules) > 0 && t("calc.nobleRamp", { pct: Math.round(nobleRamp(s.rules) * 1000) / 10 }) + " "}{t("calc.dropCount", { pct: Math.round(nobleRamp(s.rules) * 1000) / 10 }) + " "}{t("calc.pityVisitor")}
           </p>
           <div className="scrollx"><PlanTable result={result} onPity={onPity} /></div>
         </section>

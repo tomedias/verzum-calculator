@@ -34,12 +34,46 @@ export function bonusOf(boost) {
   return Math.min(1, b);
 }
 
+// Extra chance a Noble Scroll gets for every Noble fail in a row on the same level (rules.nobleRamp, default 2%).
+export function nobleRamp(R) {
+  var v = R && R.nobleRamp;
+  return v !== undefined && v !== null && v !== "" && isFinite(+v) && +v >= 0 ? +v : 0.02;
+}
+
+// One level tried with a scroll whose chance starts at p and rises by `ramp` after every fail, until it passes.
+// n >= 1: after n fails in a row the next try is guaranteed (it is not counted here).
+// s: fails already counted on this level when it starts (a level drop from the level above adds 1), each also +ramp.
+// Returns A: average tries with the scroll, q: chance of reaching the guaranteed try,
+// most: the most tries with the scroll before it must pass (Infinity when there is no limit),
+// sure: true when the chance reaches 100% before the guarantee.
+export function rampTries(p, ramp, n, s) {
+  s = s > 0 ? s : 0;
+  var lim = n >= 1 ? n - s : Infinity;
+  if (n >= 1 && lim <= 0) return { A: 0, q: 1, most: 0, sure: false };
+  p = Math.min(1, p + (ramp > 0 ? ramp * s : 0));
+  if (!(ramp > 0)) {
+    if (p >= 1) return { A: 1, q: 0, most: 1, sure: true };
+    if (lim === Infinity) return { A: p > 0 ? 1 / p : Infinity, q: 0, most: Infinity, sure: false };
+    var q0 = Math.pow(1 - p, lim);
+    return { A: (1 - q0) / p, q: q0, most: lim, sure: false };
+  }
+  var S = 1, A = 0;
+  for (var i = 0; i < lim; i++) {
+    var pi = Math.min(1, p + ramp * i);
+    A += S;
+    if (pi >= 1) return { A: A, q: 0, most: i + 1, sure: true };
+    S *= 1 - pi;
+  }
+  return { A: A, q: S, most: lim, sure: false };
+}
+
 // item: {lv,mx,steps:[[yang,gaya,p,[[matIndex,qty]]]],ev}
 // sel: {frm,to,evo}  plan: {picks:{level:scroll}, pity:{level:n}}
 // cfg.bonus: extra chance added to every step (see bonusOf); tools (noScroll) do not get it.
 export function compute(item, mats, cfg, sel, plan) {
   var R = cfg.rules, c = item.noScroll ? [0, 0, 0, 0, 0] : scrollCosts(cfg).c, gp = +cfg.gaya || 0;
   var bonus = item.noScroll ? 0 : Math.max(0, +cfg.bonus || 0);
+  var ramp = item.noScroll ? 0 : nobleRamp(R);
   var mx = item.mx;
   var frm = Math.max(0, Math.min(sel.frm | 0, mx));
   var evoOn = !!(sel.evo && item.ev);
@@ -65,11 +99,16 @@ export function compute(item, mats, cfg, sel, plan) {
     var pos = [true, j + 1 <= R.warMax, true, (item.lv || 0) <= R.nobleMax, true];
     var pk = [p, Math.min(1, +R.warP + bonus), Math.min(1, p + (+R.hb)), p, p];
     var n = +pity[j]; n = n >= 1 ? Math.floor(n) : -1;
-    var q4 = n >= 1 ? Math.pow(1 - p, n) : 0;
-    var A4 = n >= 1 ? (1 - q4) / p : 1 / p;
-    var E = function (kk, prev) {
+    // Noble: +ramp after every Noble fail on this level. Magic (when it uses the guarantee): a flat chance.
+    // A fail that drops the item from the level above adds 1 to this level's count, so every pass after the
+    // first (the item fell back here) starts with 1 fail counted: N3b and N4b.
+    var N3 = rampTries(p, ramp, n), N4 = rampTries(p, 0, n);
+    var N3b = rampTries(p, ramp, n, 1), N4b = rampTries(p, 0, n, 1);
+    var E = function (kk, prev, again) {
       if (!pos[kk]) return Infinity;
-      if (kk === 3 || (kk === 4 && R.magicPity)) return A4 * (m + c[kk]) + q4 * (m + c[0]);
+      var a3 = again ? N3b : N3, a4 = again ? N4b : N4;
+      if (kk === 3) return a3.A * (m + c[3]) + a3.q * (m + c[0]);
+      if (kk === 4 && R.magicPity) return a4.A * (m + c[4]) + a4.q * (m + c[0]);
       if (kk === 4) return (m + c[4]) / p;
       if (j === 0) return (m + c[kk] + (1 - pk[kk]) * prevCost) / pk[kk];
       return (m + c[kk] + (1 - pk[kk]) * prev) / pk[kk];
@@ -77,40 +116,49 @@ export function compute(item, mats, cfg, sel, plan) {
     var eu = [], eo = [];
     for (k = 0; k < 5; k++) { eu.push(E(k, EuPrev)); eo.push(E(k, EoPrev)); }
     var minu = Math.min.apply(null, eu), rec = eu.indexOf(minu);
-    var ko = eo.indexOf(Math.min.apply(null, eo)), Eom;
-    if (ko === 3 || (ko === 4 && R.magicPity)) Eom = vadd({}, st[3], A4 + q4);
-    else if (ko === 4) Eom = vadd({}, st[3], 1 / p);
-    else Eom = vadd(vscale(j === 0 ? pvVec : rows[j - 1].Eom, (1 - pk[ko]) / pk[ko]), st[3], 1 / pk[ko]);
+    var ko = eo.indexOf(Math.min.apply(null, eo)), Eom, Eom1;
+    // Eom: materials for the first pass of this level; Eom1: for a pass after falling back here
+    if (ko === 3) { Eom = vadd({}, st[3], N3.A + N3.q); Eom1 = vadd({}, st[3], N3b.A + N3b.q); }
+    else if (ko === 4 && R.magicPity) { Eom = vadd({}, st[3], N4.A + N4.q); Eom1 = vadd({}, st[3], N4b.A + N4b.q); }
+    else if (ko === 4) Eom = Eom1 = vadd({}, st[3], 1 / p);
+    else Eom = Eom1 = vadd(vscale(j === 0 ? pvVec : rows[j - 1].Eom1, (1 - pk[ko]) / pk[ko]), st[3], 1 / pk[ko]);
     var pick = picks[j]; pick = (pick === undefined || pick === null || pick === "") ? -1 : +pick;
     var pickok = pick < 0 || pos[pick];
     var used = pick >= 0 && pickok ? pick : rec;
     var pu = pk[used], cu = c[used], back = used <= 2;
     var pcase = used === 3 || (used === 4 && R.magicPity);
+    var Nu = used === 3 ? N3 : N4, A4 = Nu.A, q4 = Nu.q, Nub = used === 3 ? N3b : N4b;
     var tpp = pcase ? A4 + q4 : 1 / pu;
+    // the most tries on this level: Noble's rising chance can reach 100% before the guarantee
+    var mostK = pu >= 1 ? 1 : !pcase ? 0 : Nu.sure ? Nu.most : n >= 1 ? n + 1 : 0;
     var flag = 0;
     if (pick >= 0) {
       if (!pickok) flag = 2;
       else if (j < eff && eu[pick] > minu * (1 + thr) + 1e-6) flag = 1;
     }
-    var maxc = pu >= 1 ? m + cu : (n >= 1 && pcase ? n * (m + cu) + m + c[0] : null);
+    var maxc = pu >= 1 ? m + cu : !pcase ? null : Nu.sure ? Nu.most * (m + cu) : n >= 1 ? n * (m + cu) + m + c[0] : null;
     rows.push({
       j: j, p: p, pk: pk, yang: st[0], gaya: st[1], mat: mat, m: m, mats: st[3], pos: pos,
       rec: rec, pick: pick, pickok: pickok, used: used, pu: pu, cu: cu, back: back,
-      pcase: pcase, pity: n, A4: A4, q4: q4, tpp: tpp, flag: flag, maxc: maxc,
+      pcase: pcase, pity: n, A4: A4, q4: q4, A4b: Nub.A, q4b: Nub.q, tpp: tpp, flag: flag, maxc: maxc,
       extra: pick >= 0 && pickok ? eu[pick] - minu : 0,
       f: back && j > 0 ? (1 - pu) / pu : 0,
       f0: back && j === 0 && pv ? (1 - pu) / pu : 0,
-      inr: j >= frm && j < eff ? 1 : 0, Eo: Math.min.apply(null, eo), Eom: Eom,
-      maxk: pu >= 1 ? 1 : (n >= 1 && pcase ? n + 1 : 0)
+      inr: j >= frm && j < eff ? 1 : 0, Eo: Math.min.apply(null, eo), Eom: Eom, Eom1: Eom1,
+      maxk: mostK, sure: pcase && Nu.sure
     });
-    EuPrev = eu[used]; EoPrev = rows[j].Eo;
+    // what falling back to this level costs (it starts with 1 fail counted), for the level above
+    EuPrev = pcase ? E(used, EuPrev, true) : eu[used];
+    EoPrev = ko === 3 || (ko === 4 && R.magicPity) ? E(ko, EoPrev, true) : rows[j].Eo;
   }
   for (j = mx - 1; j >= 0; j--) {
     var r = rows[j];
     r.W = r.inr + (j + 1 < mx ? rows[j + 1].f * rows[j + 1].W : 0);
-    r.N = r.W * r.tpp;
-    r.ns = r.pcase ? r.W * r.A4 : r.N;
-    r.nb = r.pcase ? r.W * r.q4 : 0;
+    // the first pass starts at 0 fails counted, every later pass (after a level drop from above) at 1
+    var again = r.W - r.inr;
+    r.ns = r.pcase ? r.inr * r.A4 + again * r.A4b : r.W * r.tpp;
+    r.nb = r.pcase ? r.inr * r.q4 + again * r.q4b : 0;
+    r.N = r.pcase ? r.ns + r.nb : r.W * r.tpp;
     r.scost = r.ns * r.cu + r.nb * c[0];
     r.avg = r.N * r.m + r.scost;
   }

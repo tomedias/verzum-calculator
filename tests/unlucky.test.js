@@ -1,10 +1,10 @@
 // Checks for the Bad luck tab's maths and saved tries. No test library: see index.html for how to run them.
 import {
   buildSteps, analyse, simulate, compareCost, passesNeeded, guaranteedTries, chanceAtLeast, chanceAtMost,
-  chanceFewer, averageFails, luckWord, canFail, oneIn, sharePct, shareText, cleanEntry, wonScroll,
+  chanceFewer, averageFails, luckWord, canFail, oneIn, sharePct, shareText, cleanEntry, wonScroll, rampFailDist,
 } from "../src/lib/unlucky.js";
 import { cleanSave, makeSave, readSaves, writeSaves, addSave, MAX_SAVES } from "../src/lib/luckSaves.js";
-import { computeChain, bonusOf } from "../src/lib/logic.js";
+import { computeChain, bonusOf, nobleRamp, rampTries } from "../src/lib/logic.js";
 import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 
@@ -15,7 +15,8 @@ const check = (name, fn) => { try { fn(); results.push("PASS  " + name); } catch
 
 // ----- a made-up world: one material at 100 Yang, scroll prices 1000 / 500 / 600 / 700 / 800
 const mats = ["Mat A"];
-const rules = { bless: 1000, warMax: 0, warP: 1, hb: 0.1, nobleMax: 75, magicPity: true };
+// nobleRamp 0 keeps Noble's chance flat for the older checks; the "Noble's rising chance" checks turn it on
+const rules = { bless: 1000, warMax: 0, warP: 1, hb: 0.1, nobleMax: 75, magicPity: true, nobleRamp: 0 };
 const cfg = {
   prices: { "Mat A": 100 }, gaya: 0, rules, thr: 0, own: {},
   recipes: [1, 2, 3, 4].map(s => ({ s, opts: [[["Yang", [0, 500, 600, 700, 800][s]]]] })),
@@ -100,11 +101,13 @@ check("a step below the current level is passed only after drops", () => {
   ok(a.segs[0].rows[0].S === 3 && a.segs[0].rows[0].show, "three drops: " + a.segs[0].rows[0].S);
 });
 check("guaranteed tries: the fewest that fit, never more than the passes", () => {
-  const s = one(0.3, 3);
+  const s = one(0.3, 3, { inr: 1 });
   ok(guaranteedTries(s, [0, 0, 0, 3, 0], 3, 1) === 1, "a");
   ok(guaranteedTries(s, [0, 0, 0, 2, 0], 3, 1) === 0, "b");
-  ok(guaranteedTries(s, [0, 0, 0, 5, 0], 3, 2) === 1, "c");
-  ok(guaranteedTries(s, [0, 0, 0, 6, 0], 3, 2) === 2, "d");
+  // the second pass came after a level drop, so it starts with 1 of the 3 fails counted: at most 2 + 1 without the guarantee
+  ok(guaranteedTries(s, [0, 0, 0, 3, 0], 3, 2) === 0, "c");
+  ok(guaranteedTries(s, [0, 0, 0, 4, 0], 3, 2) === 1, "d");
+  ok(guaranteedTries(s, [0, 0, 0, 5, 0], 3, 2) === 2, "e");
   ok(guaranteedTries(s, [9, 0, 0, 3, 0], 0, 1) === 0, "passed with a Blessing Scroll");
 });
 check("too many guarantee-scroll fails is flagged", () => {
@@ -280,6 +283,99 @@ check("Bad luck steps use the boosted chances", () => {
   const r = computeChain([item], mats, { ...cfg, bonus: 0.1 }, { frm: 0, to: 3, evo: 0 }, () => ({ picks: blessPlan, pity: {} }));
   const s = buildSteps(r, rules)[0].steps;
   near(s[0].p[0], 0.4); near(s[0].p[3], 0.4); near(s[0].p[2], 0.5);
+});
+// ----- Noble's rising chance (+2% after every Noble fail in a row on the same level)
+const rRules = { ...rules, nobleRamp: 0.02 };
+const rCfg = { ...cfg, rules: rRules };
+check("nobleRamp: missing rule means 2%, 0 turns it off", () => {
+  near(nobleRamp({}), 0.02); near(nobleRamp(undefined), 0.02); near(nobleRamp({ nobleRamp: 0 }), 0); near(nobleRamp({ nobleRamp: 0.05 }), 0.05);
+});
+check("rampTries without a ramp matches the old formulas", () => {
+  const a = rampTries(0.3, 0, 5); near(a.q, Math.pow(0.7, 5)); near(a.A, (1 - Math.pow(0.7, 5)) / 0.3);
+  near(rampTries(0.3, 0, -1).A, 1 / 0.3);
+});
+check("rampTries: 30% rising 2%, guarantee after 3", () => {
+  const r = rampTries(0.3, 0.02, 3);
+  near(r.A, 1 + 0.7 + 0.7 * 0.68);                // tries 1, 2, 3 are reached with these chances
+  near(r.q, 0.7 * 0.68 * 0.66);                    // all three fail: the guaranteed try
+  ok(!r.sure && r.most === 3, "most 3");
+});
+check("rampTries: 96% rising 2% reaches 100% on the third try", () => {
+  const r = rampTries(0.96, 0.02, -1);
+  ok(r.sure && r.most === 3, JSON.stringify(r)); near(r.q, 0); near(r.A, 1 + 0.04 + 0.04 * 0.02);
+});
+check("Calculator: Noble with the ramp is cheaper and has a maximum even without a guarantee", () => {
+  const run = c => computeChain([item], mats, c, { frm: 0, to: 3, evo: 0 }, () => ({ picks: noblePlan, pity: {} }));
+  const flat = run(cfg), up = run(rCfg);
+  ok(up.totals.avg.total < flat.totals.avg.total, "cheaper");
+  ok(flat.totals.max === null, "no maximum without the ramp or a guarantee");
+  ok(up.totals.max > 0, "a maximum once the chance can reach 100%");
+});
+check("Calculator: the ramp does not change Blessing Scroll steps", () => {
+  const run = c => computeChain([item], mats, c, { frm: 0, to: 3, evo: 0 }, () => ({ picks: blessPlan, pity: {} })).totals.avg.total;
+  near(run(rCfg), run(cfg), 1e-6);
+});
+check("rampFailDist adds up to 1, with the guarantee as the last entry", () => {
+  const d = rampFailDist(0.3, 0.02, 3);
+  near(d.reduce((a, b) => a + b, 0), 1); near(d[0], 0.3); near(d[1], 0.7 * 0.32); near(d[3], 0.7 * 0.68 * 0.66);
+});
+check("Bad luck: one Noble pass, F fails, exact chance is the product of the rising fail chances", () => {
+  const { segs } = (() => { const r = computeChain([item], mats, rCfg, { frm: 0, to: 3, evo: 0 }, () => ({ picks: noblePlan, pity: {} })); return { segs: buildSteps(r, rRules) }; })();
+  const s = segs[0].steps[0];
+  near(s.ramp, 0.02);
+  near(chanceAtLeast(s, [0, 0, 0, 4, 0], 3, 1, 0), 0.7 * 0.68 * 0.66 * 0.64);
+  near(chanceAtMost(s, [0, 0, 0, 4, 0], 3, 1, 0), 1 - 0.7 * 0.68 * 0.66 * 0.64 * 0.62);
+});
+check("Bad luck: Noble fails past 100% are impossible", () => {
+  const hi = { ...item, steps: [step(1000, 0.96), step(2000, 0.3), step(3000, 0.2)] };
+  const r = computeChain([hi], mats, rCfg, { frm: 0, to: 1, evo: 0 }, () => ({ picks: noblePlan, pity: {} }));
+  const segs = buildSteps(r, rRules);
+  ok(segs[0].steps[0].nobleMax === 2, "two fails at most: 96%, 98%, then 100%");
+  ok(analyse(segs, { [hi.n]: { 0: { f: [0, 0, 0, 2, 0], won: 3 } } }).impossible === 0, "2 fails possible");
+  ok(analyse(segs, { [hi.n]: { 0: { f: [0, 0, 0, 3, 0], won: 3 } } }).impossible === 1, "3 fails impossible");
+});
+check("Bad luck simulation: average Noble tries match the Calculator with the ramp", () => {
+  const r = computeChain([item], mats, rCfg, { frm: 0, to: 3, evo: 0 }, () => ({ picks: noblePlan, pity: {} }));
+  const segs = buildSteps(r, rRules), sim = simulate(segs, analyse(segs, {}), 40000, 7);
+  near(sim.avgCost, r.totals.avg.total, r.totals.avg.total * 0.02, "simulated average within 2%");
+});
+// ----- a level drop sets that level's count to 0 and adds 1 to the level below
+check("rampTries with 1 fail already counted: starts 2% higher, one fewer try before the guarantee", () => {
+  const r = rampTries(0.3, 0.02, 3, 1);
+  near(r.A, 1 + 0.68); near(r.q, 0.68 * 0.66);
+  const g = rampTries(0.3, 0.02, 1, 1); near(g.A, 0); near(g.q, 1, 1e-9, "guarantee after 1: the next try is the guaranteed one");
+});
+const mixPlan = { 0: 3, 1: 0, 2: 0 };   // Noble on +0, Blessing (drops a level) above it
+const mixPity = { 0: 3 };
+check("Calculator: falling back to a Noble level costs less than its first pass", () => {
+  const r = computeChain([item], mats, rCfg, { frm: 0, to: 3, evo: 0 }, () => ({ picks: mixPlan, pity: mixPity }));
+  const row = r.segs[0].r.rows[0];
+  ok(row.A4b + row.q4b < row.A4 + row.q4, "fewer tries after a drop");
+});
+for (const [label, rc] of [["with the 2% ramp", rCfg], ["without the ramp", cfg]]) {
+  check("Calculator and simulation agree on a Noble + Blessing plan, " + label, () => {
+    const R = rc.rules;
+    const r = computeChain([item], mats, rc, { frm: 0, to: 3, evo: 0 }, () => ({ picks: mixPlan, pity: mixPity }));
+    const segs = buildSteps(r, R), sim = simulate(segs, analyse(segs, {}), 60000, 11);
+    near(sim.avgCost, r.totals.avg.total, r.totals.avg.total * 0.02, "within 2%");
+    near(sim.avgTries[0][0], r.segs[0].r.rows[0].N, r.segs[0].r.rows[0].N * 0.03, "tries on +0 within 3%");
+  });
+}
+check("Bad luck: a pass after a drop holds one fewer guarantee fail", () => {
+  const r = computeChain([item], mats, cfg, { frm: 0, to: 3, evo: 0 }, () => ({ picks: mixPlan, pity: mixPity }));
+  const segs = buildSteps(r, rules);
+  // 1 Blessing fail on +1 → +2: +0 → +1 is passed twice, the second time starting at 1 of 3
+  ok(analyse(segs, { [item.n]: { 0: { f: [0, 0, 0, 5, 0], won: 3 }, 1: { f: [1, 0, 0, 0, 0], won: 0 } } }).impossible === 0, "3 + 2 fits");
+  ok(analyse(segs, { [item.n]: { 0: { f: [0, 0, 0, 6, 0], won: 3 }, 1: { f: [1, 0, 0, 0, 0], won: 0 } } }).impossible === 1, "6 does not");
+});
+check("Bad luck: exact Noble chances use 1 counted fail on the second pass", () => {
+  const r = computeChain([item], mats, rCfg, { frm: 0, to: 3, evo: 0 }, () => ({ picks: mixPlan, pity: {} }));
+  const s = buildSteps(r, rRules)[0].steps[0];
+  // two passes, 0 fails: 30% on the first, 32% on the second
+  near(chanceAtMost(s, [0, 0, 0, 0, 0], 3, 2, 0), 0.3 * 0.32);
+});
+check("ramp text exists in both languages", () => {
+  for (const k of ["rule.nobleRamp", "calc.nobleRamp", "calc.dropCount", "luck.tooManyNoble"]) ok(en[k] && pt[k], k);
 });
 check("bonus text exists in both languages", () => {
   for (const k of ["bonus.title", "bonus.event", "bonus.guild", "bonus.pctOf", "bonus.active"]) ok(en[k] && pt[k], k);

@@ -106,6 +106,7 @@ export const defaults = {
     "warP": 1,
     "hb": 0.1,
     "nobleMax": 75,
+    "nobleRamp": 0.02,
     "magicPity": true
   },
   "thr": 0.1,

@@ -4,8 +4,11 @@
 // pass. From that this file works out how many times each step had to be passed, how likely that many fails was,
 // what the player paid, and (by playing the same upgrade many times) how that compares with other players.
 
+import { nobleRamp, rampTries } from "./logic.js";
+
 // Scroll numbers, as everywhere else: 0 Blessing, 1 War, 2 Handbook, 3 Noble, 4 Magic Stone.
 export const NS = 5;
+const NOBLE = 3;
 
 // ----- the steps
 
@@ -23,7 +26,14 @@ export function buildSteps(chainResult, rules) {
       // x.pk already holds any event or guild bonus (see compute in logic.js)
       const pk = ns ? [p, p, p, p, p] : x.pk ? x.pk.slice() : [p, +R.warP || 0, Math.min(1, p + (+R.hb || 0)), p, p];
       const n = !ns && x.pity >= 1 ? x.pity : 0;
+      // Noble: +ramp chance after every Noble fail in a row on this level; nobleMax: the most Noble fails one pass can have
+      const ramp = ns ? 0 : nobleRamp(R);
+      // nobleMax1: the same for a pass after a level drop from above, which starts with 1 fail counted
+      const rt = rampTries(pk[3], ramp, n), rt1 = rampTries(pk[3], ramp, n, 1);
+      const nobleMax = rt.sure ? rt.most - 1 : n >= 1 ? n : Infinity;
+      const nobleMax1 = rt1.sure ? rt1.most - 1 : n >= 1 ? n - 1 : Infinity;
       return {
+        ramp, nobleMax, nobleMax1,
         j: x.j,
         p: pk,
         pos: ns ? [true, false, false, false, false] : x.pos.slice(),
@@ -80,14 +90,22 @@ export function passesNeeded(steps, fails) {
 // Whether scroll k can fail on a step: it can be used there and its chance is below 100%.
 export const canFail = (step, k) => !!step.pos[k] && step.p[k] < 1;
 
-// Fails with guarantee scrolls on a step can be at most passes × n (after n fails in a row, the next is certain).
-export const maxGuaranteeFails = (n, passes) => n * passes;
+// Of a step's S passes, how many came after a level drop from the step above (each starts with 1 fail counted).
+// The first pass is the one in the chosen range; every other pass is a fall back.
+export const againPasses = (step, S) => Math.max(0, S - (step.inr ? 1 : 0));
+
+// Fails with guarantee scrolls on a step can be at most n per pass (after n fails in a row, the next is certain),
+// and n − 1 on a pass that started with 1 fail counted. again: how many passes started that way.
+export const maxGuaranteeFails = (n, passes, again = 0) => n * passes - Math.min(again, passes);
 
 // The fewest guaranteed tries that fit the numbers, when the step passed with a guarantee scroll.
+// A pass that ends without the guarantee holds at most n − 1 fails (n − 2 after a drop); reaching it adds 1 more.
 export function guaranteedTries(step, f, won, S) {
   if (!step.n || !step.guar[won] || S <= 0) return 0;
   const G = f.reduce((s, v, k) => s + (step.guar[k] ? v : 0), 0);
-  return Math.max(0, Math.min(S, G - S * (step.n - 1)));
+  const again = againPasses(step, S), first = S - again;
+  const free = first * (step.n - 1) + again * Math.max(0, step.n - 2);
+  return Math.max(0, Math.min(S, G - free));
 }
 
 // ----- chances
@@ -104,17 +122,77 @@ export function chanceFewer(probs, need) {
   return Math.min(1, dp.reduce((a, b) => a + b, 0));
 }
 
+// ----- Noble's rising chance
+
+// One pass of a level with Noble only: the chance of each number of fails before it passes. d[i] = chance of
+// exactly i fails. With a guarantee n, d[n] is the chance of reaching the guaranteed try.
+// s: fails already counted when the pass starts (1 after a level drop from above).
+export function rampFailDist(p, ramp, n, s = 0) {
+  const lim = n >= 1 ? Math.max(0, n - s) : Infinity, d = [];
+  let S = 1;
+  for (let i = 0; i < 100000; i++) {
+    if (i >= lim) { d.push(S); break; }
+    const pi = Math.min(1, p + ramp * (s + i));
+    d.push(S * pi);
+    S *= 1 - pi;
+    if (pi >= 1 || S < 1e-300) break;
+  }
+  return d;
+}
+
+// True when a step's numbers can be worked out exactly: Noble's chance rises, it made the step pass,
+// and no other scroll failed there.
+export const nobleOnly = (step, fails, won) =>
+  step.ramp > 0 && won === NOBLE && fails.every((v, k) => k === NOBLE || !v);
+
+// Exact chances for F Noble fails over S passes: the first pass starts at 0 fails counted, every pass after a
+// level drop from above at 1. U = this many fails or more, L = this many or fewer.
+export function nobleChances(step, F, S) {
+  const again = againPasses(step, S);
+  const d0 = rampFailDist(step.p[NOBLE], step.ramp, step.n, 0), d1 = rampFailDist(step.p[NOBLE], step.ramp, step.n, 1);
+  let tot = [1];
+  for (let s = 0; s < S; s++) {
+    const one = s < S - again ? d0 : d1;
+    const next = new Array(tot.length + one.length - 1).fill(0);
+    for (let a = 0; a < tot.length; a++) if (tot[a]) for (let b = 0; b < one.length; b++) next[a + b] += tot[a] * one[b];
+    tot = next;
+  }
+  let U = 0, L = 0;
+  for (let x = 0; x < tot.length; x++) { if (x >= F) U += tot[x]; if (x <= F) L += tot[x]; }
+  return { U: Math.min(1, U), L: Math.min(1, L) };
+}
+
+// Noble's chances when other scrolls failed on the same step too: the F Noble fails are spread evenly over the
+// S passes, the i-th fail of a pass at p + i × ramp; win: the chance of the passing try after the average fails.
+function rampedProbs(step, F, S) {
+  const p = step.p[NOBLE], r = step.ramp || 0, fails = [];
+  const per = Math.max(1, S);
+  for (let s = 0; s < per; s++) {
+    const here = Math.floor(F / per) + (s < F % per ? 1 : 0);
+    for (let i = 0; i < here; i++) fails.push(Math.min(1, p + r * i));
+  }
+  return { fails, win: Math.min(1, p + r * (F / per)) };
+}
+
 // Chance of at least this many fails before the S-th success. Those are the same as "fewer than S successes in
 // every try except the very last one", so: every fail, every success but one (a guaranteed one first, as a pass
 // that reached the guarantee ends with it), and the chance of fewer than S successes among them.
 // fails: [fails per scroll]; won: the scroll the successes were made with; g: how many of them were guaranteed.
 export function chanceAtLeast(step, fails, won, S, g) {
   if (S <= 0) return 1;
+  const exact = nobleOnly(step, fails, won) ? nobleChances(step, fails[NOBLE], S) : null;
+  if (exact) return exact.U;
+  // Noble's chance rises after each fail: spread the Noble fails evenly over the passes, each rising from the start
+  const noble = rampedProbs(step, fails[NOBLE] || 0, S);
   const probs = [];
-  for (let k = 0; k < NS; k++) for (let i = 0; i < fails[k]; i++) probs.push(step.p[k]);
+  for (let k = 0; k < NS; k++) {
+    if (k === NOBLE && step.ramp > 0) { probs.push(...noble.fails); continue; }
+    for (let i = 0; i < fails[k]; i++) probs.push(step.p[k]);
+  }
   let normal = S - g, sure = g;
   if (sure > 0) sure--; else normal--;
-  for (let i = 0; i < normal; i++) probs.push(step.p[won]);
+  const wonP = won === NOBLE && step.ramp > 0 ? noble.win : step.p[won];
+  for (let i = 0; i < normal; i++) probs.push(wonP);
   for (let i = 0; i < sure; i++) probs.push(1);
   return chanceFewer(probs, S);
 }
@@ -123,9 +201,10 @@ export function chanceAtLeast(step, fails, won, S, g) {
 // passed). When the guarantee scroll fails are already at their most, nobody can have more: the chance is 1.
 export function chanceAtMost(step, fails, won, S, g) {
   if (S <= 0) return 1;
+  if (nobleOnly(step, fails, won)) return nobleChances(step, fails[NOBLE], S).L;
   if (step.n && step.guar[won]) {
     const G = fails.reduce((s, v, k) => s + (step.guar[k] ? v : 0), 0);
-    if (G >= maxGuaranteeFails(step.n, S)) return 1;
+    if (G >= maxGuaranteeFails(step.n, S, againPasses(step, S))) return 1;
   }
   const more = fails.slice();
   more[won] += 1;
@@ -192,7 +271,9 @@ export function analyse(segs, input) {
       // impossible numbers: fails where the chance is 100%, fails on a step never reached, too many guarantee fails
       const G = e.f.reduce((a, v, k) => a + (s.guar[k] ? v : 0), 0);
       const sure = [0, 1, 2, 3, 4].some(k => e.f[k] > 0 && s.p[k] >= 1);
-      const tooMany = s.n >= 1 && G > maxGuaranteeFails(s.n, pass);
+      // also too many Noble fails: its rising chance reaches 100% after nobleMax fails in a row
+      const again = againPasses(s, pass), nobleMost = s.nobleMax * (pass - again) + s.nobleMax1 * again;
+      const tooMany = (s.n >= 1 && G > maxGuaranteeFails(s.n, pass, again)) || (s.ramp > 0 && e.f[NOBLE] > nobleMost);
       const unreached = pass === 0 && nf > 0;
       const bad = sure ? "sure" : tooMany ? "tooMany" : unreached ? "unreached" : "";
       if (bad) impossible++;
@@ -209,7 +290,10 @@ export function analyse(segs, input) {
       }
       const U = bad ? 1 : chanceAtLeast(s, e.f, won, pass, g0);
       const L = bad ? 1 : chanceAtMost(s, e.f, won, pass, g0);
-      return { j: s.j, f: e.f, won, wonSet: e.won >= 0, S: pass, g: g0, fails: nf, tries: nt, perScroll: t, cost, U, L, bad, show: s.inr > 0 || pass > 0 || nf > 0 };
+      // maxG / maxNoble: the most guarantee-scroll / Noble fails this step can hold, for the "too many" note
+      const maxG = s.n >= 1 ? maxGuaranteeFails(s.n, pass, again) : Infinity;
+      const nobleOver = s.ramp > 0 && e.f[NOBLE] > nobleMost && nobleMost < maxG;
+      return { j: s.j, f: e.f, won, wonSet: e.won >= 0, S: pass, g: g0, maxG, maxNoble: nobleMost, nobleOver, fails: nf, tries: nt, perScroll: t, cost, U, L, bad, show: s.inr > 0 || pass > 0 || nf > 0 };
     });
     // turn-backs at +0: drop-scroll fails on the first step of an evolved item
     const reverts = g.revertCost > 0 ? g.steps[0].drop.reduce((a, d, k) => a + (d ? entries[0].f[k] : 0), 0) : 0;
@@ -260,6 +344,8 @@ export function simulate(segs, mine, runs = 20000, seed = 12345) {
   for (let run = 0; run < runs; run++) {
     let cost = 0, n = 0;
     for (let gi = 0; gi < segs.length; gi++) {
+      // cnt: fails counted toward each level's guarantee. A guarantee-scroll fail adds 1; a fail that drops the
+      // item sets that level's count to 0 and adds 1 to the level below. Each counted fail gives Noble +s.ramp.
       const g = segs[gi], st = g.steps, cnt = new Array(st.length).fill(0);
       let L = g.start;
       while (L < g.end && n < LIMIT) {
@@ -268,16 +354,18 @@ export function simulate(segs, mine, runs = 20000, seed = 12345) {
         let k = 0;
         while (k < NS - 1 && x >= cum[k]) k++;
         n++; sumTries[gi][L]++; allTries++;
-        if (s.guar[k] && cnt[L] >= s.n) {         // the guaranteed try, paid with a Blessing Scroll
+        if (s.guar[k] && s.n >= 1 && cnt[L] >= s.n) {   // the guaranteed try, paid with a Blessing Scroll
           cost += s.m + s.c[0]; scrolls[0]++; cnt[L] = 0; L++;
           continue;
         }
         cost += s.m + s.c[k]; scrolls[k]++;
-        if (rnd() < s.p[k]) { cnt[L] = 0; L++; continue; }
+        const pk = k === NOBLE && s.ramp > 0 ? Math.min(1, s.p[k] + s.ramp * cnt[L]) : s.p[k];
+        if (rnd() < pk) { cnt[L] = 0; L++; continue; }
         sumFails[gi][L]++;
-        if (s.guar[k]) cnt[L]++;
+        if (s.guar[k] || k === NOBLE) cnt[L]++;   // Noble fails count even without a guarantee, for its +ramp
         if (s.drop[k]) {
-          if (L > 0) L--;
+          cnt[L] = 0;
+          if (L > 0) { L--; cnt[L]++; }
           else if (g.revertCost > 0) { cost += g.revertCost; scrolls[0]++; sumReverts[gi]++; }
         }
       }
