@@ -76,6 +76,9 @@ export function passesNeeded(steps, fails) {
   return S;
 }
 
+// Whether scroll k can fail on a step: it can be used there and its chance is below 100%.
+export const canFail = (step, k) => !!step.pos[k] && step.p[k] < 1;
+
 // Fails with guarantee scrolls on a step can be at most passes × n (after n fails in a row, the next is certain).
 export const maxGuaranteeFails = (n, passes) => n * passes;
 
@@ -172,14 +175,14 @@ export function sharePct(x) {
 // input: { item name: { level: entry } }. Returns, per item, per step: the cleaned fails, the passing scroll, passes,
 // guaranteed tries, tries, the chances U and L, whether the numbers are possible, and the totals the player paid.
 export function analyse(segs, input) {
-  let paid = 0, tries = 0, fails = 0;
+  let paid = 0, tries = 0, fails = 0, impossible = 0;
   const mats = {}, scrolls = [0, 0, 0, 0, 0];
   const addMats = (list, a) => { for (const [i, q] of list) mats[i] = (mats[i] || 0) + a * q; };
   const out = segs.map((g, gi) => {
     const typed = (input && input[g.item.n]) || {};
     const entries = g.steps.map(s => cleanEntry(typed[s.j]));
-    // a box for a scroll that cannot be used there does not count
-    entries.forEach((e, j) => { for (let k = 0; k < NS; k++) if (!g.steps[j].pos[k]) e.f[k] = 0; });
+    // a box for a scroll that cannot be used there, or that cannot fail (a 100% chance), does not count
+    entries.forEach((e, j) => { for (let k = 0; k < NS; k++) if (!canFail(g.steps[j], k)) e.f[k] = 0; });
     const S = passesNeeded(g.steps, entries.map(e => e.f));
     const rows = g.steps.map((s, j) => {
       const e = entries[j], won = wonScroll(s, e), pass = S[j];
@@ -191,6 +194,7 @@ export function analyse(segs, input) {
       const tooMany = s.n >= 1 && G > maxGuaranteeFails(s.n, pass);
       const unreached = pass === 0 && nf > 0;
       const bad = sure ? "sure" : tooMany ? "tooMany" : unreached ? "unreached" : "";
+      if (bad) impossible++;
       const t = e.f.slice();
       t[won] += pass - g0;
       const nt = nf + pass;
@@ -212,7 +216,8 @@ export function analyse(segs, input) {
     if (g.evo && gi < segs.length - 1) { paid += g.evo.m + g.evo.cu; scrolls[0] += 1; addMats(g.evo.mats, 1); }
     return { rows, reverts };
   });
-  return { segs: out, paid, tries, fails, mats, scrolls };
+  // impossible: how many steps hold numbers that cannot happen; while there are any, there is no result to show
+  return { segs: out, paid, tries, fails, mats, scrolls, impossible };
 }
 
 // ----- other players: play the same upgrade many times

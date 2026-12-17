@@ -570,4 +570,5 @@ export default {
   "luck.ariaFails": "Falhas com {scroll} de +{from} para +{to}",
   "luck.ariaPassed": "{scroll} passou de +{from} para +{to}",
   "luck.noRange": "Escolhe um nível pretendido mais alto do que o nível atual.",
+  "luck.blocked": "Há números acima que são impossíveis (a vermelho). Corrige-os para veres quanta sorte tiveste.",
 };

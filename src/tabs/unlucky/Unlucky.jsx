@@ -37,7 +37,9 @@ export default function Unlucky() {
   const onStore = list => { if (!writeSaves(list)) return false; setSaves(list); return true; };
 
   const mine = useMemo(() => analyse(segs, input), [segs, input]);
-  const sim = useMemo(() => (result.noRange ? null : simulate(segs, mine)), [result.noRange, segs, mine]);
+  // Impossible numbers (in red) mean there is nothing to work out until they are fixed.
+  const blocked = mine.impossible > 0;
+  const sim = useMemo(() => (result.noRange || blocked ? null : simulate(segs, mine)), [result.noRange, blocked, segs, mine]);
   const cmp = useMemo(() => (sim ? compareCost(sim.costs, mine.paid) : null), [sim, mine.paid]);
 
   const change = (name, j, fn) => {
@@ -79,9 +81,14 @@ export default function Unlucky() {
           {dirty && anyTyped && <p className="pad luck-unsaved" style={{ paddingTop: 0, margin: 0 }}>{t("luck.notSaved")}</p>}
           {result.noRange
             ? <p className="pad status bad">{t("luck.noRange")}</p>
-            : <div className="scrollx"><FailsTable segs={segs} mine={mine} sim={sim} onFail={onFail} onWon={onWon} /></div>}
+            : <div className="scrollx"><FailsTable segs={segs} mine={mine} sim={sim} blocked={blocked} onFail={onFail} onWon={onWon} /></div>}
         </section>
 
+        {!result.noRange && blocked && (
+          <section className="card pad" aria-label={t("luck.verdict")} id="luck-verdict">
+            <p className="status bad" style={{ margin: 0 }}>{t("luck.blocked")}</p>
+          </section>
+        )}
         {!result.noRange && sim && (
           <LuckVerdict item={item} chain={chain} result={result} segs={segs} mine={mine} sim={sim} cmp={cmp}
             anyTyped={anyTyped} input={input} opened={opened && opened.item === item.n ? opened : null}

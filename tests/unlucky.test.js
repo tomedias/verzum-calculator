@@ -1,7 +1,7 @@
 // Checks for the Bad luck tab's maths and saved tries. No test library: see index.html for how to run them.
 import {
   buildSteps, analyse, simulate, compareCost, passesNeeded, guaranteedTries, chanceAtLeast, chanceAtMost,
-  chanceFewer, averageFails, luckWord, oneIn, sharePct, shareText, cleanEntry, wonScroll,
+  chanceFewer, averageFails, luckWord, canFail, oneIn, sharePct, shareText, cleanEntry, wonScroll,
 } from "../src/lib/unlucky.js";
 import { cleanSave, makeSave, readSaves, writeSaves, addSave, MAX_SAVES } from "../src/lib/luckSaves.js";
 import { computeChain } from "../src/lib/logic.js";
@@ -111,12 +111,18 @@ check("too many guarantee-scroll fails is flagged", () => {
   const { segs } = segsFor(item, { frm: 0, to: 3, evo: 0 }, noblePlan, { 1: 3 });
   const a = analyse(segs, { "Test ring": { 1: { f: [0, 0, 0, 4, 0] } } });
   ok(a.segs[0].rows[1].bad === "tooMany", "bad " + a.segs[0].rows[1].bad);
+  ok(a.impossible === 1, "impossible " + a.impossible);
+  ok(analyse(segs, { "Test ring": { 1: { f: [0, 0, 0, 3, 0] } } }).impossible === 0, "3 is fine");
 });
-check("fails where the chance is 100% are flagged", () => {
+check("fails typed under a scroll with a 100% chance are ignored", () => {
   const sure = { ...item, n: "Sure", steps: [step(1000, 1), step(1000, 0.5), step(1000, 0.5)] };
   const { segs } = segsFor(sure, { frm: 0, to: 3, evo: 0 }, { 0: 0, 1: 0, 2: 0 });
   const a = analyse(segs, { Sure: { 0: { f: [2, 0, 0, 0, 0] } } });
-  ok(a.segs[0].rows[0].bad === "sure", "bad " + a.segs[0].rows[0].bad);
+  ok(a.segs[0].rows[0].fails === 0 && !a.segs[0].rows[0].bad && a.fails === 0, JSON.stringify(a.segs[0].rows[0]));
+  ok(!canFail(segs[0].steps[0], 0) && canFail(segs[0].steps[1], 0), "canFail");
+  const war = computeChain([item], mats, { ...cfg, rules: { ...rules, warMax: 3 } }, { frm: 0, to: 3, evo: 0 }, () => ({ picks: { 0: 1 }, pity: {} }));
+  const ws = buildSteps(war, { ...rules, warMax: 3 })[0].steps[0];
+  ok(ws.pos[1] && !canFail(ws, 1) && canFail(ws, 0), "Scroll of War at 100% cannot fail");
 });
 check("Magic Stone uses the guarantee only when the rules say so", () => {
   const r = computeChain([item], mats, cfg, { frm: 0, to: 3, evo: 0 }, () => ({ picks: noblePlan, pity: { 0: 2 } }));

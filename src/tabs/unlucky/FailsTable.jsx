@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { scrolls as S } from "../../data/defaults.js";
 import { pct } from "../../lib/format.js";
-import { luckWord, oneIn, isUnlucky } from "../../lib/unlucky.js";
+import { luckWord, oneIn, isUnlucky, canFail } from "../../lib/unlucky.js";
 import Icon from "../../components/Icon.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
@@ -26,7 +26,8 @@ export const wordClass = w => (isUnlucky(w) ? (w === "unlucky" ? "lw bad1" : "lw
 
 // One row per step the player went through: a fail box under each scroll (click the scroll that passed),
 // the guarantee, the average fails, the chance of this many fails or more and a verdict word.
-export default function FailsTable({ segs, mine, sim, onFail, onWon }) {
+// blocked: some numbers are impossible, so nothing is worked out (sim is null) until they are fixed.
+export default function FailsTable({ segs, mine, sim, blocked, onFail, onWon }) {
   const t = useT();
   const n = useName();
   const many = segs.length > 1;
@@ -53,9 +54,9 @@ export default function FailsTable({ segs, mine, sim, onFail, onWon }) {
               {g.steps.map((st, j) => {
                 const x = rows[j];
                 if (!x.show) return null;
-                const tries = sim.avgTries[gi][j], fl = sim.avgFails[gi][j], passes = tries - fl;
-                const avg = passes > 1e-9 ? (fl / passes) * Math.max(1, x.S) : null;
-                const word = x.bad || x.S === 0 ? null : luckWord(x.U, x.L);
+                const tries = sim ? sim.avgTries[gi][j] : 0, fl = sim ? sim.avgFails[gi][j] : 0, passes = tries - fl;
+                const avg = !blocked && passes > 1e-9 ? (fl / passes) * Math.max(1, x.S) : null;
+                const word = blocked || x.bad || x.S === 0 ? null : luckWord(x.U, x.L);
                 const notes = [];
                 if (x.bad === "sure") notes.push(["n2", t("luck.noFail")]);
                 if (x.bad === "tooMany") notes.push(["n2", t("luck.tooMany", { n: st.n, max: st.n * x.S })]);
@@ -68,18 +69,18 @@ export default function FailsTable({ segs, mine, sim, onFail, onWon }) {
                     <tr className={(notes.length ? "haznote" : "") + (st.inr ? "" : " redo")}>
                       <td style={{ whiteSpace: "nowrap" }}>
                         <b>+{from} → +{to}</b>
-                        {x.S > 1 && <span className="sub">{t("luck.passes", { n: x.S })}</span>}
+                        {!blocked && x.S > 1 && <span className="sub">{t("luck.passes", { n: x.S })}</span>}
                       </td>
                       <td>
                         {g.noScroll ? (
                           <div className="lf"><div className="lfs">
                             <span className="lchance">{pct(st.p[0])}</span>
-                            <CommitInput className="pity" type="number" min="0" step="1" placeholder="0" value={x.f[0] || ""} aria-label={t("luck.ariaFails", { scroll: t("luck.fails"), from, to })} onCommit={v => onFail(g.item.n, st.j, 0, v)} />
+                            <CommitInput className="pity" type="number" min="0" step="1" placeholder={canFail(st, 0) ? "0" : "–"} disabled={!canFail(st, 0)} value={x.f[0] || ""} aria-label={t("luck.ariaFails", { scroll: t("luck.fails"), from, to })} onCommit={v => onFail(g.item.n, st.j, 0, v)} />
                           </div></div>
                         ) : (
                           <div className={"lf" + (x.bad ? " bad" : "")}>
                             {S.map((sc, k) => {
-                              const on = st.pos[k];
+                              const on = st.pos[k], fails = canFail(st, k);
                               return (
                                 <div key={k} className={"lfs" + (x.won === k ? " won" : "") + (on ? "" : " off")}>
                                   <button type="button" disabled={!on} aria-pressed={x.won === k} title={t("luck.passedWith", { scroll: n(sc) })}
@@ -87,7 +88,7 @@ export default function FailsTable({ segs, mine, sim, onFail, onWon }) {
                                     <Icon name={sc} size={26} />
                                   </button>
                                   <span className="lchance">{pct(st.p[k])}</span>
-                                  <CommitInput className="pity" type="number" min="0" step="1" placeholder="0" disabled={!on} value={x.f[k] || ""}
+                                  <CommitInput className="pity" type="number" min="0" step="1" placeholder={fails ? "0" : "–"} disabled={!fails} value={x.f[k] || ""} title={on && !fails ? t("luck.noFail") : undefined}
                                     aria-label={t("luck.ariaFails", { scroll: n(sc), from, to })} onCommit={v => onFail(g.item.n, st.j, k, v)} />
                                 </div>
                               );
