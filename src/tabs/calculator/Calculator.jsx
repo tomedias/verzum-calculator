@@ -51,7 +51,6 @@ export default function Calculator() {
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 16, minWidth: 0 }}>
         <SelectedItem item={item} chain={chain} result={result} noRange={noRange} />
         <Totals totals={result.totals} cover={cover} noRange={noRange} />
-        <BudgetReach whole={whole} />
 
         <section className="card" aria-label={t("calc.plan")}>
           <h2>{t("calc.plan")}</h2>
@@ -74,6 +73,7 @@ export default function Calculator() {
             <div className="scrollx" style={{ marginTop: 8 }}><CostBreakdown totals={result.totals} cover={cover} /></div>
           </section>
         </div>
+        <BudgetReach whole={whole} />
       </div>
     </div>
   );
