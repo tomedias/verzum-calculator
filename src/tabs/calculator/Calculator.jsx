@@ -15,16 +15,17 @@ export default function Calculator() {
   const t = useT();
   const s = useApp(st => st.settings);
   const data = useApp(st => st.data);
-  const admin = useApp(st => st.db.admin && st.db.adminMode && st.db.status === "ok");
+  const admin = useApp(st => st.db.admin && st.db.status === "ok");
   const item = data.byName[s.sel.item];
 
-  // "Fails until guaranteed": the numbers come from the shared database. An admin's change is saved there.
-  // Anyone else's change is kept here only, for the open item: it is gone on another item, on another tab
+  // "Fails until guaranteed": the numbers come from the shared database. An admin's change is kept in this
+  // browser (settings.overPity) until they press "Save to database". Anyone else's change is kept here only, for the open item: it is gone on another item, on another tab
   // (this component is removed) and on reload.
   const [temp, setTemp] = useState({ item: item.n, values: NONE });
   if (temp.item !== item.n) setTemp({ item: item.n, values: NONE });
   const typed = temp.item === item.n ? temp.values : NONE;
-  const pity = useMemo(() => effectivePity(data.pity[item.n], typed, admin), [data.pity, item.n, typed, admin]);
+  const unsaved = admin ? s.overPity[item.n] : typed;
+  const pity = useMemo(() => effectivePity(data.pity[item.n], unsaved), [data.pity, item.n, unsaved]);
   const picks = (s.plans[item.n] && s.plans[item.n].picks) || NONE;
   const onPity = (level, text) => {
     const n = parsePity(text);

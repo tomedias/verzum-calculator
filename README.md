@@ -61,8 +61,8 @@ The site reads prices, rules, recipes, item data and the "fails until guaranteed
 
 Who can change what:
 
-- **Editors** (any email in `vz_editors`): prices, rules and recipes. Their changes are saved for everyone.
-- **Admins** (`role = 'admin'` in `vz_editors`): the same, plus the "fails until guaranteed" numbers.
+- **Editors** (any email in `vz_editors`): prices, rules and recipes. Their changes stay in their browser until they press **Save to database** in the strip under the header; then everyone gets them.
+- **Admins** (`role = 'admin'` in `vz_editors`): the same, plus the "fails until guaranteed" numbers, which are saved by the same button.
 - **Everyone else**: their price, rule and recipe changes stay in their own browser. A "fails until guaranteed" number they type is only for trying out: it is not saved, and it is gone when they pick another item, leave the Calculator tab or reload.
 
 ## Checks

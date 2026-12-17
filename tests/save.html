@@ -15,10 +15,10 @@
 </script>
 </head>
 <body>
-<!-- Admin mode checks. Open through any static server, for example run `python -m http.server` in the project
-     folder and open http://localhost:8000/tests/admin-mode.html -->
+<!-- "Save to database" checks. Open through any static server, for example run `python -m http.server` in the project
+     folder and open http://localhost:8000/tests/save.html -->
 <pre id="out">Running…</pre>
-<script type="module" src="./admin-mode.test.js"></script>
+<script type="module" src="./save.test.js"></script>
 <script>
   addEventListener("error", e => { document.title = "FAILED TO LOAD"; document.getElementById("out").textContent = "FAILED TO LOAD: " + (e.message || "a module could not be loaded"); }, true);
 </script>

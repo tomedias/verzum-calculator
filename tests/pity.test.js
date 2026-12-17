@@ -23,10 +23,9 @@ check("rows that make no sense are skipped", () => {
 check("no rows at all is an empty map", () => { same(pityFromRows(undefined), {}); same(pityFromRows([]), {}); });
 
 // ----- a visitor's temporary numbers over the shared ones
-check("a visitor's number wins over the shared one", () => { same(effectivePity({ 0: 2, 8: 3 }, { 8: 5 }, false), { 0: 2, 8: 5 }); });
-check("a visitor's 0 hides a shared number", () => { same(effectivePity({ 8: 3 }, { 8: 0 }, false), { 8: 0 }); });
-check("an admin sees the shared numbers only", () => { same(effectivePity({ 8: 3 }, { 8: 5, 2: 4 }, true), { 8: 3 }); });
-check("missing maps are fine", () => { same(effectivePity(undefined, undefined, false), {}); same(effectivePity(undefined, { 1: 2 }, false), { 1: 2 }); same(effectivePity(undefined, undefined, true), {}); });
+check("an unsaved number wins over the shared one", () => { same(effectivePity({ 0: 2, 8: 3 }, { 8: 5 }), { 0: 2, 8: 5 }); });
+check("an unsaved 0 hides a shared number", () => { same(effectivePity({ 8: 3 }, { 8: 0 }), { 8: 0 }); });
+check("missing maps are fine", () => { same(effectivePity(undefined, undefined), {}); same(effectivePity(undefined, { 1: 2 }), { 1: 2 }); });
 
 // ----- what was typed in the box
 check("a typed number is floored", () => { same(parsePity("3"), 3); same(parsePity(" 4 "), 4); same(parsePity("3.9"), 3); });
@@ -67,7 +66,7 @@ check("a number on a step gives that step a maximum cost", () => {
   const s = defaultSettings(data), item = data.byName["Soul crystal earrings"];
   const cfg = { prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: s.own };
   const run = pity => compute(item, data.allm, cfg, { item: item.n, frm: 0, to: 9, evo: false }, { picks: { 8: 4 }, pity }).rows[8];
-  const withNumber = run(effectivePity({ 8: 3 }, undefined, false)), hidden = run(effectivePity({ 8: 3 }, { 8: 0 }, false));
+  const withNumber = run(effectivePity({ 8: 3 }, undefined)), hidden = run(effectivePity({ 8: 3 }, { 8: 0 }));
   ok(withNumber.pity === 3 && withNumber.maxc !== null, "the shared number was not used");
   ok(shownPity(hidden.pity) === 0 && hidden.maxc === null, "the visitor's 0 did not hide the shared number");
 });

@@ -1,5 +1,6 @@
 // The "fails until guaranteed" number of each upgrade step. The shared database holds them (table vz_pity)
-// and only admins can change them there. Anyone else can type a number to try it out; it is never saved.
+// and only admins can change them there: an admin's numbers are kept in their browser until they press
+// "Save to database". Anyone else can type a number to try it out; it is never saved.
 
 // A step with no guarantee is shown as 0, and typing 0 takes a guarantee away.
 
@@ -17,10 +18,10 @@ export function pityFromRows(rows) {
 }
 
 // The numbers the maths should use for one item, as { level: fails }. `shared` comes from the database and
-// `temp` is what a visitor typed for the item that is open; a 0 in `temp` hides a shared number.
-// Admins save straight to the database, so for them `temp` is ignored.
-export function effectivePity(shared, temp, admin) {
-  return admin ? { ...shared } : { ...shared, ...temp };
+// `local` is what was typed for the item but not saved (a visitor's temporary numbers, or an admin's unsaved
+// ones); a 0 in `local` hides a shared number.
+export function effectivePity(shared, local) {
+  return { ...shared, ...local };
 }
 
 // What was typed in the box: null when it is empty or not a number (the entry is ignored), the whole number
