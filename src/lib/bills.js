@@ -40,3 +40,21 @@ export const readings = (f, t) => {
   for (let i = f; i < t; i++) n += i < 20 ? 1 : i - 19;
   return n;
 };
+
+// One book passive (Leadership, Brave warrior, Dragon God's Warrior, Champion of the dungeons) from level index f to t:
+// one book per read, of the grade the read is in, plus a Concentrated reading and an Exorcism scroll per read
+// (the passive ones, or the normal ones for Leadership), so no read fails. X: the `extra` data.
+export function bookPassiveLines(p, f, t, X, px) {
+  const books = X.pbooks.map(items => ({ yang: 0, items }));
+  const perGrade = [0, 0, 0];
+  for (let i = f; i < t; i++) perGrade[i < 20 ? 0 : i < 30 ? 1 : 2] += i < 20 ? 1 : i - 19;
+  const total = perGrade[0] + perGrade[1] + perGrade[2], out = [];
+  perGrade.forEach((count, g) => { if (count) out.push({ mult: count, ...books[g] }); });
+  if (total) {
+    const helpers = p.helper === "normal"
+      ? [{ yang: 0, items: [["Concentrated reading", 1]] }, { yang: 0, items: [["Exorcism scroll", 1]] }]
+      : [cheapestRecipe(X.crp, px), cheapestRecipe(X.esp, px)];
+    helpers.forEach(h => out.push({ mult: total, ...h }));
+  }
+  return out;
+}

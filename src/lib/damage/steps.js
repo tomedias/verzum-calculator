@@ -1,0 +1,134 @@
+// The Damage tab's steps: every single thing a player can do next for more damage against monsters, Metin stones,
+// bosses or in dungeons, built from the site's own data (`extra` in data/defaults.js), the wiki-only numbers
+// (data/damage.js) and what the player says they have (settings.ext). Pure functions, no React and no DOM.
+//
+// A step: { id, system, label, labelArgs, gain: { section: % }, lines: [bill lines], requires: [step ids],
+//   gates: [{ kind, need, have }], note?, kind: "permanent" | "nonYang" | "temporary", hours?, done }.
+// gain is what the step adds on top of the previous one. lines are priced with priceOf (lib/bills.js).
+// requires are other steps (paid in Yang, ranked as a bundle); gates are not Yang (level, marriage, guild…).
+
+import { bookPassiveLines, priceOf } from "../bills.js";
+import { missionPlan } from "../biology.js";
+
+export const SECTIONS = ["monsters", "metins", "bosses", "dungeons"];
+
+// Which of the four sections a bonus text is about, or null. All races (PvP), magic/melee attack, half-humans,
+// elements, Razador/Nemere and defence never count.
+export function sectionOf(text) {
+  const s = String(text || "");
+  if (/all races|magic\/melee|half|element|razador|nemere|defen/i.test(s)) return null;
+  if (/against monsters|monster power/i.test(s)) return "monsters";
+  if (/against metin/i.test(s)) return "metins";
+  if (/against (open-world )?bosses|boss power/i.test(s)) return "bosses";
+  if (/in dungeons/i.test(s)) return "dungeons";
+  return null;
+}
+
+// "+3%" -> 3, "0.5%" -> 0.5, no percentage -> 0.
+export function pctOf(text) {
+  const m = String(text || "").match(/([\d.]+)\s*%/);
+  return m ? +m[1] : 0;
+}
+
+const gainOf = texts => {
+  const g = {};
+  for (const t of texts) { const s = sectionOf(t); if (s) g[s] = (g[s] || 0) + pctOf(t); }
+  return g;
+};
+const ext = settings => settings.ext || {};
+const levelGate = (need, have) => ({ kind: "level", need, have });
+
+// Skill levels 1..10 of a pet or mount skill. key: "pet" or "mount"; state: [[current, target], ...].
+function skillSteps(key, skills, state, extraGate, firstRequires) {
+  const out = [];
+  skills.forEach((sk, i) => {
+    const sec = sectionOf(sk.bonus);
+    if (!sec) return;
+    const have = (state[i] && state[i][0]) || 0;
+    sk.levels.forEach((lv, k) => {
+      const L = k + 1, prev = k ? pctOf(sk.levels[k - 1].value) : 0;
+      out.push({
+        id: `${key}:${i}:${L}`, system: key, label: "dmg.step.skill", labelArgs: { name: sk.name, lv: L },
+        gain: { [sec]: pctOf(lv.value) - prev }, lines: [lv],
+        requires: L > 1 ? [`${key}:${i}:${L - 1}`] : firstRequires(sk),
+        gates: extraGate(sk), kind: "permanent", done: have >= L,
+      });
+    });
+  });
+  return out;
+}
+
+// Steps from the systems the site already has: pet skills and skins, mount levels and skills, the biologist,
+// the book passives and the passive sets.
+export function existingSteps(extra, damage, settings) {
+  const E = ext(settings), px = priceOf(settings), level = E.level || 1, out = [];
+
+  // pet: skills unlock at a pet level (not paid in Yang here: the pet levels up by playing)
+  out.push(...skillSteps("pet", extra.skills, E.skills || [], sk => [{ kind: "petLevel", need: sk.unlock, have: E.petLevel || 1 }], () => []));
+
+  // pet skins: one-off; the boss kills they need are a note, the page cannot check them
+  extra.skins.forEach((sk, i) => {
+    const gain = gainOf([sk.bonus]);
+    if (!Object.keys(gain).length) return;
+    out.push({
+      id: `skin:${i}`, system: "skin", label: "dmg.step.skin", labelArgs: { name: sk.name },
+      gain, lines: [{ yang: sk.yang || 0, items: sk.items || [] }], requires: [],
+      gates: sk.limit ? [levelGate(sk.limit, level)] : [], note: sk.kills ? { kills: sk.kills[0], boss: sk.kills[1] } : undefined,
+      kind: "permanent", done: !!(E.skins && E.skins[i] && E.skins[i][0]),
+    });
+  });
+
+  // mount levels: no bonus of their own, but skills unlock at them. Level N is reached with the medals of
+  // levels[N-2], plus the evolution at level N-1 (an evolution is what takes a mount past its level).
+  const M = extra.mount, mountLv = (E.mount && E.mount.lv && E.mount.lv[0]) || 1;
+  for (let N = 2; N <= M.levels.length + 1; N++) {
+    const lines = [{ yang: 0, items: [M.levels[N - 2]] }];
+    for (const e of M.evo) if (e.level === N - 1) lines.push(e);
+    out.push({
+      id: `mount:lv:${N}`, system: "mount", label: "dmg.step.mountLevel", labelArgs: { lv: N },
+      gain: {}, lines, requires: N > 2 ? [`mount:lv:${N - 1}`] : [], gates: [], kind: "permanent", done: mountLv >= N,
+    });
+  }
+  out.push(...skillSteps("mount", M.skills, (E.mount && E.mount.skills) || [], () => [], sk => (sk.unlock > 1 ? [`mount:lv:${sk.unlock}`] : [])));
+
+  // biologist: missions in order; the one in progress counts the items already handed in
+  const bio = E.bio || { from: 0, done: 0 };
+  extra.biology.forEach((m, i) => {
+    const gain = gainOf(m.reward);
+    out.push({
+      id: `bio:${i}`, system: "bio", label: "dmg.step.bio", labelArgs: { lv: m.level },
+      gain, lines: missionPlan(m, { done: i === bio.from ? bio.done : 0, timer: bio.timer, event: bio.event }, px).lines,
+      requires: i ? [`bio:${i - 1}`] : [], gates: [levelGate(m.level, level)], kind: "permanent", done: i < (bio.from || 0),
+    });
+  });
+
+  // book passives: every level index 1..40 is a step; only Brave warrior and Champion of the dungeons give
+  // section bonuses, but every passive's levels are steps because the Passive Master set needs them at P
+  for (const p of extra.passives4) {
+    const table = damage.passives[p.key] || {}, have = (E[p.key] && E[p.key][0]) || 0;
+    for (let L = 1; L <= 40; L++) {
+      const gain = {};
+      for (const sec in table) { const d = table[sec][L] - table[sec][L - 1]; if (d > 0) gain[sec] = d; }
+      out.push({
+        id: `passive:${p.key}:${L}`, system: "passive", label: "dmg.step.passive", labelArgs: { name: p.name, lv: L },
+        gain, lines: bookPassiveLines(p, L - 1, L, extra, px), requires: L > 1 ? [`passive:${p.key}:${L - 1}`] : [],
+        gates: [], kind: "permanent", done: have >= L,
+      });
+    }
+  }
+
+  // passive sets: Passive Master follows the passive levels; the others are ticked by the player (ext.sets)
+  damage.sets.forEach((s, i) => {
+    const needs = s.needs || {};
+    const byLevels = Object.keys(needs).length > 0;
+    out.push({
+      id: `set:${i}`, system: "set", label: "dmg.step.set", labelArgs: { name: s.name },
+      gain: { ...s.gain }, lines: (s.items || []).map(n => ({ yang: 0, items: [[n, 1]] })),
+      requires: Object.entries(needs).map(([k, L]) => `passive:${k}:${L}`),
+      gates: s.needsText ? [{ kind: "text", need: s.needsText, have: false }] : [],
+      kind: "permanent",
+      done: byLevels ? Object.entries(needs).every(([k, L]) => ((E[k] && E[k][0]) || 0) >= L) : !!(E.sets && E.sets[s.name]),
+    });
+  });
+  return out;
+}

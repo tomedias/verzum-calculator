@@ -1,5 +1,5 @@
 import { useApp } from "../store/useApp.js";
-import { priceOf, bill, lineCost, cheapestRecipe, PASSIVE_LEVELS, readings } from "../lib/bills.js";
+import { priceOf, bill, lineCost, cheapestRecipe, PASSIVE_LEVELS, readings, bookPassiveLines } from "../lib/bills.js";
 import { short, qty } from "../lib/format.js";
 import Icon from "../components/Icon.jsx";
 import Yang from "../components/Yang.jsx";
@@ -31,19 +31,13 @@ export default function Passives() {
   const E = settings.ext, px = priceOf(settings);
   const lines = [];   // everything selected; the bill adds it up
 
+  const crp = cheapestRecipe(X.crp, px), esp = cheapestRecipe(X.esp, px);   // shown in the helpers table below
   // The four book passives: one book per grade, and every read uses a Concentrated reading and an Exorcism scroll, so no read fails.
-  const books = X.pbooks.map(items => ({ yang: 0, items }));
-  const crp = cheapestRecipe(X.crp, px), esp = cheapestRecipe(X.esp, px);
-  const helpersOf = p => p.helper === "normal"
-    ? [{ yang: 0, items: [["Concentrated reading", 1]] }, { yang: 0, items: [["Exorcism scroll", 1]] }]
-    : [crp, esp];
-
   const bookRows = X.passives4.map(p => {
-    const f = Math.min(E[p.key][0], 40), to = Math.min(E[p.key][1], 40), perGrade = [0, 0, 0], sub = [];
+    const f = Math.min(E[p.key][0], 40), to = Math.min(E[p.key][1], 40), perGrade = [0, 0, 0];
     for (let i = f; i < to; i++) perGrade[i < 20 ? 0 : i < 30 ? 1 : 2] += i < 20 ? 1 : i - 19;
     const total = perGrade[0] + perGrade[1] + perGrade[2];
-    perGrade.forEach((count, g) => { if (count) sub.push({ mult: count, ...books[g] }); });
-    if (total) helpersOf(p).forEach(h => sub.push({ mult: total, ...h }));
+    const sub = bookPassiveLines(p, f, to, X, px);
     lines.push(...sub);
     return (
       <tr key={p.key} className={total ? "" : "row-off"}>
