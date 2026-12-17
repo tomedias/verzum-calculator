@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../../store/useApp.js";
-import { compute, haveCover } from "../../lib/logic.js";
+import { computeChain, evoChain, haveCover } from "../../lib/logic.js";
 import { effectivePity, parsePity } from "../../lib/pity.js";
 import ItemPicker from "./ItemPicker.jsx";
 import SelectedItem from "./SelectedItem.jsx";
@@ -19,30 +19,33 @@ export default function Calculator() {
 
   // "Fails until guaranteed": the numbers come from the shared database. A number typed here is kept for the
   // open item only: it is gone on another item, on another tab (this component is removed) and on reload.
+  // values: { item name: { level: n } }, for the open item and the items it evolves into.
   const [temp, setTemp] = useState({ item: item.n, values: NONE });
   if (temp.item !== item.n) setTemp({ item: item.n, values: NONE });
   const typed = temp.item === item.n ? temp.values : NONE;
-  const pity = useMemo(() => effectivePity(data.pity[item.n], typed), [data.pity, item.n, typed]);
-  const picks = (s.plans[item.n] && s.plans[item.n].picks) || NONE;
-  const onPity = (level, text) => {
+  const chain = useMemo(() => evoChain(item, data.byName), [item, data.byName]);
+  const onPity = (name, level, text) => {
     const n = parsePity(text);
     if (n === null) return;
-    setTemp({ item: item.n, values: { ...typed, [level]: n } });
+    setTemp({ item: item.n, values: { ...typed, [name]: { ...(typed[name] || NONE), [level]: n } } });
   };
 
   // All the maths happens here; the components below only show the result.
-  const result = useMemo(
-    () => compute(item, data.allm, { prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: s.own }, s.sel, { picks, pity }),
-    [item, data.allm, s.prices, s.gaya, s.recipes, s.rules, s.thr, s.own, s.sel, picks, pity]
-  );
-  const noRange = !result.evoOn && result.eff <= result.frm;
+  const result = useMemo(() => {
+    const planFor = it => ({
+      picks: (s.plans[it.n] && s.plans[it.n].picks) || NONE,
+      pity: effectivePity(data.pity[it.n], typed[it.n] || NONE),
+    });
+    return computeChain(chain, data.allm, { prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: s.own }, s.sel, planFor);
+  }, [chain, data.allm, data.pity, s.prices, s.gaya, s.recipes, s.rules, s.thr, s.own, s.sel, s.plans, typed]);
+  const noRange = result.noRange;
   const cover = useMemo(() => haveCover(result.need, data.allm, s.prices, s.have), [result, data.allm, s.prices, s.have]);
 
   return (
     <div className="calc">
       <ItemPicker />
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 16, minWidth: 0 }}>
-        <SelectedItem item={item} result={result} noRange={noRange} />
+        <SelectedItem item={item} chain={chain} result={result} noRange={noRange} />
         <Totals totals={result.totals} cover={cover} noRange={noRange} />
 
         <section className="card" aria-label={t("calc.plan")}>
@@ -50,7 +53,7 @@ export default function Calculator() {
           <p className="pad mute" style={{ paddingTop: 4, paddingBottom: 8, margin: 0, maxWidth: "95ch" }}>
             <Rich text={t("calc.planHelp")} /> {t("calc.pityVisitor")}
           </p>
-          <div className="scrollx"><PlanTable item={item} result={result} onPity={onPity} /></div>
+          <div className="scrollx"><PlanTable result={result} onPity={onPity} /></div>
         </section>
 
         <div className="two">

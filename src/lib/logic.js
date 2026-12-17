@@ -160,3 +160,48 @@ export function haveCover(need, mats, prices, have) {
   }
   return s;
 }
+
+// The item and the items it evolves into, in order: [item, its evolution, that one's evolution, ...].
+// Only evolutions with a known cost (ev) and an item in the list are followed.
+export function evoChain(item, byName) {
+  var chain = [item], seen = {};
+  seen[item.n] = 1;
+  for (var cur = item; cur.ev && cur.evo && byName[cur.evo] && !seen[cur.evo]; cur = byName[cur.evo]) {
+    seen[cur.evo] = 1; chain.push(byName[cur.evo]);
+  }
+  return chain;
+}
+
+// Upgrade from +sel.frm on chain[0] to +sel.to on chain[sel.evo] (sel.evo = how many evolutions).
+// Every item before the last is taken to its maximum level and evolved. planFor(item) gives { picks, pity }.
+// Returns { segs: [{ item, r }], totals, use, need, c, frm, to, hops, noRange }.
+export function computeChain(chain, mats, cfg, sel, planFor) {
+  var hops = Math.max(0, Math.min(sel.evo === true ? 1 : (sel.evo | 0), chain.length - 1));
+  var segs = [];
+  for (var i = 0; i <= hops; i++) {
+    var it = chain[i], last = i === hops;
+    var s = { frm: i ? 0 : sel.frm, to: last ? sel.to : it.mx, evo: !last };
+    segs.push({ item: it, r: compute(it, mats, cfg, s, planFor(it)) });
+  }
+  var T = {
+    nofail: { yang: 0, gaya: 0, mat: 0, scroll: 0, total: 0 },
+    avg: { yang: 0, gaya: 0, mat: 0, scroll: 0, total: 0 }, best: 0, max: 0
+  };
+  var use = [0, 0, 0, 0, 0], need = {};
+  segs.forEach(function (g) {
+    var t = g.r.totals;
+    ["nofail", "avg"].forEach(function (key) { for (var f in T[key]) T[key][f] += t[key][f]; });
+    T.best += t.best;
+    T.max = T.max === null || t.max === null ? null : T.max + t.max;
+    for (var k = 0; k < 5; k++) use[k] += g.r.use[k];
+    for (var x in g.r.need) {
+      var e = need[x] || (need[x] = { q: 0, avg: 0, best: 0, max: 0 }), o = g.r.need[x];
+      e.q += o.q; e.avg += o.avg; e.best += o.best; e.max += o.max;
+    }
+  });
+  var first = segs[0].r, end = segs[hops].r;
+  return {
+    segs: segs, totals: T, use: use, need: need, c: first.c, frm: first.frm, to: end.eff, hops: hops,
+    noRange: hops === 0 && end.eff <= first.frm
+  };
+}

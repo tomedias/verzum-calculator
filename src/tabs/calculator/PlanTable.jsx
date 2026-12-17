@@ -20,15 +20,17 @@ function noteFor(x, r, it, R, t, n) {
   return ["", ""];
 }
 
-// One row per upgrade step, with the scroll picker and the guarantee box.
-// onPity(level, text) is called with what was typed in a guarantee box; the Calculator decides what to do with it.
-export default function PlanTable({ item: it, result: r, onPity }) {
+// One row per upgrade step, with the scroll picker and the guarantee box; when the target is past an evolution,
+// one block of rows per item, each ending with its evolution.
+// onPity(item name, level, text) is called with what was typed in a guarantee box; the Calculator decides what to do with it.
+export default function PlanTable({ result: R0, onPity }) {
   const t = useT();
   const n = useName();
   const R = useApp(s => s.settings.rules);
   const { togglePick } = useApp.getState();
   const mats = useApp(s => s.data.allm);
   const named = list => list.map(([i, q]) => [mats[i], q]);
+  const many = R0.segs.length > 1;
 
   return (
     <table id="plan">
@@ -36,42 +38,49 @@ export default function PlanTable({ item: it, result: r, onPity }) {
         <tr><th>{t("plan.upgrade")}</th><th className="num">{t("plan.chance")}</th><th className="num">{t("plan.costPerTry")}</th><th>{t("plan.recommended")}</th><th>{t("plan.yourScroll")}</th><th>{t("plan.failsUntil")}</th><th>{t("plan.withYours")}</th><th className="num">{t("plan.avgTries")}</th><th className="num">{t("plan.avgCost")}</th><th className="num">{t("plan.maxCost")}</th><th>{t("plan.matsPerTry")}</th></tr>
       </thead>
       <tbody>
-        {r.rows.map(x => {
-          const j = x.j, [noteClass, note] = noteFor(x, r, it, R, t, n), dim = x.N > 0 ? "" : " dim";
+        {R0.segs.map(({ item: it, r }, g) => {
+          const id = j => (g ? g + "-" : "") + j;
           return (
-            <Fragment key={j}>
-              <tr className={(note ? "haznote" : "") + dim}>
-                <td style={{ whiteSpace: "nowrap" }}>
-                  <b>+{j} → +{j + 1}</b>
-                  {it.need && <span className="sub">{t("plan.need." + it.needLabel, { n: it.need[j] }, it.need[j] + " " + it.needLabel.replace(" needed", "").toLowerCase())}</span>}
-                </td>
-                <td className="num">{pct(x.p)}</td>
-                <td className="num" style={{ whiteSpace: "nowrap" }}><Yang n={x.m} />{!it.noScroll && x.cu > 0 && <span className="mute" title={t("plan.scroll")}> + <Yang n={x.cu} /></span>}</td>
-                {it.noScroll ? <>
-                  <td colSpan={2} className="mute">{t("plan.ownScroll")}</td>
-                  <td></td>
-                </> : <>
-                  <td><span className="rec"><Icon name={S[x.rec]} size={26} />{n(S[x.rec])}</span></td>
-                  <td>
-                    <div className={"pick f" + x.flag} role="group" aria-label={t("plan.ariaPick", { from: j, to: j + 1 })}>
-                      {S.map((s, k) => (
-                        <button key={k} type="button" data-lv={j} data-scroll={k} aria-pressed={x.pick === k} title={n(s) + (x.pos[k] ? "" : t("plan.notPossibleHere"))} onClick={() => togglePick(j, k)}>
-                          <Icon name={s} size={26} />
-                        </button>
-                      ))}
-                    </div>
-                  </td>
-                  <td>
-                    <CommitInput className="pity" type="number" min="0" step="1" id={"pity-" + j} value={shownPity(x.pity)} aria-label={t("plan.ariaPity", { from: j, to: j + 1 })} onCommit={text => onPity(j, text)} />
-                  </td>
-                </>}
-                <td style={{ whiteSpace: "nowrap" }}>{pct(x.pu)}{!it.noScroll && <>, {t("plan.scroll")} <Yang n={x.cu} /></>}</td>
-                <td className="num">{x.N > 0 ? x.N.toFixed(2) : "–"}</td>
-                <td className="num">{x.N > 0 ? <Yang n={x.avg} /> : "–"}</td>
-                <td className="num">{x.maxc === null ? t("common.noLimit") : <Yang n={x.maxc} />}</td>
-                <td><Chips items={named(x.mats)} /></td>
-              </tr>
-              {note && <tr className={"note" + dim}><td></td><td colSpan={10} className={noteClass}>{note}</td></tr>}
+            <Fragment key={it.n}>
+              {many && (
+                <tr className="seghead"><td colSpan={11}><span className="name"><Icon name={it.n} size={26} /><b>{n(it.n)}</b></span></td></tr>
+              )}
+              {r.rows.map(x => {
+                const j = x.j, [noteClass, note] = noteFor(x, r, it, R, t, n), dim = x.N > 0 ? "" : " dim";
+                return (
+                  <Fragment key={j}>
+                    <tr className={(note ? "haznote" : "") + dim}>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <b>+{j} → +{j + 1}</b>
+                        {it.need && <span className="sub">{t("plan.need." + it.needLabel, { n: it.need[j] }, it.need[j] + " " + it.needLabel.replace(" needed", "").toLowerCase())}</span>}
+                      </td>
+                      <td className="num">{pct(x.p)}</td>
+                      <td className="num" style={{ whiteSpace: "nowrap" }}><Yang n={x.m} />{!it.noScroll && x.cu > 0 && <span className="mute" title={t("plan.scroll")}> + <Yang n={x.cu} /></span>}</td>
+                      {it.noScroll ? <>
+                        <td colSpan={2} className="mute">{t("plan.ownScroll")}</td>
+                        <td></td>
+                      </> : <>
+                        <td><span className="rec"><Icon name={S[x.rec]} size={26} />{n(S[x.rec])}</span></td>
+                        <td>
+                          <div className={"pick f" + x.flag} role="group" aria-label={t("plan.ariaPick", { from: j, to: j + 1 })}>
+                            {S.map((s, k) => (
+                              <button key={k} type="button" data-lv={j} data-scroll={k} aria-pressed={x.pick === k} title={n(s) + (x.pos[k] ? "" : t("plan.notPossibleHere"))} onClick={() => togglePick(j, k, it.n)}>
+                                <Icon name={s} size={26} />
+                              </button>
+                            ))}
+                          </div>
+                        </td>
+                        <td>
+                          <CommitInput className="pity" type="number" min="0" step="1" id={"pity-" + id(j)} value={shownPity(x.pity)} aria-label={t("plan.ariaPity", { from: j, to: j + 1 })} onCommit={text => onPity(it.n, j, text)} />
+                        </td>
+                      </>}
+                      <td style={{ whiteSpace: "nowrap" }}>{pct(x.pu)}{!it.noScroll && <>, {t("plan.scroll")} <Yang n={x.cu} /></>}</td>
+                      <td className="num">{x.N > 0 ? x.N.toFixed(2) : "–"}</td>
+                      <td className="num">{x.N > 0 ? <Yang n={x.avg} /> : "–"}</td>
+                      <td className="num">{x.maxc === null ? t("common.noLimit") : <Yang n={x.maxc} />}</td>
+                      <td><Chips items={named(x.mats)} /></td>
+                    </tr>
+                    {note && <tr className={"note" + dim}><td></td><td colSpan={10} className={noteClass}>{note}</td></tr>}
             </Fragment>
           );
         })}
@@ -90,6 +99,9 @@ export default function PlanTable({ item: it, result: r, onPity }) {
             <td><Chips items={named(r.evo.mats)} /></td>
           </tr>
         )}
+            </Fragment>
+          );
+        })}
       </tbody>
     </table>
   );

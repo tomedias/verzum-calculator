@@ -88,6 +88,7 @@ th.num{text-align:right}
 tr.dim td{opacity:.45}
 tr.note td{padding-top:0;font-size:14px;border-bottom:1px solid var(--line)}
 tr.haznote td{border-bottom:0}
+tr.seghead td{background:var(--well);border-top:2px solid var(--line2);padding-top:8px;padding-bottom:8px}
 .rec{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .pick{display:flex;gap:3px;padding:3px;border-radius:3px;width:max-content}
 .pick.f1{background:var(--warn-bg);outline:2px solid var(--warn)}

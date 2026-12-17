@@ -60,6 +60,8 @@ export function mergeSettings(current, saved, data) {
   const state = clone(current), d = defaultSettings(data);
   for (const k of ["gaya", "thr"]) if (isFinite(+saved[k])) state[k] = +saved[k];
   for (const k of ["rules", "own", "sel", "plans", "filt"]) if (saved[k] && typeof saved[k] === "object") state[k] = Object.assign({}, d[k], saved[k]);
+  // sel.evo used to be a checkbox (evolve once, ending at +0 of the evolved item); it is now the number of evolutions.
+  if (typeof state.sel.evo === "boolean") { if (state.sel.evo) state.sel.to = 0; state.sel.evo = state.sel.evo ? 1 : 0; }
   // Only the scroll picks are kept per item. The "fails until guaranteed" numbers used to be stored here as well;
   // they now come from the shared database, so any found in old saved settings are dropped.
   state.plans = Object.fromEntries(Object.entries(state.plans).map(([name, plan]) => [name, { picks: (plan && typeof plan.picks === "object" && plan.picks) || {} }]));

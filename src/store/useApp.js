@@ -69,12 +69,14 @@ export const useApp = create((set, get) => {
     },
     selectItem(name) {
       const it = get().data.byName[name];
-      get().update(s => { s.sel.item = name; s.sel.frm = Math.min(s.sel.frm, it.mx); s.sel.to = it.mx; });
+      get().update(s => { s.sel.item = name; s.sel.frm = Math.min(s.sel.frm, it.mx); s.sel.to = it.mx; s.sel.evo = 0; });
     },
     // Clicking the scroll already picked goes back to the recommended one.
-    togglePick(level, scroll) {
+    // name: the item the pick is for (an item the open one evolves into); the open item when left out.
+    togglePick(level, scroll, name) {
       get().update(s => {
-        const p = s.plans[s.sel.item] || (s.plans[s.sel.item] = { picks: {} });
+        const key = name || s.sel.item;
+        const p = s.plans[key] || (s.plans[key] = { picks: {} });
         if (p.picks[level] === scroll) delete p.picks[level]; else p.picks[level] = scroll;
       });
     },
