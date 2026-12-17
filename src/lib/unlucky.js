@@ -20,7 +20,8 @@ export function buildSteps(chainResult, rules) {
     const ns = !!item.noScroll;
     const steps = r.rows.map(x => {
       const p = x.p;
-      const pk = ns ? [p, p, p, p, p] : [p, +R.warP || 0, Math.min(1, p + (+R.hb || 0)), p, p];
+      // x.pk already holds any event or guild bonus (see compute in logic.js)
+      const pk = ns ? [p, p, p, p, p] : x.pk ? x.pk.slice() : [p, +R.warP || 0, Math.min(1, p + (+R.hb || 0)), p, p];
       const n = !ns && x.pity >= 1 ? x.pity : 0;
       return {
         j: x.j,

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../../store/useApp.js";
-import { computeChain, evoChain } from "../../lib/logic.js";
+import { computeChain, evoChain, bonusOf } from "../../lib/logic.js";
 import { buildSteps, analyse, simulate, compareCost, cleanEntry } from "../../lib/unlucky.js";
 import { readSaves, writeSaves } from "../../lib/luckSaves.js";
 import ItemPicker from "../calculator/ItemPicker.jsx";
@@ -24,8 +24,8 @@ export default function Unlucky() {
   // The same upgrade as the Calculator, with the shared "fails until guaranteed" numbers only.
   const result = useMemo(() => {
     const planFor = it => ({ picks: (s.plans[it.n] && s.plans[it.n].picks) || NONE, pity: data.pity[it.n] || NONE });
-    return computeChain(chain, data.allm, { prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: s.own }, s.sel, planFor);
-  }, [chain, data.allm, data.pity, s.prices, s.gaya, s.recipes, s.rules, s.thr, s.own, s.sel, s.plans]);
+    return computeChain(chain, data.allm, { prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: s.own, bonus: bonusOf(s.boost) }, s.sel, planFor);
+  }, [chain, data.allm, data.pity, s.prices, s.gaya, s.recipes, s.rules, s.thr, s.own, s.sel, s.plans, s.boost]);
   const segs = useMemo(() => buildSteps(result, s.rules), [result, s.rules]);
 
   // typed: { open item: { item in its chain: { level: { f: [fails per scroll], won } } } }

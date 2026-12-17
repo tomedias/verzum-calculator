@@ -4,7 +4,7 @@ import {
   chanceFewer, averageFails, luckWord, canFail, oneIn, sharePct, shareText, cleanEntry, wonScroll,
 } from "../src/lib/unlucky.js";
 import { cleanSave, makeSave, readSaves, writeSaves, addSave, MAX_SAVES } from "../src/lib/luckSaves.js";
-import { computeChain } from "../src/lib/logic.js";
+import { computeChain, bonusOf } from "../src/lib/logic.js";
 import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 
@@ -255,6 +255,34 @@ check("at most 50 saved tries: the oldest is dropped", () => {
   ok(list.length === MAX_SAVES, "50");
   const res = addSave(list, makeSave("new", "X", {}, {}, {}, new Date(2026, 1, 1)));
   ok(res.list.length === MAX_SAVES && res.list[0].name === "new" && res.dropped.length === 1 && res.dropped[0].name === "t0", JSON.stringify(res.dropped.map(s => s.name)));
+});
+
+// ----- event and guild bonus
+check("bonusOf: only switched-on bonuses count, in percent", () => {
+  near(bonusOf({ event: [true, 10], guild: [false, 5] }), 0.10);
+  near(bonusOf({ event: [true, 10], guild: [true, 5] }), 0.15);
+  near(bonusOf({ event: [false, 10], guild: [false, 5] }), 0);
+  near(bonusOf(undefined), 0);
+  near(bonusOf({ event: [true, 80], guild: [true, 80] }), 1, 1e-9, "capped at 100%");
+});
+check("bonus is added to every step's chance and capped at 100%", () => {
+  const r = computeChain([item], mats, { ...cfg, bonus: 0.75 }, { frm: 0, to: 3, evo: 0 }, () => ({ picks: blessPlan, pity: {} }));
+  const rows = r.segs[0].r.rows;
+  near(rows[0].p, 1); near(rows[2].p, 0.95);
+  near(rows[2].pk[2], 1, 1e-9, "Handbook adds on top, capped");
+});
+check("bonus lowers the average cost; no bonus changes nothing", () => {
+  const run = b => computeChain([item], mats, { ...cfg, bonus: b }, { frm: 0, to: 3, evo: 0 }, () => ({ picks: blessPlan, pity: {} })).totals.avg.total;
+  ok(run(0.1) < run(0), "cheaper with a bonus");
+  near(run(0), computeChain([item], mats, cfg, { frm: 0, to: 3, evo: 0 }, () => ({ picks: blessPlan, pity: {} })).totals.avg.total);
+});
+check("Bad luck steps use the boosted chances", () => {
+  const r = computeChain([item], mats, { ...cfg, bonus: 0.1 }, { frm: 0, to: 3, evo: 0 }, () => ({ picks: blessPlan, pity: {} }));
+  const s = buildSteps(r, rules)[0].steps;
+  near(s[0].p[0], 0.4); near(s[0].p[3], 0.4); near(s[0].p[2], 0.5);
+});
+check("bonus text exists in both languages", () => {
+  for (const k of ["bonus.title", "bonus.event", "bonus.guild", "bonus.pctOf", "bonus.active"]) ok(en[k] && pt[k], k);
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

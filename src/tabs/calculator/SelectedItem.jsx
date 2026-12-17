@@ -1,6 +1,7 @@
 import { useApp } from "../../store/useApp.js";
 import Icon from "../../components/Icon.jsx";
 import LevelSelect from "../../components/LevelSelect.jsx";
+import ChanceBonus from "../../components/ChanceBonus.jsx";
 import { useT } from "../../i18n/index.jsx";
 import { useName } from "../../i18n/index.jsx";
 
@@ -43,6 +44,7 @@ export default function SelectedItem({ item: it, chain, result: r, noRange }) {
         </div>
       </div>
       <div className={"status" + (noRange ? " bad" : "")} id="status">{status}</div>
+      {!it.noScroll && <ChanceBonus />}
     </section>
   );
 }

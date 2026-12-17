@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../../store/useApp.js";
-import { computeChain, evoChain, haveCover } from "../../lib/logic.js";
+import { computeChain, evoChain, haveCover, bonusOf } from "../../lib/logic.js";
 import { effectivePity, parsePity } from "../../lib/pity.js";
 import ItemPicker from "./ItemPicker.jsx";
 import SelectedItem from "./SelectedItem.jsx";
@@ -36,8 +36,8 @@ export default function Calculator() {
       picks: (s.plans[it.n] && s.plans[it.n].picks) || NONE,
       pity: effectivePity(data.pity[it.n], typed[it.n] || NONE),
     });
-    return computeChain(chain, data.allm, { prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: s.own }, s.sel, planFor);
-  }, [chain, data.allm, data.pity, s.prices, s.gaya, s.recipes, s.rules, s.thr, s.own, s.sel, s.plans, typed]);
+    return computeChain(chain, data.allm, { prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: s.own, bonus: bonusOf(s.boost) }, s.sel, planFor);
+  }, [chain, data.allm, data.pity, s.prices, s.gaya, s.recipes, s.rules, s.thr, s.own, s.sel, s.plans, s.boost, typed]);
   const noRange = result.noRange;
   const cover = useMemo(() => haveCover(result.need, data.allm, s.prices, s.have), [result, data.allm, s.prices, s.have]);
 

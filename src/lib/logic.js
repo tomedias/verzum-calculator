@@ -23,10 +23,23 @@ export function scrollCosts(cfg) {
   return { c: c, detail: detail };
 }
 
+// The extra upgrade chance from an upgrade event and a guild bonus, as a fraction (15% = 0.15).
+// boost: { event: [on, percent], guild: [on, percent] }. Each percent is added to every step's chance.
+export function bonusOf(boost) {
+  var b = 0;
+  ["event", "guild"].forEach(function (k) {
+    var e = boost && boost[k];
+    if (Array.isArray(e) && e[0] && +e[1] > 0) b += Math.min(100, +e[1]) / 100;
+  });
+  return Math.min(1, b);
+}
+
 // item: {lv,mx,steps:[[yang,gaya,p,[[matIndex,qty]]]],ev}
 // sel: {frm,to,evo}  plan: {picks:{level:scroll}, pity:{level:n}}
+// cfg.bonus: extra chance added to every step (see bonusOf); tools (noScroll) do not get it.
 export function compute(item, mats, cfg, sel, plan) {
   var R = cfg.rules, c = item.noScroll ? [0, 0, 0, 0, 0] : scrollCosts(cfg).c, gp = +cfg.gaya || 0;
+  var bonus = item.noScroll ? 0 : Math.max(0, +cfg.bonus || 0);
   var mx = item.mx;
   var frm = Math.max(0, Math.min(sel.frm | 0, mx));
   var evoOn = !!(sel.evo && item.ev);
@@ -46,11 +59,11 @@ export function compute(item, mats, cfg, sel, plan) {
   var pvVec = pv ? vadd({}, pv[3], 1) : {};
   var rows = [], EuPrev = 0, EoPrev = 0, j, k;
   for (j = 0; j < mx; j++) {
-    var st = item.steps[j], p = st[2];
+    var st = item.steps[j], p = Math.min(1, st[2] + bonus);
     var mat = matCost(st[3]);
     var m = st[0] + st[1] * gp + mat;
     var pos = [true, j + 1 <= R.warMax, true, (item.lv || 0) <= R.nobleMax, true];
-    var pk = [p, +R.warP, Math.min(1, p + (+R.hb)), p, p];
+    var pk = [p, Math.min(1, +R.warP + bonus), Math.min(1, p + (+R.hb)), p, p];
     var n = +pity[j]; n = n >= 1 ? Math.floor(n) : -1;
     var q4 = n >= 1 ? Math.pow(1 - p, n) : 0;
     var A4 = n >= 1 ? (1 - q4) / p : 1 / p;
@@ -81,7 +94,7 @@ export function compute(item, mats, cfg, sel, plan) {
     }
     var maxc = pu >= 1 ? m + cu : (n >= 1 && pcase ? n * (m + cu) + m + c[0] : null);
     rows.push({
-      j: j, p: p, yang: st[0], gaya: st[1], mat: mat, m: m, mats: st[3], pos: pos,
+      j: j, p: p, pk: pk, yang: st[0], gaya: st[1], mat: mat, m: m, mats: st[3], pos: pos,
       rec: rec, pick: pick, pickok: pickok, used: used, pu: pu, cu: cu, back: back,
       pcase: pcase, pity: n, A4: A4, q4: q4, tpp: tpp, flag: flag, maxc: maxc,
       extra: pick >= 0 && pickok ? eu[pick] - minu : 0,
