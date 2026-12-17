@@ -127,6 +127,7 @@ tr.haznote td{border-bottom:0}
 .bigtotal{font:700 36px/1.1 var(--disp);color:var(--gold-hi)}
 .havesave{margin-top:6px;font-size:14px;color:var(--good)}
 .havesave s{color:var(--mute)}
+tr.haverow td{color:var(--good)}
 .havebox{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
 .have{width:64px;padding:4px 6px;border:1px solid var(--line2);border-radius:3px;background:var(--well);text-align:right}
 .have:placeholder-shown{border-style:dashed;border-color:var(--line)}

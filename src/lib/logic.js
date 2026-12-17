@@ -40,6 +40,10 @@ export function compute(item, mats, cfg, sel, plan) {
   // so the evolution (and its Blessing Scroll) has to be paid again.
   var pv = item.prev ? item.prev.ev : null;
   var prevCost = pv ? pv[0] + pv[1] * gp + matCost(pv[3]) + c[0] : 0;
+  // Materials, by material number, behind each best-plan cost (Eo): the same sums as E() below, on amounts instead of Yang.
+  var vadd = function (v, list, a) { list.forEach(function (x) { v[x[0]] = (v[x[0]] || 0) + a * x[1]; }); return v; };
+  var vscale = function (v, a) { var o = {}; for (var x in v) o[x] = v[x] * a; return o; };
+  var pvVec = pv ? vadd({}, pv[3], 1) : {};
   var rows = [], EuPrev = 0, EoPrev = 0, j, k;
   for (j = 0; j < mx; j++) {
     var st = item.steps[j], p = st[2];
@@ -60,6 +64,10 @@ export function compute(item, mats, cfg, sel, plan) {
     var eu = [], eo = [];
     for (k = 0; k < 5; k++) { eu.push(E(k, EuPrev)); eo.push(E(k, EoPrev)); }
     var minu = Math.min.apply(null, eu), rec = eu.indexOf(minu);
+    var ko = eo.indexOf(Math.min.apply(null, eo)), Eom;
+    if (ko === 3 || (ko === 4 && R.magicPity)) Eom = vadd({}, st[3], A4 + q4);
+    else if (ko === 4) Eom = vadd({}, st[3], 1 / p);
+    else Eom = vadd(vscale(j === 0 ? pvVec : rows[j - 1].Eom, (1 - pk[ko]) / pk[ko]), st[3], 1 / pk[ko]);
     var pick = picks[j]; pick = (pick === undefined || pick === null || pick === "") ? -1 : +pick;
     var pickok = pick < 0 || pos[pick];
     var used = pick >= 0 && pickok ? pick : rec;
@@ -79,7 +87,8 @@ export function compute(item, mats, cfg, sel, plan) {
       extra: pick >= 0 && pickok ? eu[pick] - minu : 0,
       f: back && j > 0 ? (1 - pu) / pu : 0,
       f0: back && j === 0 && pv ? (1 - pu) / pu : 0,
-      inr: j >= frm && j < eff ? 1 : 0, Eo: Math.min.apply(null, eo)
+      inr: j >= frm && j < eff ? 1 : 0, Eo: Math.min.apply(null, eo), Eom: Eom,
+      maxk: pu >= 1 ? 1 : (n >= 1 && pcase ? n + 1 : 0)
     });
     EuPrev = eu[used]; EoPrev = rows[j].Eo;
   }
@@ -97,10 +106,12 @@ export function compute(item, mats, cfg, sel, plan) {
     avg: { yang: 0, gaya: 0, mat: 0, scroll: 0 }, best: 0, max: 0, maxOpen: false
   };
   var use = [0, 0, 0, 0, 0], need = {};
-  var addMat = function (list, a, b) {
+  // need[material] = { q: no fails, avg: your plan's average, best: the best plan's average, max: your plan's worst case }
+  var entry = function (k) { return need[k] || (need[k] = { q: 0, avg: 0, best: 0, max: 0 }); };
+  var addMat = function (list, a, b, bb, mx) {
     list.forEach(function (x) {
-      var e = need[x[0]] || (need[x[0]] = { q: 0, avg: 0 });
-      e.q += a * x[1]; e.avg += b * x[1];
+      var e = entry(x[0]);
+      e.q += a * x[1]; e.avg += b * x[1]; e.best += (bb || 0) * x[1]; e.max += (mx || 0) * x[1];
     });
   };
   rows.forEach(function (r) {
@@ -111,7 +122,8 @@ export function compute(item, mats, cfg, sel, plan) {
     T.best += r.inr * r.Eo;
     if (r.inr) { if (r.maxc === null) T.maxOpen = true; else T.max += r.maxc; }
     use[r.used] += r.ns; use[0] += r.nb;
-    addMat(r.mats, r.inr, r.N);
+    addMat(r.mats, r.inr, r.N, 0, r.inr * r.maxk);
+    if (r.inr) for (var x in r.Eom) entry(x).best += r.Eom[x];
   });
   var redo = rows.length ? rows[0].f0 * rows[0].W : 0;
   if (redo > 0) {
@@ -127,11 +139,24 @@ export function compute(item, mats, cfg, sel, plan) {
       T[key].yang += evo.yang; T[key].gaya += evo.gaya * gp; T[key].mat += evo.mat; T[key].scroll += evo.cu;
     });
     T.best += evo.m + evo.cu; T.max += evo.m + evo.cu;
-    use[0] += 1; addMat(evo.mats, 1, 1);
+    use[0] += 1; addMat(evo.mats, 1, 1, 1, 1);
   }
   var sum = function (o) { return o.yang + o.gaya + o.mat + o.scroll; };
   T.nofail.total = sum(T.nofail); T.avg.total = sum(T.avg);
   if (T.maxOpen) T.max = null;
   if (item.noScroll) use = [0, 0, 0, 0, 0];
   return { prevCost: prevCost, rows: rows, evo: evo, totals: T, use: use, need: need, c: c, frm: frm, eff: eff, evoOn: evoOn, mx: mx };
+}
+
+// How much Yang the items the user already has take off each total. have: { material name: amount }.
+// Every total only counts an item up to the amount that total uses.
+export function haveCover(need, mats, prices, have) {
+  var s = { nofail: 0, avg: 0, best: 0, max: 0 };
+  for (var k in need) {
+    var n = mats[k], h = +(have && have[n]) || 0, p = +prices[n] || 0, e = need[k];
+    if (h <= 0 || !p) continue;
+    s.nofail += Math.min(h, e.q) * p; s.avg += Math.min(h, e.avg) * p;
+    s.best += Math.min(h, e.best) * p; s.max += Math.min(h, e.max) * p;
+  }
+  return s;
 }

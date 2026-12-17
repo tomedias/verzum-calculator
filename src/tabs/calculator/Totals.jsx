@@ -13,17 +13,24 @@ function Tile({ label, value, main, noLimit }) {
 }
 
 // The four headline numbers and the one-line verdict under them.
-export default function Totals({ totals: T, noRange }) {
+// cover: what the items the user already has take off each number (haveCover); each tile shows what is left to pay.
+export default function Totals({ totals: T, cover, noRange }) {
   const t = useT();
-  const diff = T.avg.total - T.best;
+  const avg = T.avg.total - cover.avg, best = T.best - cover.best;
+  const diff = avg - best;
   return (
     <section aria-label={t("calc.totalCost")}>
       <div className="tiles" id="tiles">
-        <Tile label={t("calc.nofail")} value={T.nofail.total} />
-        <Tile label={t("calc.avgYours")} value={T.avg.total} main />
-        <Tile label={t("calc.avgBest")} value={T.best} />
-        <Tile label={t("calc.maxYours")} value={T.max} noLimit={t("calc.noGuarantee")} />
+        <Tile label={t("calc.nofail")} value={T.nofail.total - cover.nofail} />
+        <Tile label={t("calc.avgYours")} value={avg} main />
+        <Tile label={t("calc.avgBest")} value={best} />
+        <Tile label={t("calc.maxYours")} value={T.max === null ? null : T.max - cover.max} noLimit={t("calc.noGuarantee")} />
       </div>
+      {cover.avg > 0.5 && (
+        <p className="havesave" style={{ margin: "8px 2px 0" }}>
+          {t("calc.haveCovers", { short: short(cover.avg) })} <s>{short(T.avg.total)}</s>
+        </p>
+      )}
       <p className={"verdict " + (diff > 0.5 ? "off" : "ok")} id="verdict" style={{ margin: "10px 2px 0" }}>
         {noRange ? "" : diff > 0.5 ? t("calc.verdictOff", { full: full(diff), short: short(diff) }) : t("calc.verdictOk")}
       </p>

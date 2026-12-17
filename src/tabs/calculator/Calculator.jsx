@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useApp } from "../../store/useApp.js";
-import { compute } from "../../lib/logic.js";
+import { compute, haveCover } from "../../lib/logic.js";
 import { effectivePity, parsePity } from "../../lib/pity.js";
 import ItemPicker from "./ItemPicker.jsx";
 import SelectedItem from "./SelectedItem.jsx";
@@ -39,13 +39,14 @@ export default function Calculator() {
     [item, data.allm, s.prices, s.gaya, s.recipes, s.rules, s.thr, s.own, s.sel, picks, pity]
   );
   const noRange = !result.evoOn && result.eff <= result.frm;
+  const cover = useMemo(() => haveCover(result.need, data.allm, s.prices, s.have), [result, data.allm, s.prices, s.have]);
 
   return (
     <div className="calc">
       <ItemPicker />
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 16, minWidth: 0 }}>
         <SelectedItem item={item} result={result} noRange={noRange} />
-        <Totals totals={result.totals} noRange={noRange} />
+        <Totals totals={result.totals} cover={cover} noRange={noRange} />
 
         <section className="card" aria-label={t("calc.plan")}>
           <h2>{t("calc.plan")}</h2>
@@ -65,7 +66,7 @@ export default function Calculator() {
             <h2>{t("calc.scrollsInPlan")}</h2>
             <div className="scrollx" style={{ marginTop: 8 }}><ScrollsTable result={result} /></div>
             <h2 style={{ fontSize: 20, padding: "14px 14px 0" }}>{t("calc.breakdown")}</h2>
-            <div className="scrollx" style={{ marginTop: 8 }}><CostBreakdown totals={result.totals} /></div>
+            <div className="scrollx" style={{ marginTop: 8 }}><CostBreakdown totals={result.totals} cover={cover} /></div>
           </section>
         </div>
       </div>

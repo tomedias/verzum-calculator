@@ -86,6 +86,8 @@ export default {
   "bill.stillToPay": "Still to pay",
   "bill.youHaveWorth": "What you have covers {short} of",
   "bill.each": "{short} each",
+  "calc.haveCovers": "What you have covers {short} of your plan's average:",
+  "sum.have": "What you have",
   "bill.clearHave": "Clear what I have",
 
   "calc.items": "Items",
