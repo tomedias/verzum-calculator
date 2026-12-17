@@ -12,6 +12,7 @@ import AdminPity from "./admin/Pity.jsx";
 import AdminItems from "./admin/Items.jsx";
 import AdminData, { DATA_KEYS } from "./admin/Data.jsx";
 import AdminCrafts from "./admin/Crafts.jsx";
+import AdminHistory from "./admin/History.jsx";
 
 const CRAFTED = ["crp", "esp", "pbooks", "book"];
 const SECTIONS = [
@@ -21,6 +22,7 @@ const SECTIONS = [
   { id: "pity", label: "adm.sec.pity", view: AdminPity },
   { id: "items", label: "adm.sec.items", view: AdminItems },
   { id: "rules", label: "adm.sec.rules", view: AdminRules },
+  { id: "history", label: "adm.sec.history", view: AdminHistory },
   ...DATA_KEYS.map(k => ({ id: "data-" + k, label: "adm.part." + k, view: () => <AdminData part={k} />, data: true })),
 ];
 

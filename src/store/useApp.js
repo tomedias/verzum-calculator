@@ -56,6 +56,9 @@ export const useApp = create((set, get) => {
     settings: mergeSettings(defaultSettings(data0), read(KEY), data0),  // everything the user can change
     db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, admin: false, saving: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
     lang: firstLanguage(),
+    // the last 30 days of shared price changes (vz_price_history), fetched when a tab with prices first opens.
+    // status: "idle" (not asked yet), "loading", "ok" or "error" (no table yet or no connection: no trend lines)
+    history: { status: "idle", rows: [] },
 
     setLang(lang) {
       try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
@@ -118,6 +121,7 @@ export const useApp = create((set, get) => {
         get().update(x => { for (const n of names) if (x.over[n] === sent[n]) delete x.over[n]; });
         patchDb({ saving: false });
         await get().loadShared();
+        get().loadHistory(true);
         note("db.note.savedPrices", { count: names.length }, false, "prices");
       } catch (e) {
         patchDb({ saving: false });
@@ -151,6 +155,32 @@ export const useApp = create((set, get) => {
         set({ ...next, published: makePublished(settings, items, pity, next.data), db: { ...now.db, status: "ok", editor, admin, empty: !items.length || !prices.length || !settings.length } });
       } catch (e) {
         patchDb({ status: "error" });
+      }
+    },
+    // The price history, once per visit (or again with force, after a save). Never part of loadShared, so the
+    // rest of the page does not wait for it.
+    async loadHistory(force) {
+      if (!shared()) return;
+      const h = get().history;
+      if (h.status === "loading" || (!force && h.status !== "idle")) return;
+      set({ history: { ...h, status: "loading" } });
+      try {
+        const rows = await dbGetAll("vz_price_history?select=id,name,price,old_price,changed_at,changed_by_name&order=changed_at,id", await freshSession());
+        set({ history: { status: "ok", rows } });
+      } catch (e) {
+        set({ history: { status: "error", rows: [] } });
+      }
+    },
+    // Admins only: removes one record from the price history (a mistaken price). Returns true when it was removed.
+    async removeHistory(id) {
+      if (!shared() || !get().db.admin) return false;
+      try {
+        const gone = await dbDelete("vz_price_history?id=eq." + encodeURIComponent(id) + "&select=id", await freshSession());
+        if (!gone.length) return false;
+        set(s => ({ history: { ...s.history, rows: s.history.rows.filter(r => r.id !== id) } }));
+        return true;
+      } catch (e) {
+        return false;
       }
     },
     async signIn(email, password) {

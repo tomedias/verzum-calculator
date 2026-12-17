@@ -7,7 +7,7 @@ import Chips from "../components/Chips.jsx";
 import Icon from "../components/Icon.jsx";
 import Bill from "../components/Bill.jsx";
 import CommitInput from "../components/CommitInput.jsx";
-import { PriceRow } from "./Prices.jsx";
+import { PriceRow, useLoadHistory } from "./Prices.jsx";
 import { useT, useName } from "../i18n/index.jsx";
 
 // 4530 minutes -> "3 d 3 h 30 min"; nothing at all -> "-".
@@ -19,6 +19,7 @@ const time = min => {
 const help = { paddingTop: 4, paddingBottom: 8, margin: 0, maxWidth: "85ch" };
 
 export default function Biology() {
+  useLoadHistory();
   const t = useT();
   const n = useName();
   const settings = useApp(s => s.settings);

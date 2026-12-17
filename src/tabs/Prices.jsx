@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../store/useApp.js";
 import { mats } from "../data/defaults.js";
 import { parseNum, full, short } from "../lib/format.js";
@@ -6,8 +6,15 @@ import { ageOf, isStale } from "../lib/freshness.js";
 import Icon from "../components/Icon.jsx";
 import CommitInput from "../components/CommitInput.jsx";
 import { AgeLine, PricesAgeSummary } from "../components/Freshness.jsx";
+import Sparkline from "../components/Sparkline.jsx";
 import { useT, Rich } from "../i18n/index.jsx";
 import { useName } from "../i18n/index.jsx";
+
+// Asks for the shared price history once the shared prices have loaded (once per visit), for the trend lines.
+export function useLoadHistory() {
+  const status = useApp(s => s.db.status);
+  useEffect(() => { if (status === "ok") useApp.getState().loadHistory(); }, [status]);
+}
 
 export function PriceRow({ id, name, label, value }) {
   const t = useT();
@@ -26,6 +33,7 @@ export function PriceRow({ id, name, label, value }) {
       <CommitInput id={id} inputMode="decimal" value={value ? short(value) : ""} placeholder={t("common.noPrice")} onCommit={commit} />
       <div className="full">{bad ? <span className="miss">{t("prices.bad")}</span> : value ? full(value) + " Yang" : <span className="miss">{t("prices.none")}</span>}</div>
       <AgeLine name={name} value={value || 0} />
+      <Sparkline name={name} />
     </div>
   );
 }
@@ -52,6 +60,7 @@ function PriceActions() {
 }
 
 export default function Prices() {
+  useLoadHistory();
   const t = useT();
   const n = useName();
   const prices = useApp(s => s.settings.prices);
