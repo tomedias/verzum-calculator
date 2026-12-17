@@ -2,8 +2,8 @@
 // and change it by calling the actions below.
 import { create } from "zustand";
 import { clone, initialData, defaultSettings, mergeSettings } from "./settings.js";
-import { applyShared, toDbItem, GAYA_ROW } from "./shared.js";
-import { DB_ON, authCall, dbGet, dbGetAll, dbUpsert, dbIsEditor } from "../lib/supabase.js";
+import { applyShared, makePublished, toDbItem, GAYA_ROW } from "./shared.js";
+import { DB_ON, authCall, dbGet, dbGetAll, dbUpsert, dbDelete, dbIsEditor, dbIsAdmin } from "../lib/supabase.js";
 
 const KEY = "vz-calc-v1", SESSION_KEY = "vz-db-session", LANG_KEY = "vz-lang";
 const read = key => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } };
@@ -32,7 +32,7 @@ export const useApp = create((set, get) => {
     const old = get().db.session;
     const session = j ? { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000, email: (j.user && j.user.email) || (old && old.email) || "" } : null;
     try { if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
-    patchDb(session ? { session } : { session: null, editor: false });
+    patchDb(session ? { session } : { session: null, editor: false, admin: false });
     return session;
   }
   // The current session, renewed first when it is about to run out.
@@ -52,8 +52,9 @@ export const useApp = create((set, get) => {
 
   return {
     data: data0,                                                        // items, materials, pet and passive data
+    published: null,   // what the database holds, as the Admin tab edits it (see makePublished); null until loaded
     settings: mergeSettings(defaultSettings(data0), read(KEY), data0),  // everything the user can change
-    db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, saving: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
+    db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, admin: false, saving: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
     lang: firstLanguage(),
 
     setLang(lang) {
@@ -121,6 +122,8 @@ export const useApp = create((set, get) => {
         note("db.note.saveFailed", { error: e.message }, true, "prices");
       }
     },
+    // The signed-in session, renewed first when it is about to run out (for the Admin tab's saves).
+    getSession() { return freshSession(); },
     async loadShared() {
       if (!DB_ON) return;
       patchDb({ status: "loading" });
@@ -134,8 +137,10 @@ export const useApp = create((set, get) => {
           dbGetAll("vz_pity?select=item,level,fails&order=item,level", session).catch(() => []),
         ]);
         const editor = session ? await dbIsEditor(session) : false;
+        const admin = editor ? await dbIsAdmin(session) : false;
         const now = get();
-        set({ ...applyShared(now.settings, now.data, prices, settings, items, pity), db: { ...now.db, status: "ok", editor, empty: !items.length || !prices.length || !settings.length } });
+        const next = applyShared(now.settings, now.data, prices, settings, items, pity);
+        set({ ...next, published: makePublished(settings, items, pity, next.data), db: { ...now.db, status: "ok", editor, admin, empty: !items.length || !prices.length || !settings.length } });
       } catch (e) {
         patchDb({ status: "error" });
       }
@@ -163,7 +168,7 @@ export const useApp = create((set, get) => {
     },
     // First-time fill: copies what this page currently shows into the database. Rows already there are kept.
     async seedShared() {
-      if (get().db.seeding || !canSave()) return;
+      if (get().db.seeding || !canSave() || !get().db.admin) return;
       patchDb({ seeding: true, note: { key: "db.note.copying", bad: false } });
       try {
         const { settings: s, data } = get();

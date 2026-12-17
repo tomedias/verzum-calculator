@@ -10,9 +10,10 @@ import Craft from "./tabs/Craft.jsx";
 import Passives from "./tabs/Passives.jsx";
 import Prices from "./tabs/Prices.jsx";
 import Scrolls from "./tabs/Scrolls.jsx";
+import Admin from "./tabs/Admin.jsx";
 import { useT } from "./i18n/index.jsx";
 
-const VIEWS = { calculator: Calculator, pet: Pet, mount: Mount, biology: Biology, craft: Craft, passives: Passives, prices: Prices, scrolls: Scrolls };
+const VIEWS = { calculator: Calculator, pet: Pet, mount: Mount, biology: Biology, craft: Craft, passives: Passives, prices: Prices, scrolls: Scrolls, admin: Admin };
 const tabFromHash = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "calculator");
 
 export default function App() {
@@ -20,7 +21,8 @@ export default function App() {
   const lang = useApp(s => s.lang);
   useEffect(() => { document.documentElement.lang = lang; document.title = "Verzum: " + t("app.title"); }, [lang, t]);
 
-  // The open tab follows the address: #calculator, #pet, #mount, #biology, #craft, #passives, #prices, #scrolls.
+  // The open tab follows the address: #calculator, #pet, #mount, #biology, #craft, #passives, #prices, #scrolls,
+  // and #admin (shown in the tabs to admins only).
   const [tab, setTab] = useState(tabFromHash);
   useEffect(() => {
     const onHash = () => setTab(tabFromHash());

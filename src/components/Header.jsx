@@ -3,11 +3,12 @@ import { useT, LANGUAGES } from "../i18n/index.jsx";
 import { useApp } from "../store/useApp.js";
 import Account from "./Account.jsx";
 
-export const TABS = ["calculator", "pet", "mount", "biology", "craft", "passives", "prices", "scrolls"];
+export const TABS = ["calculator", "pet", "mount", "biology", "craft", "passives", "prices", "scrolls", "admin"];
 
 export default function Header({ tab }) {
   const t = useT();
   const lang = useApp(s => s.lang);
+  const admin = useApp(s => s.db.admin);
   return (
     <header className="top">
       <div className="brand">
@@ -15,7 +16,7 @@ export default function Header({ tab }) {
         <div><h1>{t("app.title")}</h1><small>{t("app.fanTool")}</small></div>
       </div>
       <nav className="tabs" aria-label={t("app.sections")}>
-        {TABS.map(id => (
+        {TABS.filter(id => id !== "admin" || admin || tab === "admin").map(id => (
           <a key={id} href={"#" + id} id={"tab-" + id} aria-current={tab === id ? "page" : undefined}>{t("tab." + id)}</a>
         ))}
       </nav>

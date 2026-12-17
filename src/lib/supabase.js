@@ -50,6 +50,17 @@ export async function dbUpsert(table, rows, key, session, keepExisting) {
   }
 }
 
+// Removes the rows that `path` selects and returns them, so the caller can tell whether anything was removed:
+// the database answers "done" without an error when the user is not allowed to remove a row.
+export async function dbDelete(path, session) {
+  const r = await fetch(base() + "/rest/v1/" + path, { method: "DELETE", headers: { ...headers(session), Prefer: "return=representation" } });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(j.message || "the server answered " + r.status);
+  }
+  return r.json();
+}
+
 // Asks a database function that answers true or false. Anything else counts as false, including a function
 // that does not exist yet.
 async function dbAsk(fn, session) {
@@ -61,3 +72,4 @@ async function dbAsk(fn, session) {
   }
 }
 export const dbIsEditor = session => dbAsk("vz_is_editor", session);   // may save prices for everyone
+export const dbIsAdmin = session => dbAsk("vz_is_admin", session);     // may also change everything else (Admin tab)

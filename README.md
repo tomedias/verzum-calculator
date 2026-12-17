@@ -38,6 +38,7 @@ src/tabs/Mount.jsx          Mount tab
 src/tabs/Passives.jsx       Passives tab
 src/tabs/Prices.jsx         Prices tab
 src/tabs/Scrolls.jsx        Scrolls and rules tab (parts in src/tabs/scrolls/)
+src/tabs/Admin.jsx          Admin tab, admins only (sections in src/tabs/admin/, draft and publish in src/store/admin.js)
 src/i18n/en.js, pt.js        every piece of interface text, one file per language
 src/i18n/names.pt.js        Portuguese names of items, materials, scrolls, skills and bonuses
 src/i18n/index.jsx          the t() and n() helpers and the list of languages
@@ -58,11 +59,13 @@ The site reads prices, rules, recipes, item data and the "fails until guaranteed
 
 - `supabase-setup.sql`: the tables for prices, settings and items, and the list of editors (`vz_editors`).
 - `supabase-admin-pity.sql`: the `role` of each editor and the `vz_pity` table.
+- `supabase-admin-only.sql`: lets only admins write settings and items (prices stay open to editors).
 
-Who can change what:
+Who can change what (the database enforces this, not only the page):
 
-- **Editors** (any email in `vz_editors`) sign in at the top right. Prices are the only thing the page saves to the database: an editor's price changes stay in their browser until they press **Save prices to database** on the Prices tab; then everyone gets them.
-- **Everyone** (editors too): rule changes stay in their own browser. Scroll recipes are fixed: the page shows the database's and nobody can change them there. A "fails until guaranteed" number they type is only for trying out: it is not saved, and it is gone when they pick another item, leave the Calculator tab or reload. Those numbers are changed in the database by hand (SQL).
+- **Editors** (any email in `vz_editors`) sign in at the top right. Their price changes stay in their browser until they press **Save prices to database** on the Prices tab; then everyone gets them.
+- **Admins** (`role = 'admin'` in `vz_editors`) can do the same, and also get the **Admin** tab: scroll and crafted recipes, "fails until guaranteed" numbers, items and their upgrade steps, the default rules, and the pet, mount, tool, biologist and passive data. Changes collect in a draft kept in their browser (with undo and redo) until they review and publish them.
+- **Everyone**: rule changes on the Scrolls and rules tab, and "fails until guaranteed" numbers typed on the Calculator tab, stay in their own browser only. Scroll recipes cannot be changed outside the Admin tab.
 - **Reset to shared prices** on the Prices tab drops the prices changed in this browser.
 
 ## Checks
