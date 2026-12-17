@@ -1,6 +1,8 @@
 {
   "name": "verzum-upgrade-calculator",
   "private": true,
+  "license": "UNLICENSED",
+  "author": "Tomé Dias",
   "version": "2.0.0",
   "type": "module",
   "scripts": {

@@ -76,3 +76,7 @@ Who can change what (the database enforces this, not only the page):
 
 Every push to `main` is built and published by `.github/workflows/deploy.yml`.
 The repository needs Settings > Pages > Source set to **GitHub Actions**.
+
+## Copyright
+
+Copyright © 2026 Tomé Dias. All rights reserved. The code is public only so the site can be published: no one may copy, change, reuse or host it without written permission. See [LICENSE](LICENSE). Game names, item data, icons and the Verzum name and logo belong to their owners.

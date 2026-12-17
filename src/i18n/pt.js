@@ -6,7 +6,7 @@ export default {
   "app.fanTool": "Ferramenta não oficial de fãs",
   "app.sections": "Secções",
   "app.language": "Idioma",
-  "app.footer": "Ferramenta não oficial feita por fãs, sem ligação ao Verzum. Os dados e ícones dos itens vêm da wiki do Verzum; o nome e o logótipo Verzum pertencem aos seus donos.",
+  "app.footer": "Ferramenta não oficial feita por fãs, sem ligação ao Verzum. Os dados e ícones dos itens vêm da wiki do Verzum; o nome e o logótipo Verzum pertencem aos seus donos. Este site © 2026 Tomé Dias, todos os direitos reservados.",
   "tab.calculator": "Calculadora",
   "tab.pet": "Mascote",
   "tab.mount": "Montada",
