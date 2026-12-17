@@ -45,6 +45,7 @@ export function defaultSettings(data) {
     rules: d.rules,
     recipes: d.recipes,
     own: {},           // the user's own price for a scroll, by scroll number
+    have: {},          // how many of each item the user already has, by name (the totals panel subtracts them)
     thr: d.thr,
     sel: d.sel,        // { item, frm, to, evo }
     plans: d.plans,    // per item: { picks: { level: scroll } }
@@ -90,6 +91,7 @@ export function mergeSettings(current, saved, data) {
       if (isFinite(+sc.count) && +sc.count >= 0) dc.count = Math.floor(+sc.count);
     }
   }
+  if (saved.have && typeof saved.have === "object") for (const k in saved.have) if (+saved.have[k] > 0) state.have[k] = Math.floor(+saved.have[k]);
   if (saved.prices) for (const m of data.allm) if (isFinite(+saved.prices[m])) state.prices[m] = +saved.prices[m];
   if (Array.isArray(saved.recipes) && saved.recipes.length === d.recipes.length) {
     state.recipes = d.recipes.map((r, i) => ({
