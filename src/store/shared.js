@@ -41,7 +41,9 @@ export function applyShared(settings, data, priceRows, settingRows, itemRows, pi
 
   const indexed = indexItems(itemRows.length ? itemRows.map(r => fromDbItem(r.data)) : data.items);
   if (!indexed.byName[s.sel.item]) s.sel = { item: indexed.items[0].n, frm: 0, to: indexed.items[0].mx, evo: false };
-  return { settings: s, data: { ...indexed, xmats, allm, extra, pity: pityFromRows(pityRows) } };
+  // crafting items the admins added: { id, name, namePt, icon (image address), yang, chance, items: [[name, qty]] }
+  const crafts = Array.isArray(cfg.crafts) ? cfg.crafts : [];
+  return { settings: s, data: { ...indexed, xmats, allm, extra, pity: pityFromRows(pityRows), crafts } };
 }
 
 // What the database holds right now, in the shape the Admin tab edits: the baseline its draft is compared with.
@@ -54,7 +56,7 @@ export function makePublished(settingRows, itemRows, pityRows, data) {
   const items = {}, order = [];
   if (itemRows.length) for (const r of itemRows) { items[r.name] = { sort: +r.sort || 0, data: clone(r.data) }; order.push(r.name); }
   else data.items.forEach((it, i) => { items[it.n] = { sort: i * 10, data: toDbItem(it, data.allm) }; order.push(it.n); });
-  return { rules, recipes, extra: clone(data.extra), items, order, pity: pityFromRows(pityRows) };
+  return { rules, recipes, extra: clone(data.extra), crafts: clone(data.crafts || []), items, order, pity: pityFromRows(pityRows) };
 }
 
 export function toDbItem(it, allm) {

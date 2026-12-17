@@ -59,12 +59,12 @@ The site reads prices, rules, recipes, item data and the "fails until guaranteed
 
 - `supabase-setup.sql`: the tables for prices, settings and items, and the list of editors (`vz_editors`).
 - `supabase-admin-pity.sql`: the `role` of each editor and the `vz_pity` table.
-- `supabase-admin-only.sql`: lets only admins write settings and items (prices stay open to editors).
+- `supabase-admin-only.sql`: lets only admins write settings and items (prices stay open to editors), and sets up the `vz-icons` image bucket that only admins can upload to.
 
 Who can change what (the database enforces this, not only the page):
 
 - **Editors** (any email in `vz_editors`) sign in at the top right. Their price changes stay in their browser until they press **Save prices to database** on the Prices tab; then everyone gets them.
-- **Admins** (`role = 'admin'` in `vz_editors`) can do the same, and also get the **Admin** tab: scroll and crafted recipes, "fails until guaranteed" numbers, items and their upgrade steps, the default rules, and the pet, mount, tool, biologist and passive data. Changes collect in a draft kept in their browser (with undo and redo) until they review and publish them.
+- **Admins** (`role = 'admin'` in `vz_editors`) can do the same, and also get the **Admin** tab: scroll and crafted recipes, "fails until guaranteed" numbers, items and their upgrade steps, the default rules, the pet, mount, tool, biologist and passive data, and the crafting items visitors can pick on the Crafting tab (each with a name, a Portuguese name and an uploaded icon, kept in the public `vz-icons` storage bucket). Changes collect in a draft kept in their browser (with undo and redo) until they review and publish them.
 - **Everyone**: rule changes on the Scrolls and rules tab, and "fails until guaranteed" numbers typed on the Calculator tab, stay in their own browser only. Scroll recipes cannot be changed outside the Admin tab.
 - **Reset to shared prices** on the Prices tab drops the prices changed in this browser.
 

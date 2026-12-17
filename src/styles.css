@@ -293,3 +293,25 @@ td input[type=checkbox]{accent-color:var(--gold-deep);width:16px;height:16px}
 .adm-modal-box>footer{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 18px;border-top:1px solid var(--line)}
 .adm-modal-box>footer .mute{margin-right:auto;font-size:13px;max-width:52ch}
 .adm-locked{max-width:60ch}
+.adm-craft.changed{border-color:rgba(242,198,109,.45)}
+.adm-craft>header .adm-node-toggle{flex:0 1 auto}
+.adm-craft>header .adm-node-toggle small{font-size:13px}
+.adm-craft-top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;margin:6px 0 4px}
+.adm-craft-names{flex:1;min-width:300px}
+.adm-icon{display:flex;gap:12px;align-items:center}
+.adm-icon-side{display:grid;gap:6px;justify-items:start}
+.adm-drop{display:grid;place-items:center;width:88px;height:88px;border:2px dashed var(--line2);border-radius:8px;background:var(--well);cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.adm-drop:hover,.adm-drop.over{border-color:var(--gold);background:var(--panel2);transform:scale(1.03)}
+.adm-drop.changed{border-style:solid;border-color:var(--chg)}
+.adm-drop-hint{font-size:12px;color:var(--mute);padding:4px;text-align:center}
+.adm-spin{width:26px;height:26px;border:3px solid var(--line2);border-top-color:var(--gold);border-radius:50%;animation:admSpin .8s linear infinite}
+@keyframes admSpin{to{transform:rotate(360deg)}}
+.craft-ico{display:inline-block;object-fit:contain;vertical-align:middle;flex:none;image-rendering:auto}
+.craft-pick{margin-bottom:16px}
+.craft-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;padding:12px 14px}
+.craft-tile{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:4px;background:var(--well);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.craft-tile:hover{border-color:var(--line2);background:var(--panel2)}
+.craft-tile[aria-pressed="true"]{border-color:var(--gold);background:var(--wine);box-shadow:inset 3px 0 0 var(--gold)}
+.craft-tile b{display:block;font-weight:500}
+.craft-tile small{color:var(--mute);font-size:13px}
+.craft-plus{display:grid;place-items:center;width:40px;height:40px;color:var(--gold);font-size:20px}

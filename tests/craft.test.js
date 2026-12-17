@@ -29,9 +29,9 @@ check("rows with no name or no amount are skipped; a bad chance counts as sure",
 });
 check("saved crafting settings are read back, broken parts dropped", () => {
   const data = initialData(), d = defaultSettings(data);
-  ok(JSON.stringify(d.ext.craft) === JSON.stringify({ rows: [], yang: 0, chance: 1, count: 1 }), "defaults");
-  const s = mergeSettings(d, { ext: { craft: { rows: [["A", 2], [5, 1], ["B", "x"], "junk"], yang: 2500, chance: 0.3, count: 4 } } }, data);
-  ok(JSON.stringify(s.ext.craft) === JSON.stringify({ rows: [["A", 2]], yang: 2500, chance: 0.3, count: 4 }), JSON.stringify(s.ext.craft));
+  ok(JSON.stringify(d.ext.craft) === JSON.stringify({ rows: [], yang: 0, chance: 1, count: 1, item: "" }), "defaults");
+  const s = mergeSettings(d, { ext: { craft: { rows: [["A", 2], [5, 1], ["B", "x"], "junk"], yang: 2500, chance: 0.3, count: 4, item: "c1" } } }, data);
+  ok(JSON.stringify(s.ext.craft) === JSON.stringify({ rows: [["A", 2]], yang: 2500, chance: 0.3, count: 4, item: "c1" }), JSON.stringify(s.ext.craft));
   const bad = mergeSettings(d, { ext: { craft: { yang: -1, chance: 0, count: -2 } } }, data);
   ok(JSON.stringify(bad.ext.craft) === JSON.stringify(d.ext.craft), JSON.stringify(bad.ext.craft));
 });

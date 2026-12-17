@@ -104,6 +104,15 @@ await check("a failed publish keeps the unsaved part in the draft", async () => 
   ok(A().publishing === false, "still publishing");
 });
 
+await check("a new crafting item is published as the crafts row", async () => {
+  reset();
+  A().edit("crafts", l => { l.push({ id: "c1", name: "Test item", namePt: "Item de teste", icon: "https://example.com/i.png", yang: 1000, chance: 0.5, items: [["Gaya", 2]] }); });
+  ok(countChanges(A().draft) === 1, "not counted");
+  await A().publish();
+  const row = JSON.parse(writes().find(c => c.url.includes("vz_settings")).body)[0];
+  ok(row.key === "crafts" && row.value[0].namePt === "Item de teste" && row.value[0].chance === 0.5, "wrong row: " + JSON.stringify(row));
+});
+
 await check("someone who is not an admin cannot publish", async () => {
   reset(false);
   useAdmin.setState({ draft: { items: {}, pity: {}, rules: { rules: {}, thr: 0.9 } } });

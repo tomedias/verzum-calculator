@@ -61,6 +61,22 @@ export async function dbDelete(path, session) {
   return r.json();
 }
 
+// Uploads an image to the public "vz-icons" storage bucket (admins only) and returns its public address.
+// Every upload gets a new file name, so an address never shows a different picture later.
+export async function dbUploadIcon(blob, session) {
+  const name = "crafts/" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + ".png";
+  const r = await fetch(base() + "/storage/v1/object/vz-icons/" + name, {
+    method: "POST",
+    headers: { apikey: DB.key, Authorization: "Bearer " + (session ? session.access_token : DB.key), "Content-Type": blob.type || "image/png" },
+    body: blob,
+  });
+  if (!r.ok) {
+    const j = await r.json().catch(() => ({}));
+    throw new Error(j.message || j.error || "the server answered " + r.status);
+  }
+  return base() + "/storage/v1/object/public/vz-icons/" + name;
+}
+
 // Asks a database function that answers true or false. Anything else counts as false, including a function
 // that does not exist yet.
 async function dbAsk(fn, session) {

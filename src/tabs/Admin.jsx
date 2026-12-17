@@ -11,11 +11,13 @@ import AdminRules from "./admin/Rules.jsx";
 import AdminPity from "./admin/Pity.jsx";
 import AdminItems from "./admin/Items.jsx";
 import AdminData, { DATA_KEYS } from "./admin/Data.jsx";
+import AdminCrafts from "./admin/Crafts.jsx";
 
 const CRAFTED = ["crp", "esp", "pbooks", "book"];
 const SECTIONS = [
   { id: "recipes", label: "adm.sec.recipes", view: ScrollRecipes },
   { id: "crafted", label: "adm.sec.crafted", view: CraftedRecipes },
+  { id: "crafts", label: "adm.sec.crafts", view: AdminCrafts },
   { id: "pity", label: "adm.sec.pity", view: AdminPity },
   { id: "items", label: "adm.sec.items", view: AdminItems },
   { id: "rules", label: "adm.sec.rules", view: AdminRules },
@@ -36,7 +38,7 @@ function showValue(v) {
 }
 
 // A changed value's place, in words: "Scroll of War › Recipe A › Citrine Gemstone (quantity)".
-function placeOf(d, recipes, n, t) {
+function placeOf(d, recipes, crafts, n, t) {
   const p = d.path;
   if (d.section === "recipes" && p.length >= 1) {
     const r = recipes[p[0]];
@@ -50,6 +52,10 @@ function placeOf(d, recipes, n, t) {
     return parts.join(" › ");
   }
   if (d.section === "pity") return n(p[0]) + " › +" + p[1] + " → +" + (+p[1] + 1);
+  if (d.section === "crafts") {
+    const c = crafts[p[0]];
+    return [c ? c.name : "#" + (+p[0] + 1)].concat(p.slice(1).map(String)).join(" › ");
+  }
   if (d.section === "items") return [n(p[0])].concat(p.slice(1).map((k, i) => (p[i] === "steps" ? "+" + k : String(k)))).join(" › ");
   return p.map(String).join(" › ");
 }
@@ -63,6 +69,7 @@ function Review({ onClose }) {
   const { publish, revert, edit } = useAdmin.getState();
   const diffs = useMemo(() => diffList(draft, published), [draft, published]);
   const recipes = draft.recipes || published.recipes;
+  const crafts = draft.crafts || published.crafts;
   const groups = {};
   for (const d of diffs) {
     const key = d.section === "items" || d.section === "pity" ? d.section + ":" + d.path[0] : sectionOf(d);
@@ -78,7 +85,7 @@ function Review({ onClose }) {
   const revertGroup = key => {
     const [sec, name] = key.split(/:(.*)/);
     if (sec === "items" || sec === "pity") revert(sec, name);
-    else if (sec === "rules" || sec === "recipes") revert(sec);
+    else if (sec === "rules" || sec === "recipes" || sec === "crafts") revert(sec);
     else {
       const parts = sec === "crafted" ? CRAFTED : [sec.slice(5)];
       edit("extra", x => { for (const k of parts) x[k] = JSON.parse(JSON.stringify(published.extra[k])); });
@@ -107,7 +114,7 @@ function Review({ onClose }) {
                 <ul>
                   {list.slice(0, 60).map((d, i) => (
                     <li key={i}>
-                      <span className="adm-place">{placeOf(d, recipes, n, t)}</span>
+                      <span className="adm-place">{placeOf(d, recipes, crafts, n, t)}</span>
                       <span className="adm-from">{showValue(d.from)}</span>
                       <span className="adm-arrow">→</span>
                       <span className="adm-to">{showValue(d.to)}</span>

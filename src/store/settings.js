@@ -18,7 +18,7 @@ export function indexItems(list) {
 // allm is every priced material: item steps refer to materials by their position in it.
 // pity is the "fails until guaranteed" numbers, { item: { level: fails } }. None are built in: they only come from the database.
 export function initialData() {
-  return { ...indexItems(builtInItems), xmats: [...builtInXmats], allm: mats.concat(builtInXmats), extra: builtInExtra, pity: {} };
+  return { ...indexItems(builtInItems), xmats: [...builtInXmats], allm: mats.concat(builtInXmats), extra: builtInExtra, pity: {}, crafts: [] };
 }
 
 export function defaultSettings(data) {
@@ -34,7 +34,8 @@ export function defaultSettings(data) {
   // and whether time removers are used and the biologist event is on. Elixirs are always used: with one a hand-in never fails.
   const bio = { from: 0, to: data.extra.biology.length - 1, done: 0, timer: true, event: false };
   // Crafting: the materials one try takes ([name, quantity]), the Yang fee per try, the success chance and how many to make.
-  const craft = { rows: [], yang: 0, chance: 1, count: 1 };
+  // item: the id of the crafting item picked from the admins' list, or "" for a recipe of the user's own
+  const craft = { rows: [], yang: 0, chance: 1, count: 1, item: "" };
   return {
     v: 1,
     over: {},          // prices changed in this browser only, on top of the shared ones
@@ -89,6 +90,7 @@ export function mergeSettings(current, saved, data) {
       if (isFinite(+sc.yang) && +sc.yang >= 0) dc.yang = +sc.yang;
       if (+sc.chance > 0 && +sc.chance <= 1) dc.chance = +sc.chance;
       if (isFinite(+sc.count) && +sc.count >= 0) dc.count = Math.floor(+sc.count);
+      if (typeof sc.item === "string") dc.item = sc.item;
     }
   }
   if (saved.have && typeof saved.have === "object") for (const k in saved.have) if (+saved.have[k] > 0) state.have[k] = Math.floor(+saved.have[k]);

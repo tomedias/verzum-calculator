@@ -3,8 +3,9 @@
 // (so a reload does not lose it) and has undo and redo.
 //
 // The draft only holds what differs from what the database holds now (useApp's `published`):
-//   rules, recipes, extra   the whole section, when it was changed
-//   items                   { name: item data } for the items that were changed
+//   rules, recipes, extra,  the whole section, when it was changed
+//   crafts (crafting items)
+//   items                 { name: item data } for the items that were changed
 //   pity                    { item: { level: fails } } for the numbers that were changed (0 removes one)
 // A change that ends up equal to the published value drops out of the draft again.
 import { create } from "zustand";
@@ -14,6 +15,8 @@ import { DB_ON, dbUpsert, dbDelete } from "../lib/supabase.js";
 
 const KEY = "vz-admin-draft";
 const HISTORY = 100;
+// the sections kept whole in the draft, each saved as one row of vz_settings
+export const WHOLE = ["rules", "recipes", "extra", "crafts"];
 const empty = () => ({ items: {}, pity: {} });
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -43,7 +46,7 @@ export function current(draft, published, section) {
 // Removes from the draft everything that is equal to the published value.
 function tidy(draft, published) {
   const d = { ...draft, items: { ...draft.items }, pity: {} };
-  for (const s of ["rules", "recipes", "extra"]) if (d[s] !== undefined && same(d[s], published[s])) delete d[s];
+  for (const s of WHOLE) if (d[s] !== undefined && same(d[s], published[s])) delete d[s];
   for (const n in d.items) if (published.items[n] && same(d.items[n], published.items[n].data)) delete d.items[n];
   for (const item in draft.pity) {
     for (const level in draft.pity[item]) {
@@ -57,7 +60,7 @@ function tidy(draft, published) {
 // How many separate things are changed: a section, an item or a guarantee number each count once.
 export function countChanges(draft) {
   let n = 0;
-  for (const s of ["rules", "recipes", "extra"]) if (draft[s] !== undefined) n++;
+  for (const s of WHOLE) if (draft[s] !== undefined) n++;
   n += Object.keys(draft.items).length;
   for (const item in draft.pity) n += Object.keys(draft.pity[item]).length;
   return n;
@@ -75,7 +78,7 @@ export function diffList(draft, published) {
     } else out.push({ section, path, from: a, to: b });
   };
   if (!published) return out;
-  for (const s of ["rules", "recipes", "extra"]) if (draft[s] !== undefined) walk(s, [], published[s], draft[s]);
+  for (const s of WHOLE) if (draft[s] !== undefined) walk(s, [], published[s], draft[s]);
   for (const n in draft.items) walk("items", [n], published.items[n] && published.items[n].data, draft.items[n]);
   for (const item in draft.pity) for (const level in draft.pity[item])
     out.push({ section: "pity", path: [item, level], from: (published.pity[item] || {})[level] || 0, to: draft.pity[item][level] });
@@ -155,6 +158,7 @@ export const useAdmin = create((set, get) => {
         if (draft.rules !== undefined) rows.push({ key: "rules", value: draft.rules });
         if (draft.recipes !== undefined) rows.push({ key: "recipes", value: draft.recipes });
         if (draft.extra !== undefined) rows.push({ key: "extra", value: draft.extra });
+        if (draft.crafts !== undefined) rows.push({ key: "crafts", value: draft.crafts });
         if (rows.length) {
           await dbUpsert("vz_settings", rows, "key", session);
           done(d => { for (const r of rows) delete d[r.key]; return d; });
