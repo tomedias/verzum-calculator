@@ -7,6 +7,7 @@ import SelectedItem from "./SelectedItem.jsx";
 import Totals from "./Totals.jsx";
 import PlanTable from "./PlanTable.jsx";
 import { MaterialsTable, ScrollsTable, CostBreakdown } from "./Summary.jsx";
+import BudgetReach from "./BudgetReach.jsx";
 import { useT, Rich } from "../../i18n/index.jsx";
 
 const NONE = {};
@@ -31,12 +32,15 @@ export default function Calculator() {
   };
 
   // All the maths happens here; the components below only show the result.
-  const result = useMemo(() => {
+  // whole: the same, from the current level to the last level of the last item in the chain (for BudgetReach)
+  const [result, whole] = useMemo(() => {
     const planFor = it => ({
       picks: (s.plans[it.n] && s.plans[it.n].picks) || NONE,
       pity: effectivePity(data.pity[it.n], typed[it.n] || NONE),
     });
-    return computeChain(chain, data.allm, { prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: s.own, bonus: bonusOf(s.boost) }, s.sel, planFor);
+    const cfg = { prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: s.own, bonus: bonusOf(s.boost) };
+    const end = { item: s.sel.item, frm: s.sel.frm, to: chain[chain.length - 1].mx, evo: chain.length - 1 };
+    return [computeChain(chain, data.allm, cfg, s.sel, planFor), computeChain(chain, data.allm, cfg, end, planFor)];
   }, [chain, data.allm, data.pity, s.prices, s.gaya, s.recipes, s.rules, s.thr, s.own, s.sel, s.plans, s.boost, typed]);
   const noRange = result.noRange;
   const cover = useMemo(() => haveCover(result.need, data.allm, s.prices, s.have), [result, data.allm, s.prices, s.have]);
@@ -47,6 +51,7 @@ export default function Calculator() {
       <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 16, minWidth: 0 }}>
         <SelectedItem item={item} chain={chain} result={result} noRange={noRange} />
         <Totals totals={result.totals} cover={cover} noRange={noRange} />
+        <BudgetReach whole={whole} />
 
         <section className="card" aria-label={t("calc.plan")}>
           <h2>{t("calc.plan")}</h2>

@@ -49,7 +49,8 @@ export function defaultSettings(data) {
     recipes: d.recipes,
     own: {},           // the user's own price for a scroll, by scroll number
     have: {},          // how many of each item the user already has, by name (the totals panel subtracts them)
-    boost: { event: [false, 0], guild: [false, 0] },   // extra upgrade chance: [switched on, percent] (see bonusOf in lib/logic.js)
+    boost: { event: [false, 0], guild: [false, 0] },
+    budget: 0,         // the Yang the user has, for "What can my budget reach?" (0 = not typed)   // extra upgrade chance: [switched on, percent] (see bonusOf in lib/logic.js)
     thr: d.thr,
     sel: d.sel,        // { item, frm, to, evo }
     plans: d.plans,    // per item: { picks: { level: scroll } }
@@ -104,6 +105,7 @@ export function mergeSettings(current, saved, data) {
       if (Array.isArray(b)) state.boost[k] = [!!b[0], Math.min(Math.max(+b[1] || 0, 0), 100)];
     }
   }
+  if (isFinite(+saved.budget) && +saved.budget >= 0) state.budget = +saved.budget;
   if (saved.have && typeof saved.have === "object") for (const k in saved.have) if (+saved.have[k] > 0) state.have[k] = Math.floor(+saved.have[k]);
   if (saved.prices) for (const m of data.allm) if (isFinite(+saved.prices[m])) state.prices[m] = +saved.prices[m];
   // recipes are fixed, so any found in old saved settings are ignored

@@ -323,8 +323,12 @@ export function mulberry32(seed) {
 // tries there (or the passing scroll on a step the player never tried). Guarantees, level drops, turn-backs at +0
 // and evolutions work as in the game. Returns the cost of every run and the averages.
 // mine: analyse()'s result (for the proportions); runs and seed are optional.
-export function simulate(segs, mine, runs = 20000, seed = 12345) {
+// opt.reach: also record, per run, what had been paid when the item first got to each level (see lib/budget.js).
+// reach[gi][L] is a Float64Array of runs (Infinity when a run never got there); levels before the start stay null.
+export function simulate(segs, mine, runs = 20000, seed = 12345, opt = {}) {
   const rnd = mulberry32(seed);
+  const reach = opt.reach ? segs.map((g, gi) => g.steps.map((_, L) => null).concat([null]).map((_, L) =>
+    L > g.start || (gi > 0 && L === g.start) ? new Float64Array(runs).fill(Infinity) : null)) : null;
   const plans = segs.map((g, gi) => g.steps.map((s, j) => {
     const row = mine && mine.segs[gi] && mine.segs[gi].rows[j];
     let w = row && row.S > 0 ? row.perScroll.slice() : [0, 0, 0, 0, 0];
@@ -347,8 +351,10 @@ export function simulate(segs, mine, runs = 20000, seed = 12345) {
       // cnt: fails counted toward each level's guarantee. A guarantee-scroll fail adds 1; a fail that drops the
       // item sets that level's count to 0 and adds 1 to the level below. Each counted fail gives Noble +s.ramp.
       const g = segs[gi], st = g.steps, cnt = new Array(st.length).fill(0);
-      let L = g.start;
+      let L = g.start, top = g.start;
+      if (reach && gi > 0 && n < LIMIT) reach[gi][L][run] = cost;   // just evolved into this item
       while (L < g.end && n < LIMIT) {
+        if (reach && L > top) { top = L; reach[gi][L][run] = cost; }
         const s = st[L], cum = plans[gi][L];
         const x = rnd() * cum[NS - 1];
         let k = 0;
@@ -369,6 +375,7 @@ export function simulate(segs, mine, runs = 20000, seed = 12345) {
           else if (g.revertCost > 0) { cost += g.revertCost; scrolls[0]++; sumReverts[gi]++; }
         }
       }
+      if (reach && L > top) reach[gi][L][run] = cost;
       if (g.evo && gi < segs.length - 1) { cost += g.evo.m + g.evo.cu; scrolls[0]++; }
     }
     if (n >= LIMIT) capped++;
@@ -387,7 +394,7 @@ export function simulate(segs, mine, runs = 20000, seed = 12345) {
   });
   return {
     runs, costs, avgCost: sum / runs, avgTries, avgFails, totalTries: allTries / runs,
-    scrolls: scrolls.map(v => v / runs), mats, capped,
+    scrolls: scrolls.map(v => v / runs), mats, capped, reach,
   };
 }
 
