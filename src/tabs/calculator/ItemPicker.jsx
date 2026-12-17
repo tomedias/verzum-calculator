@@ -2,6 +2,7 @@ import { useApp } from "../../store/useApp.js";
 import Icon from "../../components/Icon.jsx";
 import { useT } from "../../i18n/index.jsx";
 import { useName } from "../../i18n/index.jsx";
+import { vnumFor } from "../../lib/wikiTip.js";
 
 const CLASSES = ["Warrior", "Ninja", "Sura", "Shaman"];
 
@@ -20,7 +21,7 @@ function FilterChips({ id, label, options, value, onPick, prefix }) {
 // The searchable item list on the left.
 export default function ItemPicker() {
   const t = useT();
-  const { items, cats } = useApp(s => s.data);
+  const { items, cats, byName } = useApp(s => s.data);
   const filt = useApp(s => s.settings.filt);
   const selected = useApp(s => s.settings.sel.item);
   const { update, selectItem } = useApp.getState();
@@ -40,8 +41,8 @@ export default function ItemPicker() {
       </div>
       <div className="ilist" id="item-list">
         {rows.length ? rows.map(i => (
-          <button key={i.n} type="button" className="irow" aria-current={i.n === selected} onClick={() => selectItem(i.n)}>
-            <Icon name={i.n} size={32} />
+          <button key={i.n} type="button" className="irow" aria-current={i.n === selected} onClick={() => selectItem(i.n)} data-tip={vnumFor(i.n, 0, byName) || undefined}>
+            <Icon name={i.n} size={32} tip={false} />
             <span>
               <b>{n(i.n)}</b>
               <small>{i.noScroll ? t("calc.toolsAll") : t("cat." + i.cat, null, i.cat) + ", " + classes(i.cls)}{i.lv ? t("calc.rowLevel", { lv: i.lv }) : ""}</small>

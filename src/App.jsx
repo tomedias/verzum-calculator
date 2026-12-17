@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApp } from "./store/useApp.js";
 import Header, { TABS } from "./components/Header.jsx";
 import DbBar from "./components/DbBar.jsx";
+import WikiTip from "./components/WikiTip.jsx";
 import Calculator from "./tabs/calculator/Calculator.jsx";
 import Unlucky from "./tabs/unlucky/Unlucky.jsx";
 import Pet from "./tabs/Pet.jsx";
@@ -45,6 +46,7 @@ export default function App() {
       <footer style={{ padding: "0 20px 28px", color: "var(--mute)", fontSize: 13, maxWidth: "80ch" }}>
         {t("app.footer")}
       </footer>
+      <WikiTip />
     </>
   );
 }

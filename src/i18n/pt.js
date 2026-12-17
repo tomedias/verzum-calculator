@@ -18,6 +18,8 @@ export default {
   "tab.scrolls": "Pergaminhos e regras",
 
   "common.none": "Nenhum",
+  "tip.loading": "A carregar…",
+  "tip.failed": "Não foi possível carregar os detalhes da wiki.",
   "common.total": "Total",
   "common.noPrice": "Sem preço",
   "common.free": "Grátis",
@@ -446,6 +448,8 @@ export default {
   "adm.crafts.name": "Nome (inglês)",
   "adm.crafts.namePt": "Nome em português",
   "adm.crafts.namePtHint": "mostrado quando a página está em português; vazio usa o nome em inglês",
+  "adm.crafts.wiki": "Número do item na wiki",
+  "adm.crafts.wikiHint": "o número no endereço do item na wiki (wiki.verzum.to/pt/item/71025 é 71025); passar o rato pelo ícone mostra então a dica da wiki. 0 para nenhum",
   "adm.crafts.perTry": "Uma tentativa:",
   "adm.crafts.average": "Em média {tries} tentativas por item:",
   "adm.crafts.dropHere": "Larga uma imagem",

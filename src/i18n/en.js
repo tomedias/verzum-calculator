@@ -17,6 +17,8 @@ export default {
   "tab.scrolls": "Scrolls and rules",
 
   "common.none": "None",
+  "tip.loading": "Loading…",
+  "tip.failed": "Could not load the details from the wiki.",
   "common.total": "Total",
   "common.noPrice": "No price",
   "common.free": "Free",
@@ -447,6 +449,8 @@ export default {
   "adm.crafts.name": "Name (English)",
   "adm.crafts.namePt": "Name in Portuguese",
   "adm.crafts.namePtHint": "shown when the page is in Portuguese; empty uses the English name",
+  "adm.crafts.wiki": "Wiki item number",
+  "adm.crafts.wikiHint": "the number in the item's wiki address (wiki.verzum.to/en/item/71025 is 71025); hovering the icon then shows the wiki's tooltip. 0 for none",
   "adm.crafts.perTry": "One try:",
   "adm.crafts.average": "On average {tries} tries per item:",
   "adm.crafts.dropHere": "Drop a picture",

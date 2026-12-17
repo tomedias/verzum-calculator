@@ -9,6 +9,7 @@ import CommitInput from "../../components/CommitInput.jsx";
 import { shownPity } from "../../lib/pity.js";
 import { useT } from "../../i18n/index.jsx";
 import { useName } from "../../i18n/index.jsx";
+import { vnumFor } from "../../lib/wikiTip.js";
 
 // Why a row deserves a remark, and how serious it is: "n2" impossible (red), "n1" expensive (orange), "" plain.
 function noteFor(x, r, it, R, t, n) {
@@ -29,6 +30,7 @@ export default function PlanTable({ result: R0, onPity }) {
   const R = useApp(s => s.settings.rules);
   const { togglePick } = useApp.getState();
   const mats = useApp(s => s.data.allm);
+  const byName = useApp(s => s.data.byName);
   const named = list => list.map(([i, q]) => [mats[i], q]);
   const many = R0.segs.length > 1;
 
@@ -51,7 +53,8 @@ export default function PlanTable({ result: R0, onPity }) {
                   <Fragment key={j}>
                     <tr className={(note ? "haznote" : "") + dim}>
                       <td style={{ whiteSpace: "nowrap" }}>
-                        <b>+{j} → +{j + 1}</b>
+                        {/* hovering (or tabbing to) the step shows the wiki tooltip of the level it reaches */}
+                        <b className="tiplv" data-tip={vnumFor(it.n, j + 1, byName) || undefined} tabIndex={vnumFor(it.n, j + 1, byName) ? 0 : undefined}>+{j} → +{j + 1}</b>
                         {it.need && <span className="sub">{t("plan.need." + it.needLabel, { n: it.need[j] }, it.need[j] + " " + it.needLabel.replace(" needed", "").toLowerCase())}</span>}
                       </td>
                       <td className="num">{pct(x.p)}</td>

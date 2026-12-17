@@ -24,7 +24,7 @@ export default function SelectedItem({ item: it, chain, result: r, noRange }) {
   return (
     <section className="card pad" aria-label={t("calc.selected")}>
       <div className="hero">
-        <span id="sel-icon"><Icon name={it.n} size={72} /></span>
+        <span id="sel-icon"><Icon name={it.n} size={72} level={Math.min(sel.frm, it.mx)} /></span>
         <div>
           <h2 id="sel-name">{n(it.n)}</h2>
           <div className="meta" id="sel-meta">{meta.map(t => <span key={t}>{t}</span>)}</div>

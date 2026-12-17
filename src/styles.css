@@ -385,3 +385,15 @@ tr.redo>td{background:rgba(0,0,0,.18)}
 .luck-saves .who{flex:1;min-width:0}
 .luck-saves .who .sub{white-space:normal}
 .luck-saves .acts{display:flex;gap:10px;align-items:center}
+/* The wiki's item tooltip (components/WikiTip.jsx), drawn like the one on wiki.verzum.to */
+.wtip{position:fixed;z-index:400;width:max-content;max-width:min(320px,calc(100vw - 16px));padding:10px 12px;border:1px solid rgba(197,153,108,.6);border-radius:6px;background:#0c0504f2;box-shadow:0 18px 40px -12px #000000e6;color:var(--ink);font-size:13px;line-height:1.45;text-align:center;pointer-events:none;animation:wtip-in .16s cubic-bezier(.2,.7,.2,1)}
+@keyframes wtip-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.wtip{animation:none}}
+.wtip-icon{display:flex;justify-content:center;margin-bottom:6px}
+.wtip-icon img{max-height:96px;width:auto}
+.wtip-name{font:700 15px/1.3 var(--body);color:var(--gold-hi)}
+.wtip-muted{color:var(--mute)}
+.wtip-sp{margin-top:6px}
+.wtip-gap{height:6px}
+.wtip-runimg{display:inline-block;height:16px;width:auto;margin:0 2px;vertical-align:-3px}
+.tiplv{cursor:help}

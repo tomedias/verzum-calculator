@@ -35,8 +35,9 @@ src/lib/luckSaves.js        the Bad luck tab's saved tries, kept in the browser 
 src/lib/freshness.js        how old each shared price is, and which ones may be out of date
 src/lib/supabase.js         fetch calls to Supabase
 src/lib/history.js          price history: records to points and SVG paths for the trend lines (no React)
-src/components/             small shared pieces: Icon, Yang, Chips, Bill, CommitInput, Header, DbBar, Sparkline and
-                            PriceChart (the price history trend line and its big chart)
+src/lib/wikiTip.js          the wiki tooltip: item numbers, fetching, cleaning and placing it
+src/components/             small shared pieces: Icon, Yang, Chips, Bill, CommitInput, Header, DbBar, Sparkline,
+                            PriceChart (the price history trend line and its big chart) and WikiTip (item tooltips)
 src/tabs/calculator/        Calculator tab
 src/tabs/unlucky/           Bad luck tab: how unlucky an upgrade you already did was
 src/tabs/Pet.jsx            Pet tab
@@ -48,7 +49,10 @@ src/tabs/Admin.jsx          Admin tab, admins only (sections in src/tabs/admin/,
 src/i18n/en.js, pt.js        every piece of interface text, one file per language
 src/i18n/names.pt.js        Portuguese names of items, materials, scrolls, skills and bonuses
 src/i18n/index.jsx          the t() and n() helpers and the list of languages
-src/data/                   built-in items, icon positions and starting values (the fallback when the database is unreachable)
+src/data/                   built-in items, icon positions and starting values (the fallback when the database is unreachable),
+                            and vnums.js: the wiki item numbers of materials and scrolls
+supabase/functions/wiki-tip the Edge Function that passes on the wiki's item tooltips
+scripts/                    one-off PowerShell scripts that read the wiki (blessing numbers, item numbers)
 src/assets/                 the icon sheet and the logo
 tests/                      checks for the parts that need no page (see Checks below)
 ```
@@ -79,6 +83,16 @@ Who can change what (the database enforces this, not only the page):
 - **Reset to shared prices** on the Prices tab drops the prices changed in this browser.
 
 How old the prices are: every shared price shows when it was last saved ("updated 3 days ago"). A price older than 30 days, or a starting price no editor has saved yet, is marked as possibly out of date, on the Prices tab and next to every total that uses it; from 7 days it turns orange. Editors can press **Still right** under such a price and save, to date it today, and can see who saved each price (visitors cannot). When the shared prices cannot be loaded, the Prices tab says the built-in prices are shown and how old they are (`PRICES_AS_OF` in `src/data/defaults.js`: change it whenever the built-in prices are updated).
+
+## Item tooltips from the wiki
+
+Hovering an icon (or tabbing to a plan step) shows the item's tooltip from the Verzum wiki: its bonuses at that upgrade level, sockets, who can wear it and the blessing count. `src/components/WikiTip.jsx` is mounted once and reacts to anything with `data-tip="<wiki item number>"`; `Icon` adds it by itself.
+
+- Equipment: the wiki number is the item's `id` (its +0) plus the upgrade level.
+- Materials, scrolls and books: `src/data/vnums.js`, made by `scripts/fetch-vnums.ps1` (run it again when new materials are added).
+- Crafting items: the "Wiki item number" an admin gives them in the Admin tab.
+
+The wiki does not let other sites call it, so the page asks the Supabase Edge Function `wiki-tip` (`supabase/functions/wiki-tip/index.ts`), which calls the wiki, keeps only what the tooltip needs and adds the headers browsers need. It is public and read-only, deployed with "Verify JWT" off. Without the database configured, there are no tooltips.
 
 ## Checks
 

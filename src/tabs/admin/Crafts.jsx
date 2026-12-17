@@ -121,6 +121,7 @@ export default function AdminCrafts() {
                 <div className="adm-craft-names">
                   <Row label={t("adm.crafts.name")}><TextField id={"adm-craft-name-" + i} value={c.name} was={w && w.name} onChange={v => v.trim() && set(i, "name", v.trim())} /></Row>
                   <Row label={t("adm.crafts.namePt")} hint={t("adm.crafts.namePtHint")}><TextField id={"adm-craft-pt-" + i} value={c.namePt || ""} was={w ? w.namePt || "" : undefined} onChange={v => set(i, "namePt", v.trim())} /></Row>
+                  <Row label={t("adm.crafts.wiki")} hint={t("adm.crafts.wikiHint")}><NumField id={"adm-craft-wiki-" + i} value={c.wiki || 0} was={w ? w.wiki || 0 : undefined} onChange={v => set(i, "wiki", Math.floor(v) || 0)} /></Row>
                 </div>
               </div>
               <Row label={t("craft.fee")}><NumField id={"adm-craft-yang-" + i} kind="yang" value={c.yang || 0} was={w && w.yang} onChange={v => set(i, "yang", v)} /></Row>
