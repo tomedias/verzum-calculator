@@ -352,3 +352,36 @@ td input[type=checkbox]{accent-color:var(--gold-deep);width:16px;height:16px}
 .agetag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:3px;font-size:11px;line-height:16px;font-weight:600;color:var(--bad);background:var(--bad-bg);vertical-align:1px}
 .stale-note{margin:6px 0 10px;font-size:14px;color:var(--warn)}
 .stale-note a{color:var(--warn)}
+
+/* Bad luck tab */
+.lf{display:flex;gap:4px;padding:3px;border-radius:3px;width:max-content}
+.lf.bad{background:var(--bad-bg);outline:2px solid var(--bad)}
+.lfs{display:flex;flex-direction:column;align-items:center;gap:2px}
+.lfs button{padding:2px;border:1px solid transparent;border-radius:3px;background:none;cursor:pointer;line-height:0;opacity:.55}
+.lfs button:hover{opacity:.9}
+.lfs.won button{opacity:1;border-color:var(--gold);background:var(--wine)}
+.lfs.off{opacity:.3}
+.lfs.off button{cursor:not-allowed}
+.lfs .pity{width:46px;padding:3px 4px}
+.lchance{font-size:12px;color:var(--mute)}
+tr.redo>td{background:rgba(0,0,0,.18)}
+.lw{font-weight:600}
+.lw.good{color:var(--good)}
+.lw.bad1{color:var(--warn)}
+.lw.bad2{color:var(--bad)}
+.luck-head{font:600 24px/1.2 var(--disp);margin:0}
+.luck-unsaved{color:var(--warn);font-size:14px}
+.luck-ok{color:var(--good);font-weight:600}
+.luckbar{margin:14px 0 4px;max-width:560px}
+.luckbar .track{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#e3c46a,var(--good) 25%,#8f8578 50%,var(--warn) 75%,#a52a2a)}
+.luckbar .mark{position:absolute;top:-5px;width:4px;height:20px;margin-left:-2px;background:var(--ink);border-radius:2px;box-shadow:0 0 0 2px var(--panel)}
+.luckbar .ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:4px}
+.luck-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.luck-save{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.luck-save input{padding:4px 8px;border:1px solid var(--line2);border-radius:3px;background:var(--well);min-width:240px}
+.luck-copy{width:100%;min-height:70px;background:var(--well);border:1px solid var(--line2);border-radius:3px;padding:6px;font-size:13px}
+.luck-saves{list-style:none;margin:0;padding:0 14px 12px}
+.luck-saves li{display:flex;gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.luck-saves .who{flex:1;min-width:0}
+.luck-saves .who .sub{white-space:normal}
+.luck-saves .acts{display:flex;gap:10px;align-items:center}

@@ -34,6 +34,7 @@ export default function Totals({ totals: T, cover, noRange }) {
       <p className={"verdict " + (diff > 0.5 ? "off" : "ok")} id="verdict" style={{ margin: "10px 2px 0" }}>
         {noRange ? "" : diff > 0.5 ? t("calc.verdictOff", { full: full(diff), short: short(diff) }) : t("calc.verdictOk")}
       </p>
+      {!noRange && <p style={{ margin: "6px 2px 0" }}><a className="linkbtn" href="#unlucky">{t("calc.seeLuck")}</a></p>}
     </section>
   );
 }

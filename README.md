@@ -30,12 +30,15 @@ src/lib/format.js           number parsing and formatting
 src/lib/bills.js            adding up items and Yang for the Pet and Passives tabs
 src/lib/mount.js            mount levelling rules: which evolutions a level range needs
 src/lib/pity.js             the "fails until guaranteed" numbers: database rows, a visitor's temporary numbers, typed input
+src/lib/unlucky.js          the Bad luck maths: chance of that many fails, what the player paid, and a simulation of other players
+src/lib/luckSaves.js        the Bad luck tab's saved tries, kept in the browser only
 src/lib/freshness.js        how old each shared price is, and which ones may be out of date
 src/lib/supabase.js         fetch calls to Supabase
 src/lib/history.js          price history: records to points and SVG paths for the trend lines (no React)
 src/components/             small shared pieces: Icon, Yang, Chips, Bill, CommitInput, Header, DbBar, Sparkline and
                             PriceChart (the price history trend line and its big chart)
 src/tabs/calculator/        Calculator tab
+src/tabs/unlucky/           Bad luck tab: how unlucky an upgrade you already did was
 src/tabs/Pet.jsx            Pet tab
 src/tabs/Mount.jsx          Mount tab
 src/tabs/Passives.jsx       Passives tab
@@ -72,6 +75,7 @@ Who can change what (the database enforces this, not only the page):
 - **Admins** (`role = 'admin'` in `vz_editors`) can do the same, and also get the **Admin** tab: scroll and crafted recipes, "fails until guaranteed" numbers, items and their upgrade steps, the default rules, the pet, mount, tool, biologist and passive data, and the crafting items visitors can pick on the Crafting tab (each with a name, a Portuguese name and an uploaded icon, kept in the public `vz-icons` storage bucket). Changes collect in a draft kept in their browser (with undo and redo) until they review and publish them.
 - **Everyone**: rule changes on the Scrolls and rules tab, and "fails until guaranteed" numbers typed on the Calculator tab, stay in their own browser only. Scroll recipes cannot be changed outside the Admin tab.
 - **Price history**: every shared price change of the last 30 days is shown as a trend line under the price (click it for a bigger chart). Nobody writes it by hand: the database records it when a price is saved. Admins can remove a mistaken record in the Admin tab.
+- **Saved tries** on the Bad luck tab stay in that browser only (key `vz-luck-saves`); the fails typed there are forgotten when the tab is left.
 - **Reset to shared prices** on the Prices tab drops the prices changed in this browser.
 
 How old the prices are: every shared price shows when it was last saved ("updated 3 days ago"). A price older than 30 days, or a starting price no editor has saved yet, is marked as possibly out of date, on the Prices tab and next to every total that uses it; from 7 days it turns orange. Editors can press **Still right** under such a price and save, to date it today, and can see who saved each price (visitors cannot). When the shared prices cannot be loaded, the Prices tab says the built-in prices are shown and how old they are (`PRICES_AS_OF` in `src/data/defaults.js`: change it whenever the built-in prices are updated).

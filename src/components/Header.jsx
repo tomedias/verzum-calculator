@@ -3,7 +3,7 @@ import { useT, LANGUAGES } from "../i18n/index.jsx";
 import { useApp } from "../store/useApp.js";
 import Account from "./Account.jsx";
 
-export const TABS = ["calculator", "pet", "mount", "biology", "craft", "passives", "prices", "scrolls", "admin"];
+export const TABS = ["calculator", "unlucky", "pet", "mount", "biology", "craft", "passives", "prices", "scrolls", "admin"];
 
 export default function Header({ tab }) {
   const t = useT();
