@@ -61,6 +61,10 @@ export const xmats = [
 // The five upgrade scrolls, in the order the maths uses them.
 export const scrolls = ["Blessing Scroll", "Scroll of War", "Blacksmith Handbook", "Noble Scroll", "Magic Stone"];
 
+// The day the built-in prices below were last set. Shown when the shared database cannot be reached, so visitors
+// know how old the fallback prices are: change it whenever the prices below are updated.
+export const PRICES_AS_OF = "2026-12-16";
+
 // Starting prices, rules, scroll recipes and the first selection.
 export const defaults = {
   "prices": {

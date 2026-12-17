@@ -5,6 +5,7 @@ import HaveInput, { clearHave } from "../../components/HaveInput.jsx";
 import Icon from "../../components/Icon.jsx";
 import Yang from "../../components/Yang.jsx";
 import { useT } from "../../i18n/index.jsx";
+import { AgeTag, StaleNote } from "../../components/Freshness.jsx";
 import { useName } from "../../i18n/index.jsx";
 
 // Materials for the chosen range, without and with the average number of fails, and what the user already has.
@@ -18,8 +19,12 @@ export function MaterialsTable({ result: r }) {
   const keys = Object.keys(r.need).map(Number).filter(k => r.need[k].q > 0 || r.need[k].avg > 1e-9).sort((a, b) => n(mats[a]).localeCompare(n(mats[b])));
   const names = keys.map(k => mats[k]);
   const anyHave = names.some(m => +have[m] > 0);
+  // the prices this plan still pays for: materials not fully covered by what the user has, and Gaya when it is used
+  const paid = keys.filter(k => r.need[k].avg - Math.min(+have[mats[k]] || 0, r.need[k].avg) > 1e-9).map(k => mats[k]);
+  if (r.totals && r.totals.avg.gaya > 0) paid.push("Gaya");
   return (
     <>
+      <StaleNote names={paid} style={{ margin: "0 14px 8px" }} />
       <table id="need">
         <thead><tr><th>{t("sum.material")}</th><th className="num">{t("calc.nofail")}</th><th className="num">{t("sum.average")}</th><th className="num" title={t("bill.haveHelp")}>{t("bill.have")}</th><th className="num">{t("sum.avgCost")}</th></tr></thead>
         <tbody>
@@ -33,7 +38,7 @@ export function MaterialsTable({ result: r }) {
                 <td className="num">{h > 0 && !done ? <>{qty(left)}<span className="sub">{t("bill.ofNeed", { n: qty(e.avg) })}</span></> : qty(e.avg)}</td>
                 <td className="num"><HaveInput name={m} done={done} /></td>
                 <td className="num">
-                  {p ? <>{done ? <span className="mute">—</span> : <Yang n={left * p} />}<span className="sub">{t("bill.each", { short: short(p) })}</span></>
+                  {p ? <>{done ? <span className="mute">—</span> : <Yang n={left * p} />}<span className="sub">{t("bill.each", { short: short(p) })}<AgeTag name={m} /></span></>
                     : <a className="miss" href="#prices">{t("common.noPrice")}</a>}
                 </td>
               </tr>

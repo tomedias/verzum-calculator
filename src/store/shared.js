@@ -1,12 +1,14 @@
 // Converting between the page's data and the rows kept in the shared database.
 import { clone, indexItems } from "./settings.js";
 import { pityFromRows } from "../lib/pity.js";
+import { priceAgeFrom, freshnessFrom } from "../lib/freshness.js";
 import { defaults as builtIn } from "../data/defaults.js";
 
 export const GAYA_ROW = "Gaya (price of 1 Gaya)";
 
 // Lays the database rows over the current settings and data. Returns the new { settings, data }.
-export function applyShared(settings, data, priceRows, settingRows, itemRows, pityRows) {
+// stampRows: who saved each price, from vz_price_stamps() (editors only; an empty list for everyone else).
+export function applyShared(settings, data, priceRows, settingRows, itemRows, pityRows, stampRows) {
   const s = clone(settings);
   const xmats = [...data.xmats], allm = [...data.allm];
   let extra = data.extra;
@@ -43,7 +45,8 @@ export function applyShared(settings, data, priceRows, settingRows, itemRows, pi
   if (!indexed.byName[s.sel.item]) s.sel = { item: indexed.items[0].n, frm: 0, to: indexed.items[0].mx, evo: false };
   // crafting items the admins added: { id, name, namePt, icon (image address), yang, chance, items: [[name, qty]] }
   const crafts = Array.isArray(cfg.crafts) ? cfg.crafts : [];
-  return { settings: s, data: { ...indexed, xmats, allm, extra, pity: pityFromRows(pityRows), crafts } };
+  const priceAge = priceAgeFrom(priceRows, stampRows, GAYA_ROW);
+  return { settings: s, data: { ...indexed, xmats, allm, extra, pity: pityFromRows(pityRows), crafts, priceAge, freshness: freshnessFrom(cfg.freshness) } };
 }
 
 // What the database holds right now, in the shape the Admin tab edits: the baseline its draft is compared with.

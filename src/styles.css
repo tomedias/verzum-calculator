@@ -316,3 +316,11 @@ td input[type=checkbox]{accent-color:var(--gold-deep);width:16px;height:16px}
 .craft-tile b{display:block;font-weight:500}
 .craft-tile small{color:var(--mute);font-size:13px}
 .craft-plus{display:grid;place-items:center;width:40px;height:40px;color:var(--gold);font-size:20px}
+/* how old a shared price is (Prices tab, totals) */
+.prow .age{grid-column:2/4;font-size:12px;color:var(--mute);text-align:right;margin-top:-4px}
+.prow .age.aging{color:var(--warn)}.prow .age.old,.prow .age.unchecked{color:var(--bad)}
+.prow .age .linkbtn{margin-left:8px;font-size:12px}
+.prow.stale{border-left:3px solid var(--bad)}
+.agetag{display:inline-block;margin-left:6px;padding:0 5px;border-radius:3px;font-size:11px;line-height:16px;font-weight:600;color:var(--bad);background:var(--bad-bg);vertical-align:1px}
+.stale-note{margin:6px 0 10px;font-size:14px;color:var(--warn)}
+.stale-note a{color:var(--warn)}

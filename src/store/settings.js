@@ -1,6 +1,7 @@
 // The built-in data and the user's settings: starting values, and reading saved settings back in safely.
 import { items as builtInItems } from "../data/items.js";
 import { mats, xmats as builtInXmats, defaults as builtIn, extra as builtInExtra } from "../data/defaults.js";
+import { FRESHNESS } from "../lib/freshness.js";
 
 export const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -17,8 +18,9 @@ export function indexItems(list) {
 // Everything the page shows that is not a user setting. The shared database can replace it.
 // allm is every priced material: item steps refer to materials by their position in it.
 // pity is the "fails until guaranteed" numbers, { item: { level: fails } }. None are built in: they only come from the database.
+// priceAge is when each shared price was last saved (see lib/freshness.js): built-in prices have no date.
 export function initialData() {
-  return { ...indexItems(builtInItems), xmats: [...builtInXmats], allm: mats.concat(builtInXmats), extra: builtInExtra, pity: {}, crafts: [] };
+  return { ...indexItems(builtInItems), xmats: [...builtInXmats], allm: mats.concat(builtInXmats), extra: builtInExtra, pity: {}, crafts: [], priceAge: {}, freshness: { ...FRESHNESS } };
 }
 
 export function defaultSettings(data) {

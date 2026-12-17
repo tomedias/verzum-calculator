@@ -87,5 +87,11 @@ async function dbAsk(fn, session) {
     return false;
   }
 }
+// Calls a database function that returns rows.
+export async function dbRpc(fn, session) {
+  const r = await fetch(base() + "/rest/v1/rpc/" + fn, { method: "POST", headers: headers(session), body: "{}" });
+  if (!r.ok) throw new Error("the server answered " + r.status);
+  return r.json();
+}
 export const dbIsEditor = session => dbAsk("vz_is_editor", session);   // may save prices for everyone
 export const dbIsAdmin = session => dbAsk("vz_is_admin", session);     // may also change everything else (Admin tab)

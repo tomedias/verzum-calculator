@@ -172,7 +172,7 @@ export const useAdmin = create((set, get) => {
           for (const [level, n] of Object.entries(draft.pity[item])) {
             if (n >= 1) await dbUpsert("vz_pity", [{ item, level: +level, fails: n }], "item,level", session);
             else {
-              const gone = await dbDelete("vz_pity?item=eq." + encodeURIComponent(item) + "&level=eq." + level, session);
+              const gone = await dbDelete("vz_pity?item=eq." + encodeURIComponent(item) + "&level=eq." + level + "&select=item,level", session);
               if (!gone.length) throw new Error("the number for " + item + " +" + level + " was not removed");
             }
             done(d => { if (d.pity[item]) { delete d.pity[item][level]; if (!Object.keys(d.pity[item]).length) delete d.pity[item]; } return d; });

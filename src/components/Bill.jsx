@@ -4,6 +4,7 @@ import HaveInput, { clearHave } from "./HaveInput.jsx";
 import { full, short, qty } from "../lib/format.js";
 import { useApp } from "../store/useApp.js";
 import { useT } from "../i18n/index.jsx";
+import { AgeTag, StaleNote } from "./Freshness.jsx";
 import { useName } from "../i18n/index.jsx";
 
 // The totals panel on the right of the Pet, Passives, Mount, Biologist and Crafting tabs.
@@ -32,6 +33,7 @@ export default function Bill({ id, bill, px, empty }) {
             {t("bill.youHaveWorth", { short: short(saved) })} <s>{short(bill.total)}</s>
           </div>
         )}
+        <StaleNote names={names.filter(n => bill.need[n] - owned(n) > 1e-9)} />
       </div>
       {!names.length && !bill.yang ? (
         <p className="pad mute" style={{ paddingTop: 0 }}>{empty}</p>
@@ -57,7 +59,7 @@ export default function Bill({ id, bill, px, empty }) {
                     </td>
                     <td className="num"><HaveInput name={n} done={done} /></td>
                     <td className="num">
-                      {p ? <>{done ? <span className="mute">—</span> : <Yang n={left * p} />}<span className="sub">{t("bill.each", { short: short(p) })}</span></>
+                      {p ? <>{done ? <span className="mute">—</span> : <Yang n={left * p} />}<span className="sub">{t("bill.each", { short: short(p) })}<AgeTag name={n} /></span></>
                         : n === "Blessing scroll" ? <a href="#scrolls">{t("common.free")}</a> : <a className="miss" href="#prices">{t("common.noPrice")}</a>}
                     </td>
                   </tr>

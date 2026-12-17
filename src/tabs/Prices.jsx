@@ -2,14 +2,17 @@ import { useState } from "react";
 import { useApp } from "../store/useApp.js";
 import { mats } from "../data/defaults.js";
 import { parseNum, full, short } from "../lib/format.js";
+import { ageOf, isStale } from "../lib/freshness.js";
 import Icon from "../components/Icon.jsx";
 import CommitInput from "../components/CommitInput.jsx";
+import { AgeLine, PricesAgeSummary } from "../components/Freshness.jsx";
 import { useT, Rich } from "../i18n/index.jsx";
 import { useName } from "../i18n/index.jsx";
 
 export function PriceRow({ id, name, label, value }) {
   const t = useT();
   const [bad, setBad] = useState(false);
+  const stale = useApp(s => s.db.on && s.db.status === "ok" && isStale(ageOf(name, s.data, s.settings)));
   const commit = text => {
     const n = parseNum(text);
     if (Number.isNaN(n) || n < 0) { setBad(true); return; }
@@ -17,11 +20,12 @@ export function PriceRow({ id, name, label, value }) {
     useApp.getState().setPrice(name, n || 0);
   };
   return (
-    <div className="prow">
+    <div className={"prow" + (stale ? " stale" : "")}>
       <Icon name={name} size={30} />
       <label htmlFor={id}>{label}</label>
       <CommitInput id={id} inputMode="decimal" value={value ? short(value) : ""} placeholder={t("common.noPrice")} onCommit={commit} />
       <div className="full">{bad ? <span className="miss">{t("prices.bad")}</span> : value ? full(value) + " Yang" : <span className="miss">{t("prices.none")}</span>}</div>
+      <AgeLine name={name} value={value || 0} />
     </div>
   );
 }
@@ -58,6 +62,7 @@ export default function Prices() {
       <h2 style={{ fontSize: 28 }}>{t("prices.title")}</h2>
       <p className="intro mute"><Rich text={t("prices.intro")} /></p>
       <PriceActions />
+      <PricesAgeSummary names={["Gaya", ...mats, ...xmats]} />
       <div className="pgrid" id="price-grid">
         <PriceRow id="price-gaya" name="Gaya" label={t("prices.gaya")} value={gaya} />
         {mats.map((m, i) => <PriceRow key={m} id={"price-" + i} name={m} label={n(m)} value={prices[m]} />)}

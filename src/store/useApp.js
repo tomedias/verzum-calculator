@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { clone, initialData, defaultSettings, mergeSettings } from "./settings.js";
 import { applyShared, makePublished, toDbItem, GAYA_ROW } from "./shared.js";
-import { DB_ON, authCall, dbGet, dbGetAll, dbUpsert, dbDelete, dbIsEditor, dbIsAdmin } from "../lib/supabase.js";
+import { DB_ON, authCall, dbGet, dbGetAll, dbUpsert, dbDelete, dbRpc, dbIsEditor, dbIsAdmin } from "../lib/supabase.js";
 
 const KEY = "vz-calc-v1", SESSION_KEY = "vz-db-session", LANG_KEY = "vz-lang";
 const read = key => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } };
@@ -132,7 +132,11 @@ export const useApp = create((set, get) => {
       try {
         const session = await freshSession();
         const [prices, settings, items, pity] = await Promise.all([
-          dbGet("vz_prices?select=name,price", session),
+          // when each price was saved: by_editor only exists once supabase-price-freshness.sql has been run, and
+          // a column the database does not have fails the whole request, so ask again with less
+          dbGet("vz_prices?select=name,price,updated_at,by_editor", session)
+            .catch(() => dbGet("vz_prices?select=name,price,updated_at", session))
+            .catch(() => dbGet("vz_prices?select=name,price", session)),
           dbGet("vz_settings?select=key,value", session),
           dbGet("vz_items?select=name,sort,data&order=sort", session),
           // this table only exists once supabase-admin-pity.sql has been run: until then there are simply no numbers
@@ -140,8 +144,10 @@ export const useApp = create((set, get) => {
         ]);
         const editor = session ? await dbIsEditor(session) : false;
         const admin = editor ? await dbIsAdmin(session) : false;
+        // who saved each price: editors only, and only once supabase-price-freshness.sql has been run
+        const stamps = editor ? await dbRpc("vz_price_stamps", session).catch(() => []) : [];
         const now = get();
-        const next = applyShared(now.settings, now.data, prices, settings, items, pity);
+        const next = applyShared(now.settings, now.data, prices, settings, items, pity, Array.isArray(stamps) ? stamps : []);
         set({ ...next, published: makePublished(settings, items, pity, next.data), db: { ...now.db, status: "ok", editor, admin, empty: !items.length || !prices.length || !settings.length } });
       } catch (e) {
         patchDb({ status: "error" });

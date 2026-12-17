@@ -30,6 +30,7 @@ src/lib/format.js           number parsing and formatting
 src/lib/bills.js            adding up items and Yang for the Pet and Passives tabs
 src/lib/mount.js            mount levelling rules: which evolutions a level range needs
 src/lib/pity.js             the "fails until guaranteed" numbers: database rows, a visitor's temporary numbers, typed input
+src/lib/freshness.js        how old each shared price is, and which ones may be out of date
 src/lib/supabase.js         fetch calls to Supabase
 src/components/             small shared pieces: Icon, Yang, Chips, Bill, CommitInput, Header, DbBar
 src/tabs/calculator/        Calculator tab
@@ -60,6 +61,7 @@ The site reads prices, rules, recipes, item data and the "fails until guaranteed
 - `supabase-setup.sql`: the tables for prices, settings and items, and the list of editors (`vz_editors`).
 - `supabase-admin-pity.sql`: the `role` of each editor and the `vz_pity` table.
 - `supabase-admin-only.sql`: lets only admins write settings and items (prices stay open to editors), and sets up the `vz-icons` image bucket that only admins can upload to.
+- `supabase-price-freshness.sql`: marks which prices an editor has saved (the rest are starting prices), hides who saved each row (editors' emails) from the public, and lets editors see who saved each price.
 
 Who can change what (the database enforces this, not only the page):
 
@@ -67,6 +69,8 @@ Who can change what (the database enforces this, not only the page):
 - **Admins** (`role = 'admin'` in `vz_editors`) can do the same, and also get the **Admin** tab: scroll and crafted recipes, "fails until guaranteed" numbers, items and their upgrade steps, the default rules, the pet, mount, tool, biologist and passive data, and the crafting items visitors can pick on the Crafting tab (each with a name, a Portuguese name and an uploaded icon, kept in the public `vz-icons` storage bucket). Changes collect in a draft kept in their browser (with undo and redo) until they review and publish them.
 - **Everyone**: rule changes on the Scrolls and rules tab, and "fails until guaranteed" numbers typed on the Calculator tab, stay in their own browser only. Scroll recipes cannot be changed outside the Admin tab.
 - **Reset to shared prices** on the Prices tab drops the prices changed in this browser.
+
+How old the prices are: every shared price shows when it was last saved ("updated 3 days ago"). A price older than 30 days, or a starting price no editor has saved yet, is marked as possibly out of date, on the Prices tab and next to every total that uses it; from 7 days it turns orange. Editors can press **Still right** under such a price and save, to date it today, and can see who saved each price (visitors cannot). When the shared prices cannot be loaded, the Prices tab says the built-in prices are shown and how old they are (`PRICES_AS_OF` in `src/data/defaults.js`: change it whenever the built-in prices are updated).
 
 ## Checks
 
