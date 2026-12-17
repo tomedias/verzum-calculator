@@ -285,7 +285,7 @@ export default {
   "scr.crafted": "Crafted items for passives",
   "scr.craftedHelp": "These are crafted, not bought, so they have no price of their own. Each is costed from its ingredients on the Prices tab; where there are several recipes the cheapest one is used.",
   "scr.backup": "Save and restore",
-  "scr.recipes": "Recipes (quantities can be changed)",
+  "scr.recipes": "Recipes",
   "scr.ownPrice": "My own price",
   "scr.priceUsed": "Price used",
   "scr.what0": "On a fail the item drops 1 level. Works on any upgrade.",
@@ -314,7 +314,7 @@ export default {
   "rule.magic": "Fails until guaranteed also builds up with Magic Stone",
   "rule.thr": "Orange warning when my scroll costs this much more than the best (%)",
 
-  "bk.help": "Everything you change is kept in this browser. To back it up or move it to another browser or computer, save your settings as a file or copy them as text, then load them there. This covers prices, rules, recipes, scroll picks and your pet and passive selections.",
+  "bk.help": "Everything you change is kept in this browser. To back it up or move it to another browser or computer, save your settings as a file or copy them as text, then load them there. This covers prices, rules, scroll picks and your pet and passive selections.",
   "bk.download": "Download settings file",
   "bk.copy": "Copy settings as text",
   "bk.loadFile": "Load a settings file",

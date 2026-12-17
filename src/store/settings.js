@@ -38,7 +38,7 @@ export function defaultSettings(data) {
   return {
     v: 1,
     over: {},          // prices changed in this browser only, on top of the shared ones
-    localCfg: false,   // true when rules or recipes were changed in this browser only
+    localCfg: false,   // true when rules were changed in this browser only
     ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount, bio, craft },
     prices: d.prices,
     gaya: d.gaya,
@@ -93,15 +93,7 @@ export function mergeSettings(current, saved, data) {
   }
   if (saved.have && typeof saved.have === "object") for (const k in saved.have) if (+saved.have[k] > 0) state.have[k] = Math.floor(+saved.have[k]);
   if (saved.prices) for (const m of data.allm) if (isFinite(+saved.prices[m])) state.prices[m] = +saved.prices[m];
-  if (Array.isArray(saved.recipes) && saved.recipes.length === d.recipes.length) {
-    state.recipes = d.recipes.map((r, i) => ({
-      s: r.s,
-      opts: r.opts.map((o, a) => o.map((x, b) => {
-        const q = saved.recipes[i] && saved.recipes[i].opts && saved.recipes[i].opts[a] && saved.recipes[i].opts[a][b];
-        return [x[0], q && isFinite(+q[1]) ? +q[1] : x[1]];
-      })),
-    }));
-  }
+  // recipes are fixed, so any found in old saved settings are ignored
   if (saved.over && typeof saved.over === "object") {
     state.over = {};
     for (const k in saved.over) if (isFinite(+saved.over[k])) state.over[k] = +saved.over[k];

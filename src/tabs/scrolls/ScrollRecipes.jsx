@@ -8,18 +8,15 @@ import CommitInput from "../../components/CommitInput.jsx";
 import { useT } from "../../i18n/index.jsx";
 import { useName } from "../../i18n/index.jsx";
 
-// What each scroll costs to craft. Quantities can be edited, and a scroll can be given a price of its own.
+// What each scroll costs to craft. The recipes are fixed (they come from the database); a scroll can be given a
+// price of its own.
 export default function ScrollRecipes() {
   const t = useT();
   const n = useName();
   const s = useApp(st => st.settings);
-  const { setRecipeQty, update } = useApp.getState();
+  const { update } = useApp.getState();
   const cost = scrollCosts({ prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, own: s.own });
 
-  const setQty = (k, a, b) => text => {
-    const n = parseNum(text);
-    if (n !== null && isFinite(n) && n >= 0) setRecipeQty(k, a, b, n);
-  };
   const setOwn = k => text => {
     const n = parseNum(text);
     update(st => { if (n === null || Number.isNaN(n) || n < 0) delete st.own[k]; else st.own[k] = n; });
@@ -40,11 +37,11 @@ export default function ScrollRecipes() {
                   <div className="recipe" key={a}>
                     <span className="tag">{rec.opts.length > 1 ? t("scr.recipeN", { letter: "AB"[a] }) : t("scr.recipe")}</span>
                     {o.map((x, b) => (
-                      <label key={b} htmlFor={`rq-${k}-${a}-${b}`}>
+                      <span className="part" key={b}>
                         {x[0] !== "Yang" && <Icon name={x[0]} size={24} />}
-                        <CommitInput className="fld" id={`rq-${k}-${a}-${b}`} value={x[0] === "Yang" ? short(x[1]) : x[1]} onCommit={setQty(k, a, b)} />
+                        <b>{x[0] === "Yang" ? short(x[1]) : x[1] + "×"}</b>
                         {n(x[0])}
-                      </label>
+                      </span>
                     ))}
                     <span className="mute">= <Yang n={d.opts[a]} />{!d.own && d.best === a && rec.opts.length > 1 ? t("scr.cheaper") : ""}</span>
                   </div>

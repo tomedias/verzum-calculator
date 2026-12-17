@@ -284,7 +284,7 @@ export default {
   "scr.crafted": "Itens fabricados para as passivas",
   "scr.craftedHelp": "Estes itens são fabricados, não comprados, por isso não têm preço próprio. O custo de cada um é calculado a partir dos ingredientes no separador Preços; quando há várias receitas, é usada a mais barata.",
   "scr.backup": "Guardar e repor",
-  "scr.recipes": "Receitas (as quantidades podem ser alteradas)",
+  "scr.recipes": "Receitas",
   "scr.ownPrice": "O meu preço",
   "scr.priceUsed": "Preço usado",
   "scr.what0": "Se falhar, o item desce 1 nível. Funciona em qualquer melhoria.",
@@ -313,7 +313,7 @@ export default {
   "rule.magic": "As falhas até garantir também contam com a Pedra Mágica",
   "rule.thr": "Aviso laranja quando o meu pergaminho custa esta percentagem a mais do que o melhor (%)",
 
-  "bk.help": "Tudo o que alteras fica guardado neste navegador. Para fazer uma cópia de segurança ou passar para outro navegador ou computador, guarda as definições num ficheiro ou copia-as como texto e carrega-as no outro lado. Isto inclui preços, regras, receitas, escolhas de pergaminhos e as tuas escolhas de mascote e passivas.",
+  "bk.help": "Tudo o que alteras fica guardado neste navegador. Para fazer uma cópia de segurança ou passar para outro navegador ou computador, guarda as definições num ficheiro ou copia-as como texto e carrega-as no outro lado. Isto inclui preços, regras, escolhas de pergaminhos e as tuas escolhas de mascote e passivas.",
   "bk.download": "Transferir ficheiro de definições",
   "bk.copy": "Copiar definições como texto",
   "bk.loadFile": "Carregar um ficheiro de definições",

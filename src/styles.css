@@ -114,8 +114,8 @@ tr.haznote td{border-bottom:0}
 .rules{display:grid;gap:10px;max-width:640px}
 .rules label{display:grid;grid-template-columns:1fr 130px;gap:12px;align-items:center}
 .recipe{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
-.recipe label{display:inline-flex;align-items:center;gap:5px}
-.recipe input{width:96px}
+.recipe .part{display:inline-flex;align-items:center;gap:5px}
+.recipe .part b{font-variant-numeric:tabular-nums}
 .tag{display:inline-block;padding:1px 8px;border-radius:3px;border:1px solid var(--line2);color:var(--gold);font-size:13px}
 
 .sys{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}

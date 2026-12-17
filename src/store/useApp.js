@@ -45,7 +45,7 @@ export const useApp = create((set, get) => {
   async function upsert(table, rows, key, keepExisting) {
     return dbUpsert(table, rows, key, await freshSession(), keepExisting);
   }
-  // After a rule or recipe change: it is kept in this browser only, so the database's rules no longer replace it.
+  // After a rule change: it is kept in this browser only, so the database's rules no longer replace it.
   function markConfigLocal() {
     if (shared()) get().update(s => { s.localCfg = true; });
   }
@@ -88,10 +88,6 @@ export const useApp = create((set, get) => {
       get().update(s => { if (key === "thr") s.thr = value; else s.rules[key] = value; });
       markConfigLocal();
     },
-    setRecipeQty(scroll, option, line, n) {
-      get().update(s => { s.recipes.find(r => r.s === scroll).opts[option][line][1] = n; });
-      markConfigLocal();
-    },
     // Used by "Save and restore". Returns false when the object holds no settings.
     loadSettings(obj) {
       if (!obj || typeof obj !== "object" || !obj.prices) return false;
@@ -105,8 +101,8 @@ export const useApp = create((set, get) => {
 
     // ----- shared database
     // "Save prices to database" on the Prices tab: an editor sends the prices changed in this browser to the
-    // database, so everyone gets them. Prices are the only thing saved: rules, recipes and guarantee numbers
-    // always stay in this browser.
+    // database, so everyone gets them. Prices are the only thing saved: rules and guarantee numbers always stay
+    // in this browser, and recipes cannot be changed on the page at all.
     async savePrices() {
       if (!canSave() || get().db.saving) return;
       const sent = { ...get().settings.over };

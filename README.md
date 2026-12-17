@@ -62,7 +62,7 @@ The site reads prices, rules, recipes, item data and the "fails until guaranteed
 Who can change what:
 
 - **Editors** (any email in `vz_editors`) sign in at the top right. Prices are the only thing the page saves to the database: an editor's price changes stay in their browser until they press **Save prices to database** on the Prices tab; then everyone gets them.
-- **Everyone** (editors too): rule and recipe changes stay in their own browser. A "fails until guaranteed" number they type is only for trying out: it is not saved, and it is gone when they pick another item, leave the Calculator tab or reload. Those numbers are changed in the database by hand (SQL).
+- **Everyone** (editors too): rule changes stay in their own browser. Scroll recipes are fixed: the page shows the database's and nobody can change them there. A "fails until guaranteed" number they type is only for trying out: it is not saved, and it is gone when they pick another item, leave the Calculator tab or reload. Those numbers are changed in the database by hand (SQL).
 - **Reset to shared prices** on the Prices tab drops the prices changed in this browser.
 
 ## Checks

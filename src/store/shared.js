@@ -29,13 +29,12 @@ export function applyShared(settings, data, priceRows, settingRows, itemRows, pi
     if (!(r.name in s.over)) s.prices[r.name] = v;
   }
   const cfg = Object.fromEntries(settingRows.map(r => [r.key, r.value]));
-  if (!s.localCfg) {
-    if (cfg.rules && cfg.rules.rules) {
-      s.rules = Object.assign({}, s.rules, cfg.rules.rules);
-      if (isFinite(+cfg.rules.thr)) s.thr = +cfg.rules.thr;
-    }
-    if (Array.isArray(cfg.recipes) && cfg.recipes.length) s.recipes = cfg.recipes;
+  if (!s.localCfg && cfg.rules && cfg.rules.rules) {
+    s.rules = Object.assign({}, s.rules, cfg.rules.rules);
+    if (isFinite(+cfg.rules.thr)) s.thr = +cfg.rules.thr;
   }
+  // recipes cannot be changed on the page, so the database's always win
+  if (Array.isArray(cfg.recipes) && cfg.recipes.length) s.recipes = cfg.recipes;
   // the database's copy wins, but anything it does not have yet (such as the mount data) stays built-in
   if (cfg.extra && cfg.extra.skills) extra = { ...data.extra, ...cfg.extra };
 
