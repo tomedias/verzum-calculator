@@ -1,6 +1,7 @@
 import logo from "../assets/logo.svg";
 import { useT, LANGUAGES } from "../i18n/index.jsx";
 import { useApp } from "../store/useApp.js";
+import Account from "./Account.jsx";
 
 export const TABS = ["calculator", "pet", "mount", "biology", "craft", "passives", "prices", "scrolls"];
 
@@ -18,10 +19,13 @@ export default function Header({ tab }) {
           <a key={id} href={"#" + id} id={"tab-" + id} aria-current={tab === id ? "page" : undefined}>{t("tab." + id)}</a>
         ))}
       </nav>
-      <div className="chips lang" role="group" aria-label={t("app.language")}>
-        {Object.entries(LANGUAGES).map(([code, name]) => (
-          <button key={code} type="button" className="chip" lang={code} title={name} aria-pressed={lang === code} onClick={() => useApp.getState().setLang(code)}>{code.toUpperCase()}</button>
-        ))}
+      <div className="topright">
+        <Account />
+        <div className="chips lang" role="group" aria-label={t("app.language")}>
+          {Object.entries(LANGUAGES).map(([code, name]) => (
+            <button key={code} type="button" className="chip" lang={code} title={name} aria-pressed={lang === code} onClick={() => useApp.getState().setLang(code)}>{code.toUpperCase()}</button>
+          ))}
+        </div>
       </div>
     </header>
   );

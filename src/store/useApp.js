@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { clone, initialData, defaultSettings, mergeSettings } from "./settings.js";
 import { applyShared, toDbItem, GAYA_ROW } from "./shared.js";
-import { DB_ON, authCall, dbGet, dbGetAll, dbUpsert, dbDelete, dbIsEditor, dbIsAdmin } from "../lib/supabase.js";
+import { DB_ON, authCall, dbGet, dbGetAll, dbUpsert, dbIsEditor } from "../lib/supabase.js";
 
 const KEY = "vz-calc-v1", SESSION_KEY = "vz-db-session", LANG_KEY = "vz-lang";
 const read = key => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } };
@@ -21,17 +21,18 @@ function firstLanguage() {
 export const useApp = create((set, get) => {
   // ----- small helpers
   const patchDb = p => set(s => ({ db: { ...s.db, ...p } }));
-  // A message in the database strip, kept as a key from the i18n files so it follows the language.
-  const note = (key, vars, bad) => patchDb({ note: { key, vars, bad: !!bad } });
+  // A message for the user, kept as a key from the i18n files so it follows the language. `where` says where it
+  // is shown: "acct" next to the sign-in at the top right, "prices" on the Prices tab, "bar" in the database strip.
+  const note = (key, vars, bad, where) => patchDb({ note: { key, vars, bad: !!bad, where: where || "bar" } });
   const shared = () => DB_ON && get().db.status === "ok";
-  // Every change stays in this browser first. An editor sends them to the database with "Save to database".
+  // Every change stays in this browser. Only prices can be sent to the database, by an editor (Prices tab).
   const canSave = () => shared() && get().db.editor;
 
   function setSession(j) {
     const old = get().db.session;
     const session = j ? { access_token: j.access_token, refresh_token: j.refresh_token, expires_at: Date.now() + (j.expires_in || 3600) * 1000, email: (j.user && j.user.email) || (old && old.email) || "" } : null;
     try { if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session)); else localStorage.removeItem(SESSION_KEY); } catch (e) {}
-    patchDb(session ? { session } : { session: null, editor: false, admin: false });
+    patchDb(session ? { session } : { session: null, editor: false });
     return session;
   }
   // The current session, renewed first when it is about to run out.
@@ -44,7 +45,7 @@ export const useApp = create((set, get) => {
   async function upsert(table, rows, key, keepExisting) {
     return dbUpsert(table, rows, key, await freshSession(), keepExisting);
   }
-  // After a rule or recipe change: it is kept in this browser until an editor saves it.
+  // After a rule or recipe change: it is kept in this browser only, so the database's rules no longer replace it.
   function markConfigLocal() {
     if (shared()) get().update(s => { s.localCfg = true; });
   }
@@ -52,7 +53,7 @@ export const useApp = create((set, get) => {
   return {
     data: data0,                                                        // items, materials, pet and passive data
     settings: mergeSettings(defaultSettings(data0), read(KEY), data0),  // everything the user can change
-    db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, admin: false, saving: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
+    db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, saving: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
     lang: firstLanguage(),
 
     setLang(lang) {
@@ -74,18 +75,6 @@ export const useApp = create((set, get) => {
       get().update(s => {
         const p = s.plans[s.sel.item] || (s.plans[s.sel.item] = { picks: {} });
         if (p.picks[level] === scroll) delete p.picks[level]; else p.picks[level] = scroll;
-      });
-    },
-    // An admin changed a "fails until guaranteed" number: it is kept in this browser (settings.overPity) until
-    // they press "Save to database". 0 removes the number. Everyone else's numbers are temporary and never reach
-    // the store (see Calculator.jsx).
-    savePity(item, level, n) {
-      if (!canSave() || !get().db.admin) return;
-      const inDb = (get().data.pity[item] || {})[level];
-      get().update(s => {
-        const forItem = { ...s.overPity[item] };
-        if (n >= 1 ? inDb === n : inDb === undefined) delete forItem[level]; else forItem[level] = n;
-        if (Object.keys(forItem).length) s.overPity[item] = forItem; else delete s.overPity[item];
       });
     },
     setPrice(name, value) {
@@ -115,48 +104,25 @@ export const useApp = create((set, get) => {
     },
 
     // ----- shared database
-    // "Save to database": sends this browser's changes (prices, rules and recipes, and for an admin the
-    // "fails until guaranteed" numbers) to the database, so everyone gets them. Each part stops counting as a
-    // local change once it is saved, so after a failure only what is still unsaved is sent again.
-    async saveLocal() {
+    // "Save prices to database" on the Prices tab: an editor sends the prices changed in this browser to the
+    // database, so everyone gets them. Prices are the only thing saved: rules, recipes and guarantee numbers
+    // always stay in this browser.
+    async savePrices() {
       if (!canSave() || get().db.saving) return;
-      patchDb({ saving: true, note: { key: "db.note.saving", bad: false } });
+      const sent = { ...get().settings.over };
+      const names = Object.keys(sent);
+      if (!names.length) return;
+      patchDb({ saving: true, note: { key: "db.note.saving", bad: false, where: "prices" } });
       try {
-        const s = get().settings;
-        const sent = { ...s.over };
-        const names = Object.keys(sent);
-        if (names.length) {
-          await upsert("vz_prices", names.map(n => ({ name: n === "Gaya" ? GAYA_ROW : n, price: sent[n] })), "name");
-          // a price changed again while saving stays a local change
-          get().update(x => { for (const n of names) if (x.over[n] === sent[n]) delete x.over[n]; });
-        }
-        if (s.localCfg) {
-          await upsert("vz_settings", [{ key: "rules", value: { rules: s.rules, thr: s.thr } }, { key: "recipes", value: s.recipes }], "key");
-          get().update(x => { x.localCfg = false; });
-        }
-        if (get().db.admin) {
-          for (const item of Object.keys(s.overPity)) {
-            for (const [level, n] of Object.entries(s.overPity[item])) {
-              const session = await freshSession();
-              if (n >= 1) await dbUpsert("vz_pity", [{ item, level: +level, fails: n }], "item,level", session);
-              else {
-                const rows = await dbDelete("vz_pity?item=eq." + encodeURIComponent(item) + "&level=eq." + level, session);
-                if (!rows.length) throw new Error("nothing was removed");
-              }
-              get().update(x => {
-                if (!x.overPity[item] || x.overPity[item][level] !== n) return;
-                delete x.overPity[item][level];
-                if (!Object.keys(x.overPity[item]).length) delete x.overPity[item];
-              });
-            }
-          }
-        }
+        await upsert("vz_prices", names.map(n => ({ name: n === "Gaya" ? GAYA_ROW : n, price: sent[n] })), "name");
+        // a price changed again while saving stays a local change
+        get().update(x => { for (const n of names) if (x.over[n] === sent[n]) delete x.over[n]; });
         patchDb({ saving: false });
         await get().loadShared();
-        note("db.note.savedAll");
+        note("db.note.savedPrices", { count: names.length }, false, "prices");
       } catch (e) {
         patchDb({ saving: false });
-        note("db.note.saveFailed", { error: e.message }, true);
+        note("db.note.saveFailed", { error: e.message }, true, "prices");
       }
     },
     async loadShared() {
@@ -172,30 +138,30 @@ export const useApp = create((set, get) => {
           dbGetAll("vz_pity?select=item,level,fails&order=item,level", session).catch(() => []),
         ]);
         const editor = session ? await dbIsEditor(session) : false;
-        const admin = editor ? await dbIsAdmin(session) : false;
         const now = get();
-        set({ ...applyShared(now.settings, now.data, prices, settings, items, pity), db: { ...now.db, status: "ok", editor, admin, empty: !items.length || !prices.length || !settings.length } });
+        set({ ...applyShared(now.settings, now.data, prices, settings, items, pity), db: { ...now.db, status: "ok", editor, empty: !items.length || !prices.length || !settings.length } });
       } catch (e) {
         patchDb({ status: "error" });
       }
     },
     async signIn(email, password) {
-      if (!email || !password) { note("db.note.needCreds", null, true); return false; }
+      if (!email || !password) { note("db.note.needCreds", null, true, "acct"); return false; }
       try {
         setSession(await authCall("password", { email, password }));
         patchDb({ note: null });
         await get().loadShared();
-        if (!get().db.editor) note("db.note.notEditor", null, true);
+        if (!get().db.editor) note("db.note.notEditor", null, true, "acct");
         return true;
       } catch (e) {
-        note("db.note.signInFailed", { error: e.message }, true);
+        note("db.note.signInFailed", { error: e.message }, true, "acct");
         return false;
       }
     },
-    signOut() { setSession(null); note("db.note.signedOut"); },
+    signOut() { setSession(null); patchDb({ note: null }); },
     refreshShared() { patchDb({ note: null }); return get().loadShared(); },
-    discardLocal() {
-      get().update(s => { s.over = {}; s.localCfg = false; s.overPity = {}; });
+    // "Reset prices" on the Prices tab: drops the prices changed in this browser and shows the shared ones again.
+    resetPrices() {
+      get().update(s => { s.over = {}; });
       patchDb({ note: null });
       return get().loadShared();
     },
@@ -209,7 +175,7 @@ export const useApp = create((set, get) => {
         await upsert("vz_prices", prices, "name", true);
         await upsert("vz_settings", [{ key: "rules", value: { rules: s.rules, thr: s.thr } }, { key: "recipes", value: s.recipes }, { key: "extra", value: data.extra }], "key", true);
         await upsert("vz_items", data.items.map((it, i) => ({ name: it.n, sort: i * 10, data: toDbItem(it, data.allm) })), "name", true);
-        get().update(x => { x.over = {}; x.localCfg = false; x.overPity = {}; });
+        get().update(x => { x.over = {}; x.localCfg = false; });
         patchDb({ seeding: false });
         await get().loadShared();
         note("db.note.filled", { items: get().data.items.length, prices: get().data.allm.length + 1 });

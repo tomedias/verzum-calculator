@@ -39,7 +39,6 @@ export function defaultSettings(data) {
     v: 1,
     over: {},          // prices changed in this browser only, on top of the shared ones
     localCfg: false,   // true when rules or recipes were changed in this browser only
-    overPity: {},      // an admin's unsaved "fails until guaranteed" numbers: { item: { level: fails } }, 0 removes one
     ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount, bio, craft },
     prices: d.prices,
     gaya: d.gaya,
@@ -108,17 +107,6 @@ export function mergeSettings(current, saved, data) {
     for (const k in saved.over) if (isFinite(+saved.over[k])) state.over[k] = +saved.over[k];
   }
   state.localCfg = !!saved.localCfg;
-  if (saved.overPity && typeof saved.overPity === "object") {
-    state.overPity = {};
-    for (const item in saved.overPity) {
-      const levels = saved.overPity[item];
-      if (!levels || typeof levels !== "object") continue;
-      for (const l in levels) {
-        const n = Number(levels[l]);
-        if (Number.isInteger(+l) && +l >= 0 && Number.isInteger(n) && n >= 0) (state.overPity[item] = state.overPity[item] || {})[l] = n;
-      }
-    }
-  }
   if (!data.byName[state.sel.item]) state.sel = d.sel;
   return state;
 }

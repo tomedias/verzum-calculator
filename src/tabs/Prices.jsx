@@ -26,6 +26,27 @@ export function PriceRow({ id, name, label, value }) {
   );
 }
 
+// Save and Reset for the prices changed in this browser. Shown once the shared prices have loaded and something
+// was changed; only an editor can save.
+function PriceActions() {
+  const t = useT();
+  const db = useApp(s => s.db);
+  const changed = useApp(s => Object.keys(s.settings.over).length);
+  const note = db.note && db.note.where === "prices" ? db.note : null;
+  if (db.status !== "ok" || (!changed && !note)) return null;
+  const { savePrices, resetPrices } = useApp.getState();
+  return (
+    <div className="price-actions" id="price-actions">
+      {changed > 0 && <>
+        <span>{t(db.editor ? "prices.changedEditor" : "prices.changedLocal", { count: changed })}</span>
+        {db.editor && <button type="button" className="btn" id="price-save" disabled={db.saving} onClick={savePrices}>{t("prices.save")}</button>}
+        <button type="button" className="btn" id="price-reset" disabled={db.saving} onClick={resetPrices}>{t("prices.reset")}</button>
+      </>}
+      {note && <span style={{ color: note.bad ? "var(--bad)" : "var(--good)" }}>{t(note.key, note.vars)}</span>}
+    </div>
+  );
+}
+
 export default function Prices() {
   const t = useT();
   const n = useName();
@@ -36,6 +57,7 @@ export default function Prices() {
     <>
       <h2 style={{ fontSize: 28 }}>{t("prices.title")}</h2>
       <p className="intro mute"><Rich text={t("prices.intro")} /></p>
+      <PriceActions />
       <div className="pgrid" id="price-grid">
         <PriceRow id="price-gaya" name="Gaya" label={t("prices.gaya")} value={gaya} />
         {mats.map((m, i) => <PriceRow key={m} id={"price-" + i} name={m} label={n(m)} value={prices[m]} />)}

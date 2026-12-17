@@ -15,23 +15,19 @@ export default function Calculator() {
   const t = useT();
   const s = useApp(st => st.settings);
   const data = useApp(st => st.data);
-  const admin = useApp(st => st.db.admin && st.db.status === "ok");
   const item = data.byName[s.sel.item];
 
-  // "Fails until guaranteed": the numbers come from the shared database. An admin's change is kept in this
-  // browser (settings.overPity) until they press "Save to database". Anyone else's change is kept here only, for the open item: it is gone on another item, on another tab
-  // (this component is removed) and on reload.
+  // "Fails until guaranteed": the numbers come from the shared database. A number typed here is kept for the
+  // open item only: it is gone on another item, on another tab (this component is removed) and on reload.
   const [temp, setTemp] = useState({ item: item.n, values: NONE });
   if (temp.item !== item.n) setTemp({ item: item.n, values: NONE });
   const typed = temp.item === item.n ? temp.values : NONE;
-  const unsaved = admin ? s.overPity[item.n] : typed;
-  const pity = useMemo(() => effectivePity(data.pity[item.n], unsaved), [data.pity, item.n, unsaved]);
+  const pity = useMemo(() => effectivePity(data.pity[item.n], typed), [data.pity, item.n, typed]);
   const picks = (s.plans[item.n] && s.plans[item.n].picks) || NONE;
   const onPity = (level, text) => {
     const n = parsePity(text);
     if (n === null) return;
-    if (admin) useApp.getState().savePity(item.n, level, n);
-    else setTemp({ item: item.n, values: { ...typed, [level]: n } });
+    setTemp({ item: item.n, values: { ...typed, [level]: n } });
   };
 
   // All the maths happens here; the components below only show the result.
@@ -52,7 +48,7 @@ export default function Calculator() {
         <section className="card" aria-label={t("calc.plan")}>
           <h2>{t("calc.plan")}</h2>
           <p className="pad mute" style={{ paddingTop: 4, paddingBottom: 8, margin: 0, maxWidth: "95ch" }}>
-            <Rich text={t("calc.planHelp")} /> {t(admin ? "calc.pityAdmin" : "calc.pityVisitor")}
+            <Rich text={t("calc.planHelp")} /> {t("calc.pityVisitor")}
           </p>
           <div className="scrollx"><PlanTable item={item} result={result} onPity={onPity} /></div>
         </section>
