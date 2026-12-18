@@ -1,7 +1,7 @@
 // Checks for the Damage tab (lib/damage/, data/damage.js). No test library: see index.html for how to run them.
 import { damage } from "../src/data/damage.js";
 import { extra } from "../src/data/defaults.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { defaultSettings, initialData } from "../src/store/settings.js";
 
@@ -82,6 +82,41 @@ check("bookPassiveLines: brave from index 20 to 22 is 3 reads", () => {
   const s = fresh(), px = priceOf(s), brave = extra.passives4.find(p => p.key === "brave");
   const b = bill(bookPassiveLines(brave, 20, 22, extra, px), px);
   ok(b.need["Passive Skill Book (G)"] === 3, "books " + b.need["Passive Skill Book (G)"]);   // readings 1 + 2, in the Master grade (recipe pbooks[1])
+});
+
+// ----- rank, Buffi, guild and temporary buffs
+// the settings Task 5 adds to the defaults; set here so these checks do not depend on it
+const withNew = s => { s.ext.level = 1; s.ext.petLevel = 1; s.ext.rank = 0; s.ext.buffi = { monsters: 0, metins: 0, bosses: 0 }; s.ext.married = false; s.ext.guild = { monsters: 0, metins: 0, bosses: 0, dungeons: 0 }; return s; };
+check("rank Divine adds 2% over Heroic", () => {
+  const st = newSteps(damage, withNew(fresh())).find(s => s.id === "rank:1");
+  near(st.gain.monsters, 2); ok(st.requires[0] === "rank:0", "req");
+  ok(st.lines[0].mult === 15 && st.lines[0].yang === 50000000, "15 fruits (M)");
+});
+check("rank already Heroic: rank:0 done", () => {
+  const s = withNew(fresh()); s.ext.rank = 1;
+  const st = newSteps(damage, s);
+  ok(st.find(x => x.id === "rank:0").done && !st.find(x => x.id === "rank:1").done, "done");
+});
+check("full love bracelet over the Gaya one adds 1%", () => {
+  const s = withNew(fresh()); s.ext.buffi.monsters = 1;
+  near(newSteps(damage, s).find(x => x.id === "buffi:monsters:full").gain.monsters, 1);
+});
+check("full love items need marriage", () => {
+  const st = newSteps(damage, withNew(fresh())).find(x => x.id === "buffi:bosses:full");
+  ok(st.gates.some(g => g.kind === "married" && g.have === false), "gate");
+});
+check("guild boss damage needs monster damage 5/5", () => {
+  const st = newSteps(damage, withNew(fresh())).find(s => s.id === "guild:bosses:1");
+  ok(st.kind === "nonYang" && st.gates.some(g => g.kind === "guild" && g.need === 5), "gate");
+});
+check("temporary buffs are kind temporary", () => {
+  const t = newSteps(damage, withNew(fresh())).filter(s => s.system === "temp");
+  ok(t.length === 3 && t.every(s => s.kind === "temporary" && !s.done), "kind");
+});
+check("allSteps has unique ids and every requires exists", () => {
+  const st = allSteps(extra, damage, withNew(fresh())), ids = new Set(st.map(s => s.id));
+  ok(ids.size === st.length, "unique");
+  for (const s of st) for (const r of s.requires) ok(ids.has(r), s.id + " needs unknown " + r);
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

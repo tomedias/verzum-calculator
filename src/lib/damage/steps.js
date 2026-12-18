@@ -132,3 +132,67 @@ export function existingSteps(extra, damage, settings) {
   });
   return out;
 }
+
+// Steps for the systems only the wiki has: rank, the Buffi love items, guild skills and temporary buffs.
+export function newSteps(damage, settings) {
+  const E = ext(settings), out = [];
+
+  // rank: only one rank bonus is active, so each rank adds what it gives over the one before.
+  // Fruits are counted from the start of the rank's band (20,000 points for Heroic).
+  const rank = E.rank || 0;
+  damage.rank.forEach((r, i) => {
+    out.push({
+      id: `rank:${i}`, system: "rank", label: "dmg.step.rank", labelArgs: { name: r.name },
+      gain: { monsters: r.gain.monsters - (i ? damage.rank[i - 1].gain.monsters : 0) },
+      lines: [{ ...r.fruit, mult: r.fruits }], requires: i ? [`rank:${i - 1}`] : [], gates: [],
+      kind: "permanent", done: rank > i,
+    });
+  });
+
+  // Buffi love items: per section 0 none, 1 the Gaya version, 2 the full one (needs marriage); same slot, so the
+  // full one over the Gaya one adds only the difference
+  const buffi = E.buffi || {};
+  for (const sec of ["monsters", "metins", "bosses"]) {
+    const gaya = damage.buffi.find(b => b.section === sec && b.gaya), full = damage.buffi.find(b => b.section === sec && !b.gaya);
+    const have = buffi[sec] || 0;
+    if (gaya) out.push({
+      id: `buffi:${sec}:gaya`, system: "buffi", label: "dmg.step.item", labelArgs: { name: gaya.name },
+      gain: { [sec]: gaya.pct }, lines: [{ yang: 0, items: [[gaya.name, 1]] }], requires: [], gates: [],
+      kind: "permanent", done: have >= 1,
+    });
+    if (full) out.push({
+      id: `buffi:${sec}:full`, system: "buffi", label: "dmg.step.item", labelArgs: { name: full.name },
+      gain: { [sec]: full.pct - (have === 1 && gaya ? gaya.pct : 0) }, lines: [{ yang: 0, items: [[full.name, 1]] }], requires: [],
+      gates: [{ kind: "married", need: true, have: !!E.married }], kind: "permanent", done: have >= 2,
+    });
+  }
+
+  // guild skills: paid in guild gold, so never ranked by Yang; Metin, boss and dungeon damage open at monster damage 5/5
+  const guild = E.guild || {};
+  for (const sec of SECTIONS) {
+    const t = damage.guild[sec];
+    if (!t) continue;
+    t.forEach((v, k) => {
+      const L = k + 1;
+      out.push({
+        id: `guild:${sec}:${L}`, system: "guild", label: "dmg.step.guild", labelArgs: { sec, lv: L },
+        gain: { [sec]: v - (k ? t[k - 1] : 0) }, lines: [], requires: L > 1 ? [`guild:${sec}:${L - 1}`] : [],
+        gates: sec !== "monsters" && L === 1 ? [{ kind: "guild", need: 5, have: guild.monsters || 0 }] : [],
+        kind: "nonYang", done: (guild[sec] || 0) >= L,
+      });
+    });
+  }
+
+  // temporary buffs: never in the permanent ranking
+  damage.temporary.forEach((b, i) => {
+    out.push({
+      id: `temp:${i}`, system: "temp", label: "dmg.step.item", labelArgs: { name: b.name },
+      gain: { [b.section]: b.pct }, lines: [{ yang: 0, items: [[b.name, 1]] }], requires: [], gates: [],
+      kind: "temporary", hours: b.hours, done: false,
+    });
+  });
+  return out;
+}
+
+// Every step, in a fixed order (the ranking keeps this order between equal steps).
+export const allSteps = (extra, damage, settings) => existingSteps(extra, damage, settings).concat(newSteps(damage, settings));
