@@ -10,7 +10,7 @@ import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
-import { stepCost, rankSection, bundleRuns, equipRange } from "../src/lib/damage/rank.js";
+import { stepCost, rankSection, bundleRuns, equipRange, levelRange } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
 
 const fresh = () => defaultSettings(initialData());
@@ -497,14 +497,41 @@ check("an equipment entry is titled by its whole range: necklace +3 → +9, not 
   const target = st.filter(x => x.id.startsWith("eq:necklace:0:") && !x.id.endsWith(":evo")).pop();
   const bundle = [target]; for (let x = target; x.requires[0]; ) { x = by(x.requires[0]); bundle.push(x); }
   const r = equipRange({ step: target, bundle });
-  ok(r && r.name === "Soul crystal necklace" && r.from === 3 && r.to === target.labelArgs.to, JSON.stringify(r));
+  ok(r && !r.transmute && r.name === "Soul crystal necklace" && r.from === 3 && r.to === target.labelArgs.to, JSON.stringify(r));
   ok(r.rest.length === 0, "nothing else to list");
-  const tr = st.find(x => x.id === "eq:necklace:0:evo");
-  if (tr) {
-    const nxt = st.find(x => x.requires[0] === tr.id), b2 = [nxt, tr].concat(bundle);
-    const r2 = equipRange({ step: nxt, bundle: b2 });
-    ok(r2.name !== "Soul crystal necklace" && r2.from === 0 && r2.rest.length === bundle.length + 1, JSON.stringify({ n: r2.name, f: r2.from, rest: r2.rest.length }));
-  }
+});
+check("a bundle with a transmutation is titled by it: Heaven's tear earrings into Soul crystal earrings", () => {
+  const s = fresh(); s.ext.equip.earrings = { item: "Heaven's tear earrings", lv: 9 };
+  const st = equipmentSteps(initialData(), damage, s), by = id => st.find(x => x.id === id);
+  const tr = st.find(x => x.id === "eq:earrings:0:evo"), nxt = st.find(x => x.requires[0] === tr.id);
+  const r = equipRange({ step: nxt, bundle: [nxt, tr] });
+  ok(r && r.transmute === tr && r.rest.length === 1 && r.rest[0] === nxt, JSON.stringify(r && { t: r.transmute && r.transmute.id, rest: r.rest.map(x => x.id) }));
+});
+
+check("with two transmutations the title is the last one: where you end up", () => {
+  const s = fresh(); s.ext.equip.earrings = { item: "Heaven's tear earrings", lv: 9 };
+  const st = equipmentSteps(initialData(), damage, s);
+  const trs = st.filter(x => x.id.endsWith(":evo"));
+  if (trs.length < 2) return;
+  const r = equipRange({ step: st[st.length - 1], bundle: st.slice().reverse() });
+  ok(r.transmute === trs[trs.length - 1], r.transmute.id);
+});
+
+check("a skill line runs from the player's level: Brave warrior M4 → G1, not M5 → M10", () => {
+  const s = fresh(); s.ext.brave = [23, 23];   // index 23 = M4
+  const st = existingSteps(extra, damage, s), by = id => st.find(x => x.id === id);
+  const target = by("passive:brave:30");   // G1
+  const bundle = []; for (let x = target; x && !x.done; x = by(x.requires[0])) bundle.push(x);
+  const r = levelRange({ step: target, bundle });
+  ok(r && r.from === 23 && r.to === 30 && r.rest.length === 0, JSON.stringify(r && { f: r.from, t: r.to, rest: r.rest.length }));
+});
+check("a pet skill line runs from the current level too; one-step lines and other systems have no range", () => {
+  const s = fresh(); s.ext.skills[0] = [2, 2];
+  const st = existingSteps(extra, damage, s), by = id => st.find(x => x.id === id);
+  const r = levelRange({ step: by("pet:0:5"), bundle: [by("pet:0:5"), by("pet:0:4"), by("pet:0:3")] });
+  ok(r && r.from === 2 && r.to === 5, JSON.stringify(r));
+  ok(levelRange({ step: by("pet:0:3"), bundle: [by("pet:0:3")] }) === null, "single step");
+  ok(levelRange({ step: by("bio:2"), bundle: [by("bio:2"), by("bio:1")] }) === null, "biologist keeps its own wording");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

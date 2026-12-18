@@ -41,15 +41,31 @@ export function bundleRuns(bundle) {
   return [...runs.values()];
 }
 
-// An equipment entry as one range of its own item: "Soul crystal necklace +3 → +9" rather than its last step
-// ("+8 → +9") with the earlier levels listed as included. rest: the bundle's other steps (an earlier item and its
-// transmutation), to list as included. null for anything that is not an equipment upgrade.
+// How an equipment entry is titled. With a transmutation in it, by the last one, where the player ends up
+// ("Transmute Heaven's tear earrings into Soul crystal earrings": that is the upgrade), returned as { transmute, rest }. Otherwise as one range of its
+// own item: "Soul crystal necklace +3 → +9" rather than its last step ("+8 → +9"), returned as { name, from, to, rest }.
+// rest: the bundle's other steps, to list as included. null for anything that is not equipment.
 export function equipRange(entry) {
   const st = entry.step;
-  if (st.system !== "equip" || st.labelArgs.to === undefined) return null;
+  if (st.system !== "equip") return null;
+  const tr = entry.bundle.filter(s => s.system === "equip" && s.labelArgs.next).sort((a, b) => b.labelArgs.lv - a.labelArgs.lv)[0];
+  if (tr) return { transmute: tr, rest: entry.bundle.filter(s => s !== tr) };
+  if (st.labelArgs.to === undefined) return null;
   const same = entry.bundle.filter(s => s.system === "equip" && s.labelArgs.to !== undefined && s.labelArgs.name === st.labelArgs.name);
   const from = Math.min(...same.map(s => s.labelArgs.from));
   return { name: st.labelArgs.name, from, to: st.labelArgs.to, rest: entry.bundle.filter(s => !same.includes(s)) };
+}
+
+// A passive, pet skill or mount skill entry that climbs several levels, as one range from the player's level:
+// "Brave warrior M4 → G1" rather than its last level with "M5 → M10" listed as included. Returns
+// { from, to, rest } (level numbers as the steps count them; rest: the bundle's other steps), or null.
+const RANGED = new Set(["passive", "pet", "mount"]);
+export function levelRange(entry) {
+  const st = entry.step;
+  if (!RANGED.has(st.system) || typeof st.labelArgs.lv !== "number") return null;
+  const same = entry.bundle.filter(s => s.chain === st.chain);
+  if (same.length < 2) return null;
+  return { from: Math.min(...same.map(s => s.labelArgs.lv)) - 1, to: st.labelArgs.lv, rest: entry.bundle.filter(s => !same.includes(s)) };
 }
 
 // rankSection(steps, section, px):

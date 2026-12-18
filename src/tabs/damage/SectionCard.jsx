@@ -1,5 +1,5 @@
 import { short } from "../../lib/format.js";
-import { bundleRuns, equipRange } from "../../lib/damage/rank.js";
+import { bundleRuns, equipRange, levelRange } from "../../lib/damage/rank.js";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
 import Yang from "../../components/Yang.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
@@ -29,7 +29,7 @@ export default function SectionCard({ section, r }) {
   const gateText = g => t("dmg.gate." + g.kind, { need: g.need });
   const extraText = e => {
     const parts = [];
-    const range = equipRange(e), others = range ? range.rest : e.bundle.slice(1);
+    const range = equipRange(e) || levelRange(e), others = range ? range.rest : e.bundle.slice(1);
     if (others.length) {
       // "Brave warrior 2 → M1", "Mount level 11": each run of levels once, the step itself left out
       const lvText = st => (st.system === "passive" ? PASSIVE_LEVELS[st.labelArgs.lv] : st.system === "equip" ? (st.labelArgs.to !== undefined ? "+" + st.labelArgs.to : label(st)) : st.labelArgs.lv);
@@ -44,7 +44,16 @@ export default function SectionCard({ section, r }) {
     return parts.join(" · ");
   };
   // an equipment entry reads as its whole range ("+3 → +9"), not as its last step
-  const titleOf = e => { const r = equipRange(e); return r ? t("dmg.step.equip", { name: n(r.name), from: r.from, to: r.to }) : label(e.step); };
+  const titleOf = e => {
+    const lr = levelRange(e);
+    if (lr) {   // "Brave warrior M4 → G1": the step's own wording with its level replaced by the range
+      const lv = x => (e.step.system === "passive" ? PASSIVE_LEVELS[x] : String(x));
+      return t(e.step.label, { ...e.step.labelArgs, name: n(e.step.labelArgs.name), lv: lv(lr.from) + " → " + lv(lr.to) });
+    }
+    const r = equipRange(e);
+    if (!r) return label(e.step);
+    return r.transmute ? label(r.transmute) : t("dmg.step.equip", { name: n(r.name), from: r.from, to: r.to });
+  };
   const entry = (e, cls) => (
     <li key={e.step.id} className={cls}>
       <span className="dmg-what"><b>{titleOf(e)}</b> <span className="dmg-gain">{t("dmg.gain", { pct: pctText(e.gain) })}</span>
