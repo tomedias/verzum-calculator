@@ -4,7 +4,7 @@ import { extra } from "../src/data/defaults.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection } from "../src/lib/damage/rank.js";
-import { defaultSettings, initialData } from "../src/store/settings.js";
+import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
 
 const fresh = () => defaultSettings(initialData());
 const results = [];
@@ -86,36 +86,34 @@ check("bookPassiveLines: brave from index 20 to 22 is 3 reads", () => {
 });
 
 // ----- rank, Buffi, guild and temporary buffs
-// the settings Task 5 adds to the defaults; set here so these checks do not depend on it
-const withNew = s => { s.ext.level = 1; s.ext.petLevel = 1; s.ext.rank = 0; s.ext.buffi = { monsters: 0, metins: 0, bosses: 0 }; s.ext.married = false; s.ext.guild = { monsters: 0, metins: 0, bosses: 0, dungeons: 0 }; return s; };
 check("rank Divine adds 2% over Heroic", () => {
-  const st = newSteps(damage, withNew(fresh())).find(s => s.id === "rank:1");
+  const st = newSteps(damage, fresh()).find(s => s.id === "rank:1");
   near(st.gain.monsters, 2); ok(st.requires[0] === "rank:0", "req");
   ok(st.lines[0].mult === 15 && st.lines[0].yang === 50000000, "15 fruits (M)");
 });
 check("rank already Heroic: rank:0 done", () => {
-  const s = withNew(fresh()); s.ext.rank = 1;
+  const s = fresh(); s.ext.rank = 1;
   const st = newSteps(damage, s);
   ok(st.find(x => x.id === "rank:0").done && !st.find(x => x.id === "rank:1").done, "done");
 });
 check("full love bracelet over the Gaya one adds 1%", () => {
-  const s = withNew(fresh()); s.ext.buffi.monsters = 1;
+  const s = fresh(); s.ext.buffi.monsters = 1;
   near(newSteps(damage, s).find(x => x.id === "buffi:monsters:full").gain.monsters, 1);
 });
 check("full love items need marriage", () => {
-  const st = newSteps(damage, withNew(fresh())).find(x => x.id === "buffi:bosses:full");
+  const st = newSteps(damage, fresh()).find(x => x.id === "buffi:bosses:full");
   ok(st.gates.some(g => g.kind === "married" && g.have === false), "gate");
 });
 check("guild boss damage needs monster damage 5/5", () => {
-  const st = newSteps(damage, withNew(fresh())).find(s => s.id === "guild:bosses:1");
+  const st = newSteps(damage, fresh()).find(s => s.id === "guild:bosses:1");
   ok(st.kind === "nonYang" && st.gates.some(g => g.kind === "guild" && g.need === 5), "gate");
 });
 check("temporary buffs are kind temporary", () => {
-  const t = newSteps(damage, withNew(fresh())).filter(s => s.system === "temp");
+  const t = newSteps(damage, fresh()).filter(s => s.system === "temp");
   ok(t.length === 3 && t.every(s => s.kind === "temporary" && !s.done), "kind");
 });
 check("allSteps has unique ids and every requires exists", () => {
-  const st = allSteps(extra, damage, withNew(fresh())), ids = new Set(st.map(s => s.id));
+  const st = allSteps(extra, damage, fresh()), ids = new Set(st.map(s => s.id));
   ok(ids.size === st.length, "unique");
   for (const s of st) for (const r of s.requires) ok(ids.has(r), s.id + " needs unknown " + r);
 });
@@ -178,8 +176,34 @@ check("free and temporary lists", () => {
   near(r.temporary[0].perPct, 40); near(r.temporary[0].perPctHour, 20); ok(r.temporary[1].perPctHour === null, "unknown hours");
 });
 check("fresh settings rank something in every section", () => {
-  const s = withNew(fresh()), px = priceOf(s), steps = allSteps(extra, damage, s);
+  const s = fresh(), px = priceOf(s), steps = allSteps(extra, damage, s);
   for (const sec of SECTIONS) { const r = rankSection(steps, sec, px); ok(r.ranked.length + r.later.length + r.blocked.length + r.free.length > 0, sec); }
+});
+
+// ----- saved settings for what the player has
+check("new ext defaults exist", () => {
+  const e = fresh().ext;
+  ok(e.level === 1 && e.petLevel === 1 && e.rank === 0 && e.married === false, "plain");
+  ok(JSON.stringify(e.buffi) === '{"monsters":0,"metins":0,"bosses":0}', "buffi");
+  ok(JSON.stringify(e.guild) === '{"monsters":0,"metins":0,"bosses":0,"dungeons":0}', "guild");
+  ok(JSON.stringify(e.sets) === "{}", "sets");
+});
+check("old saved settings load with new defaults", () => {
+  const data = initialData(), m = mergeSettings(fresh(), { ext: { rod: [0, 9] } }, data);
+  ok(m.ext.rank === 0 && m.ext.guild.bosses === 0 && m.ext.buffi.metins === 0 && m.ext.level === 1, "defaults");
+});
+check("bad values are dropped", () => {
+  const data = initialData();
+  const m = mergeSettings(fresh(), { ext: { rank: 7, level: 500, petLevel: "x", married: "yes", guild: { bosses: -1, metins: 9 }, buffi: { monsters: 3 }, sets: { Herbalist: "no" } } }, data);
+  ok(m.ext.rank === 0 && m.ext.level === 1 && m.ext.petLevel === 1 && m.ext.married === false, "plain " + JSON.stringify([m.ext.rank, m.ext.level, m.ext.petLevel, m.ext.married]));
+  ok(m.ext.guild.bosses === 0 && m.ext.guild.metins === 0 && m.ext.buffi.monsters === 0, "nested");
+  ok(!("Herbalist" in m.ext.sets), "sets");
+});
+check("good values kept", () => {
+  const data = initialData();
+  const m = mergeSettings(fresh(), { ext: { rank: 2, level: 99, petLevel: 70, married: true, guild: { monsters: 5, bosses: 3 }, buffi: { bosses: 2 }, sets: { Herbalist: true } } }, data);
+  ok(m.ext.rank === 2 && m.ext.level === 99 && m.ext.petLevel === 70 && m.ext.married === true, "plain");
+  ok(m.ext.guild.monsters === 5 && m.ext.guild.bosses === 3 && m.ext.buffi.bosses === 2 && m.ext.sets.Herbalist === true, "nested");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

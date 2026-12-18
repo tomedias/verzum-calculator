@@ -42,7 +42,11 @@ export function defaultSettings(data) {
     v: 1,
     over: {},          // prices changed in this browser only, on top of the shared ones
     localCfg: false,   // true when rules were changed in this browser only
-    ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount, bio, craft },
+    ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount, bio, craft,
+      // Damage tab: what the player has that no other tab asks for. rank: 0 none, 1 Heroic, 2 Divine;
+      // buffi per section: 0 none, 1 the Gaya love item, 2 the full one; guild skill levels 0-5; sets: { set name: true }
+      level: 1, petLevel: 1, rank: 0, married: false,
+      buffi: { monsters: 0, metins: 0, bosses: 0 }, guild: { monsters: 0, metins: 0, bosses: 0, dungeons: 0 }, sets: {} },
     prices: d.prices,
     gaya: d.gaya,
     rules: d.rules,
@@ -89,6 +93,19 @@ export function mergeSettings(current, saved, data) {
       db.done = Math.max(Math.floor(+sb.done) || 0, 0);
       for (const k of ["timer", "event"]) if (typeof sb[k] === "boolean") db[k] = sb[k];
     }
+    // Damage tab: whole numbers in range and true/false only; anything else keeps the default
+    const whole = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
+    const se = saved.ext;
+    if (whole(se.level, 1, 120)) state.ext.level = se.level;
+    if (whole(se.petLevel, 1, 120)) state.ext.petLevel = se.petLevel;
+    if (whole(se.rank, 0, 2)) state.ext.rank = se.rank;
+    if (typeof se.married === "boolean") state.ext.married = se.married;
+    for (const [k, hi] of [["buffi", 2], ["guild", 5]]) {
+      state.ext[k] = { ...d.ext[k] };
+      if (se[k] && typeof se[k] === "object") for (const sec in d.ext[k]) if (whole(se[k][sec], 0, hi)) state.ext[k][sec] = se[k][sec];
+    }
+    state.ext.sets = {};
+    if (se.sets && typeof se.sets === "object") for (const name in se.sets) if (se.sets[name] === true) state.ext.sets[name] = true;
     const sc = saved.ext.craft, dc = d.ext.craft;
     state.ext.craft = dc;
     if (sc && typeof sc === "object") {
