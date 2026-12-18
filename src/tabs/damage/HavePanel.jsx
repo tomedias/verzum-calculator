@@ -2,7 +2,7 @@ import { useApp } from "../../store/useApp.js";
 import LevelSelect from "../../components/LevelSelect.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
-import { sectionOf, permanentItems, SECTIONS, bonusConversion } from "../../lib/damage/steps.js";
+import { sectionOf, permanentItems, SECTIONS } from "../../lib/damage/steps.js";
 import Icon from "../../components/Icon.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
 
@@ -31,13 +31,6 @@ export default function HavePanel({ damage }) {
           {row(t("dmg.level"), <CommitInput id="dmg-level" type="number" min="1" max="120" value={E.level} onCommit={whole(1, 120, (e, v) => { e.level = v; })} />)}
           {row(t("dmg.petLevel"), <CommitInput id="dmg-pet-level" type="number" min="1" max="120" value={E.petLevel} onCommit={whole(1, 120, (e, v) => { e.petLevel = v; })} />)}
           {row(t("dmg.rank"), choice("dmg-rank", E.rank, [t("dmg.rank0"), t("dmg.rank1"), t("dmg.rank2")], (e, v) => { e.rank = v; }))}
-          <h3>{t("dmg.conv")}</h3>
-          {row(t("dmg.atkSpeed"), <CommitInput id="dmg-atkspeed" type="number" min="0" max="1000" value={E.atkSpeed} onCommit={whole(0, 1000, (e, v) => { e.atkSpeed = v; })} />)}
-          {row(t("dmg.crit"), <CommitInput id="dmg-crit" type="number" min="0" max="1000" value={E.crit} onCommit={whole(0, 1000, (e, v) => { e.crit = v; })} />)}
-          {(() => {
-            const c = bonusConversion(E.atkSpeed, E.crit);
-            return <p className="sub dmg-extra dmg-conv">{t("dmg.convResult", { attack: c.attack, crit: c.critDamage })}</p>;
-          })()}
         </div>
 
         <div className="dmg-group">

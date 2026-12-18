@@ -172,7 +172,7 @@ export function newSteps(damage, settings) {
   damage.temporary.forEach((b, i) => {
     out.push({
       id: `temp:${i}`, system: "temp", chain: `temp:${i}`, label: "dmg.step.item", labelArgs: { name: b.name },
-      gain: { [b.section]: b.pct }, lines: [{ yang: 0, items: [[b.name, 1]] }], requires: [], gates: [],
+      gain: { [b.section]: b.pct }, lines: [itemLine(b.name)], requires: [], gates: [],
       kind: "temporary", hours: b.hours, done: false,
     });
   });
@@ -194,12 +194,6 @@ export function permanentItems(damage) {
   const kind = x => (/dragon god/i.test(x.name) ? 0 : /dew/i.test(x.name) ? 1 : /potion/i.test(x.name) ? 2 : /fish/i.test(x.name) ? 3 : 4);
   const at = x => { const i = ref.indexOf(x.name); return i < 0 ? ref.length : i; };
   return list.sort((a, b) => kind(a) - kind(b) || at(a) - at(b) || a.name.localeCompare(b.name));
-}
-
-// Bonus conversion (passive skills page; against monsters only): every 1 attack speed above 170 gives +2 attack
-// value, every full 5% critical chance above 100% gives +1% critical damage.
-export function bonusConversion(atkSpeed, crit) {
-  return { attack: Math.max(0, (+atkSpeed || 0) - 170) * 2, critDamage: Math.floor(Math.max(0, (+crit || 0) - 100) / 5) };
 }
 
 // Every step, in a fixed order (the ranking keeps this order between equal steps).

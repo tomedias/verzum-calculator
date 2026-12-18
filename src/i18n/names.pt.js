@@ -26,6 +26,8 @@ export default {
   "Dragon god attack": "Ataque do Deus Dragão",
   "Dragon god intelligence": "Magia do Deus Dragão",
   "Cyan dew (Permanent)": "Orvalho Ciano (Permanente)",
+  "Cyan dew": "Orvalho Ciano",
+  "Grey dew": "Orvalho Cinzento",
   "Grey dew (Permanent)": "Orvalho Cinzento (Permanente)",
   "Pet namer": "Nomeador de Pet",
   "Mount namer": "Nomeador de Montada",

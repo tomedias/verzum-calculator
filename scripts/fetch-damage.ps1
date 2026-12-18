@@ -185,6 +185,13 @@ foreach ($c in $cards) {
   if ($g.Count) { $permanent += [ordered]@{ name = $c.name; vnum = [int]$c.vnum; gain = $g } }
 }
 
+# normal (temporary) dews that give section damage (Cyan, Grey): their duration is the tooltip's values[1], in seconds
+foreach ($c in $cards | Where-Object { $_.name -match '^\w+ dew$' }) {
+  $tip = Get-Tip $c.vnum
+  $g = Get-ItemGain $tip
+  foreach ($sec in @($g.Keys)) { $temporary += [ordered]@{ name = $c.name; section = $sec; pct = $g[$sec]; hours = [double]$tip.values[1] / 3600 } }
+}
+
 # wiki item numbers of every set item (for the page's icons and tooltips)
 $itemVnums = [ordered]@{}
 foreach ($set in $sets) { foreach ($n in @($set.items)) { $c = $cards | Where-Object { $_.name -eq $n } | Select-Object -First 1; if ($c) { $itemVnums[$n] = [int]$c.vnum } } }

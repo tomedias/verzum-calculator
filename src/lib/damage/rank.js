@@ -53,6 +53,19 @@ export function rankSection(steps, section, px) {
   const missing = new Set();
   const out = { ranked: [], blocked: [], later: [], temporary: [], missing: [] };
 
+  // a permanent item that has a normal (temporary) version, such as Cyan dew: what the normal one gives and costs
+  // an hour, and after how many hours of using it the permanent one has paid for itself
+  const vsTempOf = (step, cost) => {
+    if (step.system !== "perm") return null;
+    const base = step.labelArgs.name.replace(/\s*\(Permanent\)$/, "");
+    const tmp = steps.find(s => s.kind === "temporary" && s.labelArgs && s.labelArgs.name === base && s.gain[section] > 0 && s.hours > 0);
+    if (!tmp) return null;
+    const c = costOf(tmp);
+    if (c.missing.length || !(c.total > 0)) return null;
+    const perHour = c.total / tmp.hours;
+    return { pct: tmp.gain[section], perHour, hours: cost / perHour };
+  };
+
   const bundleOf = step => {
     const seen = new Set(), list = [];
     const visit = s => {
@@ -84,7 +97,7 @@ export function rankSection(steps, section, px) {
       for (const g of s.gates) if (!gateMet(g)) addGate(waitsOn, g);
     }
     if (unpriced) continue;
-    const entry = { step, bundle, cost, gain, perPct: cost / gain, waitsOn };
+    const entry = { step, bundle, cost, gain, perPct: cost / gain, waitsOn, vsTemp: vsTempOf(step, cost) };
     if (waitsOn.some(g => g.kind !== "level")) out.blocked.push(entry);
     else if (waitsOn.length) out.later.push(entry);
     else out.ranked.push(entry);

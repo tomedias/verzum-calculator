@@ -35,6 +35,7 @@ export default function SectionCard({ section, r }) {
     }
     if (e.waitsOn && e.waitsOn.length) parts.push(t("dmg.needs", { list: [...new Set(e.waitsOn.map(gateText))].join(", ") }));
     if (e.step.note) parts.push(t("dmg.kills", e.step.note));
+    if (e.vsTemp) parts.push(t("dmg.vsTemp", { pct: pctText(e.vsTemp.pct), cost: short(e.vsTemp.perHour), hours: Math.ceil(e.vsTemp.hours).toLocaleString("en-US") }));
     return parts.join(" · ");
   };
   const entry = (e, cls) => (

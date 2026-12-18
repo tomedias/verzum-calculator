@@ -7,7 +7,7 @@ import { icons } from "../src/data/icons.js";
 import { recipes } from "../src/data/damageRecipes.js";
 import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, bonusConversion } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
@@ -106,7 +106,7 @@ check("no Buffi or guild steps", () => {
 });
 check("temporary buffs are kind temporary", () => {
   const t = newSteps(damage, fresh()).filter(s => s.system === "temp");
-  ok(t.length === 3 && t.every(s => s.kind === "temporary" && !s.done), "kind");
+  ok(t.length === damage.temporary.length && t.every(s => s.kind === "temporary" && !s.done), "kind");
 });
 check("allSteps has unique ids and every requires exists", () => {
   const st = allSteps(extra, damage, fresh()), ids = new Set(st.map(s => s.id));
@@ -383,20 +383,34 @@ check("an old Herbalist or Blessing of the Sea tick marks all its items as owned
   for (const n of damage.sets.find(x => x.name === "Herbalist").items) ok(m.ext.perms[n] === true, n);
 });
 
-// ----- bonus conversion (against monsters): attack speed above 170 and critical chance above 100%
-check("bonus conversion: +2 attack value per attack speed above 170, +1% crit damage per 5% crit above 100%", () => {
-  ok(JSON.stringify(bonusConversion(220, 130)) === '{"attack":100,"critDamage":6}', JSON.stringify(bonusConversion(220, 130)));
-  ok(JSON.stringify(bonusConversion(150, 80)) === '{"attack":0,"critDamage":0}', "below the caps");
-  ok(bonusConversion(171, 104).critDamage === 0 && bonusConversion(171, 104).attack === 2, "partial 5% gives nothing");
-});
-check("attack speed and critical chance are saved and checked", () => {
+// ----- no bonus conversion (attack speed, critical chance): left out
+check("no attack speed or critical chance settings; old ones are dropped", () => {
   const e = fresh().ext;
-  ok(e.atkSpeed === 0 && e.crit === 0, "defaults");
-  const data = initialData();
-  const m = mergeSettings(fresh(), { ext: { atkSpeed: 220, crit: 130 } }, data);
-  ok(m.ext.atkSpeed === 220 && m.ext.crit === 130, "kept");
-  const b = mergeSettings(fresh(), { ext: { atkSpeed: -5, crit: "x" } }, data);
-  ok(b.ext.atkSpeed === 0 && b.ext.crit === 0, "bad dropped");
+  ok(!("atkSpeed" in e) && !("crit" in e), "defaults");
+  const m = mergeSettings(fresh(), { ext: { atkSpeed: 220, crit: 130 } }, initialData()).ext;
+  ok(!("atkSpeed" in m) && !("crit" in m), "merged");
+});
+
+// ----- normal (temporary) dews: priced by their Plant Chests, and compared with the permanent ones
+check("the normal Cyan and Grey dews are temporary buffs of +5% for 20 minutes", () => {
+  const c = damage.temporary.find(x => x.name === "Cyan dew"), g = damage.temporary.find(x => x.name === "Grey dew");
+  ok(c && c.section === "metins" && c.pct === 5 && Math.abs(c.hours - 1 / 3) < 1e-9, JSON.stringify(c));
+  ok(g && g.section === "bosses" && g.pct === 5, JSON.stringify(g));
+});
+check("a normal Cyan or Grey dew costs 5 Plant Chests and has no price row", () => {
+  for (const n of ["Cyan dew", "Grey dew"]) {
+    ok(itemsOf(recipes[n])["Plant Chest"] === 5 && Object.keys(itemsOf(recipes[n])).length === 1, n);
+    ok(!initialData().xmats.includes(n), "row " + n);
+  }
+});
+check("the permanent dew is compared with the normal one: cost an hour and hours to pay for itself", () => {
+  const px = n => (n === "Yang" ? 1 : { "Plant Chest": 100000, "Gold Herb": 1000000, Gaya: 18500000 }[n] || 0);
+  const r = rankSection(allSteps(extra, damage, fresh()), "metins", px);
+  const e = r.ranked.find(x => x.step.id === "perm:Cyan dew (Permanent)");
+  ok(e && e.vsTemp, "comparison " + JSON.stringify(e && e.vsTemp));
+  near(e.vsTemp.pct, 5); near(e.vsTemp.perHour, 15 * 100000);
+  near(e.vsTemp.hours, e.cost / (15 * 100000), 1e-6);
+  ok(r.temporary.some(t => t.step.name === undefined && t.step.labelArgs.name === "Cyan dew"), "in the temporary list");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;
