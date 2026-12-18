@@ -138,6 +138,11 @@ foreach ($t in (Get-Tables (Get-Page 'buffi_system'))) {
   }
 }
 
+# Gaya versions are bought with Gaya: their price is in the Gaya shop table
+$gayaShop = @{}
+foreach ($t in (Get-Tables (Get-Page 'gaya_system'))) { foreach ($row in $t.rows) { foreach ($b in $buffi) { if ($b.gaya -and $row -contains $b.name) { $n = $row | Where-Object { $_ -match '^\d[\d,.]*$' } | Select-Object -First 1; if ($n) { $gayaShop[$b.name] = [int](Get-Num $n) } } } } }
+foreach ($b in $buffi) { if ($b.gaya -and $gayaShop.ContainsKey($b.name)) { $b.gayaCost = $gayaShop[$b.name] } }
+
 # ----- guild skills: total % at levels 1..5
 $guild = [ordered]@{}
 foreach ($t in (Get-Tables (Get-Page 'guild_system'))) {

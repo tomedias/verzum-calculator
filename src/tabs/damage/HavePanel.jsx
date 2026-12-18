@@ -45,7 +45,7 @@ export default function HavePanel({ damage }) {
           {X.skills.map((sk, i) => sectionOf(sk.bonus) && row(n(sk.name), choice("dmg-pet-" + i, E.skills[i][0], SKILL_LEVELS(locked), (e, v) => raise(e.skills[i], v)), i))}
           <h3>{t("dmg.skins")}</h3>
           {X.skins.map((sk, i) => sectionOf(sk.bonus) && (
-            <label className="dmg-field dmg-check" key={i}><input type="checkbox" id={"dmg-skin-" + i} checked={!!E.skins[i][0]} onChange={ev => update(s => { s.ext.skins[i][0] = ev.target.checked; })} /><span>{n(sk.name)}</span></label>
+            <label className="dmg-field dmg-check" key={i}><input type="checkbox" id={"dmg-skin-" + i} checked={!!E.ownSkins[i]} onChange={ev => update(s => { s.ext.ownSkins[i] = ev.target.checked; })} /><span>{n(sk.name)}</span></label>
           ))}
         </div>
 

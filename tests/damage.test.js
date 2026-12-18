@@ -256,6 +256,32 @@ check("bundleRuns joins levels of the same thing into a range", () => {
   ok(runs[0].from.id === "passive:brave:1" && runs[0].to.id === "passive:brave:3", runs[0].from.id + ".." + runs[0].to.id);
 });
 
+// ----- final review fixes
+check("new damage items get a row on the Prices tab and keep a saved price", () => {
+  const data = initialData();
+  for (const n of ["Rank Token", "Love bracelet", "Dragon God Elixir (5% Strength against Bosses)", "Red dew (Permanent)", "Boss Fish (Permanent)"]) ok(data.xmats.includes(n) && data.allm.includes(n), n);
+  ok(mergeSettings(fresh(), { prices: { "Rank Token": 5000000 } }, data).prices["Rank Token"] === 5000000, "saved price kept");
+});
+check("Gaya love items cost 35 Gaya", () => {
+  ok(damage.buffi.filter(b => b.gaya).every(b => b.gayaCost === 35), "scraped");
+  const st = newSteps(damage, fresh()).find(x => x.id === "buffi:monsters:gaya");
+  ok(JSON.stringify(st.lines[0].items) === '[["Gaya",35]]', JSON.stringify(st.lines[0].items));
+});
+check("skin limit is a double price, not a level gate", () => {
+  const s = fresh(), a = existingSteps(extra, damage, s).find(x => x.id === "skin:0");
+  ok(!a.gates.some(g => g.kind === "level"), "no level gate"); ok((a.lines[0].mult ?? 1) === 1, "single");
+  s.ext.skins[0][1] = true;
+  ok(existingSteps(extra, damage, s).find(x => x.id === "skin:0").lines[0].mult === 2, "double when the Pet tab says so");
+});
+check("owning a skin is its own setting, not the Pet tab's bill tick", () => {
+  const s = fresh(); s.ext.skins[0][0] = true;
+  ok(!existingSteps(extra, damage, s).find(x => x.id === "skin:0").done, "bill tick is not owning");
+  s.ext.ownSkins[0] = true;
+  ok(existingSteps(extra, damage, s).find(x => x.id === "skin:0").done, "owned");
+  const m = mergeSettings(fresh(), { ext: { ownSkins: [true, "x", false] } }, initialData());
+  ok(m.ext.ownSkins[0] === true && m.ext.ownSkins[1] === false && m.ext.ownSkins.length === extra.skins.length, JSON.stringify(m.ext.ownSkins));
+});
+
 const failed = results.filter(r => r.startsWith("FAIL")).length;
 const summary = (results.length - failed) + " passed, " + failed + " failed";
 document.title = failed ? "FAILED: " + summary : "OK: " + summary;

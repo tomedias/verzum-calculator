@@ -2,6 +2,7 @@
 import { items as builtInItems } from "../data/items.js";
 import { mats, xmats as builtInXmats, defaults as builtIn, extra as builtInExtra } from "../data/defaults.js";
 import { FRESHNESS } from "../lib/freshness.js";
+import { damage } from "../data/damage.js";
 
 export const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -19,8 +20,22 @@ export function indexItems(list) {
 // allm is every priced material: item steps refer to materials by their position in it.
 // pity is the "fails until guaranteed" numbers, { item: { level: fails } }. None are built in: they only come from the database.
 // priceAge is when each shared price was last saved (see lib/freshness.js): built-in prices have no date.
+// Items only the Damage tab prices (rank tokens, Buffi love items, elixirs, set potions and fish): they get a row on
+// the Prices tab like the other extra items. Gaya-priced ones are paid in Gaya and need no row.
+export function damageItemNames(d) {
+  const names = [];
+  const add = n => { if (n !== "Yang" && n !== "Gaya" && !names.includes(n)) names.push(n); };
+  d.rank.forEach(r => r.fruit.items.forEach(([n]) => add(n)));
+  d.buffi.forEach(b => { if (!b.gayaCost) add(b.name); });
+  d.temporary.forEach(b => add(b.name));
+  d.sets.forEach(s => (s.items || []).forEach(add));
+  return names;
+}
+const allXmats = () => builtInXmats.concat(damageItemNames(damage).filter(n => !mats.includes(n) && !builtInXmats.includes(n)));
+
 export function initialData() {
-  return { ...indexItems(builtInItems), xmats: [...builtInXmats], allm: mats.concat(builtInXmats), extra: builtInExtra, pity: {}, crafts: [], priceAge: {}, freshness: { ...FRESHNESS } };
+  const xmats = allXmats();
+  return { ...indexItems(builtInItems), xmats, allm: mats.concat(xmats), extra: builtInExtra, pity: {}, crafts: [], priceAge: {}, freshness: { ...FRESHNESS } };
 }
 
 export function defaultSettings(data) {
@@ -45,7 +60,7 @@ export function defaultSettings(data) {
     ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount, bio, craft,
       // Damage tab: what the player has that no other tab asks for. rank: 0 none, 1 Heroic, 2 Divine;
       // buffi per section: 0 none, 1 the Gaya love item, 2 the full one; guild skill levels 0-5; sets: { set name: true }
-      level: 1, petLevel: 1, rank: 0, married: false,
+      level: 1, petLevel: 1, rank: 0, married: false, ownSkins: data.extra.skins.map(() => false),
       buffi: { monsters: 0, metins: 0, bosses: 0 }, guild: { monsters: 0, metins: 0, bosses: 0, dungeons: 0 }, sets: {} },
     prices: d.prices,
     gaya: d.gaya,
@@ -104,6 +119,7 @@ export function mergeSettings(current, saved, data) {
       state.ext[k] = { ...d.ext[k] };
       if (se[k] && typeof se[k] === "object") for (const sec in d.ext[k]) if (whole(se[k][sec], 0, hi)) state.ext[k][sec] = se[k][sec];
     }
+    state.ext.ownSkins = d.ext.ownSkins.map((v, i) => (Array.isArray(se.ownSkins) && se.ownSkins[i] === true) || v);
     state.ext.sets = {};
     if (se.sets && typeof se.sets === "object") for (const name in se.sets) if (se.sets[name] === true) state.ext.sets[name] = true;
     const sc = saved.ext.craft, dc = d.ext.craft;

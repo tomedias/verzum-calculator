@@ -66,15 +66,17 @@ export function existingSteps(extra, damage, settings) {
   // pet: skills unlock at a pet level (not paid in Yang here: the pet levels up by playing)
   out.push(...skillSteps("pet", extra.skills, E.skills || [], sk => [{ kind: "petLevel", need: sk.unlock, have: E.petLevel || 1 }], () => []));
 
-  // pet skins: one-off; the boss kills they need are a note, the page cannot check them
+  // pet skins: one-off; the boss kills they need are a note, the page cannot check them. Above the skin's level
+  // limit without the kills the price doubles: the Pet tab's "Double price" tick (skins[i][1]) says so.
   extra.skins.forEach((sk, i) => {
+    const double = !!(sk.limit && E.skins && E.skins[i] && E.skins[i][1]);
     const gain = gainOf([sk.bonus]);
     if (!Object.keys(gain).length) return;
     out.push({
       id: `skin:${i}`, system: "skin", chain: `skin:${i}`, label: "dmg.step.skin", labelArgs: { name: sk.name },
-      gain, lines: [{ yang: sk.yang || 0, items: sk.items || [] }], requires: [],
-      gates: sk.limit ? [levelGate(sk.limit, level)] : [], note: sk.kills ? { kills: sk.kills[0], boss: sk.kills[1] } : undefined,
-      kind: "permanent", done: !!(E.skins && E.skins[i] && E.skins[i][0]),
+      gain, lines: [{ yang: sk.yang || 0, items: sk.items || [], mult: double ? 2 : 1 }], requires: [],
+      gates: [], note: sk.kills ? { kills: sk.kills[0], boss: sk.kills[1] } : undefined,
+      kind: "permanent", done: !!(E.ownSkins && E.ownSkins[i]),
     });
   });
 
@@ -157,7 +159,7 @@ export function newSteps(damage, settings) {
     const have = buffi[sec] || 0;
     if (gaya) out.push({
       id: `buffi:${sec}:gaya`, system: "buffi", chain: `buffi:${sec}`, label: "dmg.step.item", labelArgs: { name: gaya.name },
-      gain: { [sec]: gaya.pct }, lines: [{ yang: 0, items: [[gaya.name, 1]] }], requires: [], gates: [],
+      gain: { [sec]: gaya.pct }, lines: [{ yang: 0, items: gaya.gayaCost ? [["Gaya", gaya.gayaCost]] : [[gaya.name, 1]] }], requires: [], gates: [],
       kind: "permanent", done: have >= 1,
     });
     if (full) out.push({
