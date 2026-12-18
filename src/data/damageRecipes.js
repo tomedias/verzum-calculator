@@ -45,3 +45,11 @@ export const recipes = {
   "Metin Fish (Permanent)": largeFish,
   "Boss Fish (Permanent)": largeFish,
 };
+
+// Items the site leaves out on purpose: a shared price saved for one of them earlier does not bring back its row
+// on the Prices tab (see applyShared in store/shared.js).
+export const leftOut = [
+  "Dragon God Elixir (5% Strength against Metins)",   // the elixirs cannot be bought
+  "Dragon God Elixir (5% Strength against Monsters)",
+  "Dragon God Elixir (5% Strength against Bosses)",
+];

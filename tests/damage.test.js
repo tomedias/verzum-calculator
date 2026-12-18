@@ -250,7 +250,7 @@ check("bundleRuns joins levels of the same thing into a range", () => {
 check("new damage items get a row on the Prices tab and keep a saved price", () => {
   const data = initialData();
   ok(!data.xmats.includes("Love bracelet") && !data.xmats.includes("Necklace of love"), "full love items have no price row");
-  for (const n of ["Rank Token", "Dragon God Elixir (5% Strength against Bosses)"]) ok(data.xmats.includes(n) && data.allm.includes(n), n);
+  ok(data.xmats.includes("Rank Token") && data.allm.includes("Rank Token"), "Rank Token");
   ok(mergeSettings(fresh(), { prices: { "Rank Token": 5000000 } }, data).prices["Rank Token"] === 5000000, "saved price kept");
 });
 check("skin limit is a double price, not a level gate", () => {
@@ -549,6 +549,18 @@ check("with a budget, too-expensive entries go to 'over' and a cheaper step of t
   ok(ids(r.ranked) === "a1,b", "ranked " + ids(r.ranked));
   ok(ids(r.over) === "a2", "over " + ids(r.over));
   ok(rankSection(steps, "monsters", tpx, 0).over.length === 0, "no budget, nothing over");
+});
+
+check("no Dragon God Elixirs: they cannot be bought", () => {
+  ok(!damage.temporary.some(x => /Dragon God Elixir/i.test(x.name)), "data");
+  ok(!initialData().xmats.some(n => /Dragon God Elixir/i.test(n)), "price rows");
+  ok(!allSteps(extra, damage, fresh()).some(x => /Dragon God Elixir/i.test(x.labelArgs.name || "")), "steps");
+});
+
+check("an old shared price for an elixir does not bring its row back", () => {
+  const r = applyShared(fresh(), initialData(), [{ name: "Dragon God Elixir (5% Strength against Bosses)", price: 1000000 }, { name: "Plant Chest", price: 100000 }], [], [], [], []);
+  ok(!r.data.xmats.some(n => /Dragon God Elixir/.test(n)), "row");
+  ok(r.settings.prices["Plant Chest"] === 100000, "other prices still apply");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

@@ -1,4 +1,4 @@
-# Reads the damage bonuses that only the wiki has (passive skill tables, passive sets, rank, Dragon God Elixirs,
+# Reads the damage bonuses that only the wiki has (passive skill tables, passive sets, rank,
 # permanent boost items) and writes src/data/damage.js for the Damage tab.
 #
 # Run from the project folder:  powershell -ExecutionPolicy Bypass -File scripts/fetch-damage.ps1
@@ -138,23 +138,9 @@ for ($i = 0; $i -lt 2; $i++) {
   $prevPoints = $points
 }
 
-# ----- Dragon God Elixirs (mission board rewards): hours from the item's wiki tooltip when it has one
-$mb = Get-Page 'mission_board'
+# ----- temporary buffs: none at the moment (the Dragon God Elixirs are left out: they cannot be bought). The page
+# still lists any added here, as { name, section, pct, hours }.
 $temporary = @()
-foreach ($m in [regex]::Matches($mb, 'Dragon God Elixir \(5% Strength against (Metins|Monsters|Bosses)\)')) {
-  $name = $m.Value
-  if ($temporary | Where-Object { $_.name -eq $name }) { continue }
-  $hours = 0
-  $near = $mb.Substring([Math]::Max(0, $m.Index - 800), 800)
-  $tips = [regex]::Matches($near, 'data-tip="(\d+)"')
-  if ($tips.Count) {
-    try {
-      $tt = Get-Wiki ('https://wiki.verzum.to/api/wiki/tip/' + $tips[$tips.Count - 1].Groups[1].Value + '?lang=en')
-      if ($tt -match [regex]::Escape($name) -and $tt -match '(\d+)\s*(hour|Hour|Stunde|min)') { $hours = if ($Matches[2] -match 'min') { [double]$Matches[1] / 60 } else { [double]$Matches[1] } }
-    } catch { }
-  }
-  $temporary += [ordered]@{ name = $name; section = (Get-Section $name.Replace('Metins', 'Metin stones')); pct = 5; hours = $hours }
-}
 
 # ----- permanent boost items (item pages): dragon god potions, permanent dews and fish (the namers are left out).
 # Read from each item's wiki tooltip. Only permanent ones; the Bronze versions are free for every character, so an
