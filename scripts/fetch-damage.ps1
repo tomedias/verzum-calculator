@@ -158,7 +158,7 @@ foreach ($m in [regex]::Matches($mb, 'Dragon God Elixir \(5% Strength against (M
 
 # ----- permanent boost items (item pages): dragon god potions, permanent dews and fish (the namers are left out).
 # Read from each item's wiki tooltip. Only permanent ones; the Bronze versions are free for every character, so an
-# item counts what it adds over its Bronze version, and a permanent dew or fish over its normal version. "Magic/melee attack" helps everywhere: it counts in all four.
+# item counts what it adds over its Bronze version, and a permanent dew over its normal version. "Magic/melee attack" helps everywhere: it counts in all four.
 # Rings and amulets are not marked permanent; the Buffi love items are left out (not up to the player alone).
 # Tooltips are kept in scripts/out/tips (git-ignored), so a re-run only asks the wiki for new ones.
 $tipDir = Join-Path $root 'scripts/out/tips'
@@ -198,8 +198,8 @@ foreach ($c in $cards) {
   if (-not ($c.name -match '\(Permanent\)' -or $tip.summary -match '(?i)permanent')) { continue }
   $g = Get-ItemGain $tip -AttackEverywhere
   if ($bronze.ContainsKey($c.name)) { foreach ($sec in @($g.Keys)) { if ($bronze[$c.name].Contains($sec)) { $g[$sec] = $g[$sec] - $bronze[$c.name][$sec] } } }
-  # the normal version (Cyan dew, Monster Fish…) gives the bonus too: a permanent one adds only the difference
-  $normal = $cards | Where-Object { $_.name -eq ($c.name -replace '\s*\(Permanent\)$', '') -and $_.name -ne $c.name } | Select-Object -First 1
+  # the normal dew is used anyway: a permanent dew adds only the difference (fish are not: they count in full)
+  $normal = if ($c.name -match '(?i)dew') { $cards | Where-Object { $_.name -eq ($c.name -replace '\s*\(Permanent\)$', '') -and $_.name -ne $c.name } | Select-Object -First 1 }
   if ($normal) { $ng = Get-ItemGain (Get-Tip $normal.vnum) -AttackEverywhere; foreach ($sec in @($g.Keys)) { if ($ng.Contains($sec)) { $g[$sec] = $g[$sec] - $ng[$sec] } } }
   foreach ($sec in @($g.Keys)) { if ($g[$sec] -le 0) { $g.Remove($sec) } }
   if ($g.Count) { $permanent += [ordered]@{ name = $c.name; vnum = [int]$c.vnum; gain = $g } }

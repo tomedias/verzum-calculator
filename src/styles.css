@@ -110,7 +110,8 @@ a{color:var(--gold)}
 .dmg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 26px}
 .dmg-group h3{font-size:15px;color:var(--gold);margin:10px 0 4px}
 .dmg-field{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 0;font-size:14px}
-.dmg-field input[type=number]{width:72px;padding:4px 6px;border:1px solid var(--line2);border-radius:3px;background:var(--well);text-align:right}
+.dmg-field input[type=number],.dmg-field input[type=text]{width:72px;padding:4px 6px;border:1px solid var(--line2);border-radius:3px;background:var(--well);text-align:right}
+#dmg-budget{width:96px}
 .dmg-check{justify-content:flex-start}
 .dmg-check input{accent-color:var(--gold-deep);width:16px;height:16px}
 .dmg-perms{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));grid-auto-rows:1fr;gap:8px;margin:4px 0 6px}

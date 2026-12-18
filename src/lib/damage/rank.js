@@ -42,14 +42,19 @@ export function bundleRuns(bundle) {
 }
 
 // How an equipment entry is titled. With a transmutation in it, by the last one, where the player ends up
-// ("Transmute Heaven's tear earrings into Soul crystal earrings": that is the upgrade), returned as { transmute, rest }. Otherwise as one range of its
+// ("Transmute Heaven's tear earrings into Soul crystal earrings": that is the upgrade), returned as { transmute, to, rest } (to: the new item's level reached after it, 0 for none). Otherwise as one range of its
 // own item: "Soul crystal necklace +3 → +9" rather than its last step ("+8 → +9"), returned as { name, from, to, rest }.
 // rest: the bundle's other steps, to list as included. null for anything that is not equipment.
 export function equipRange(entry) {
   const st = entry.step;
   if (st.system !== "equip") return null;
   const tr = entry.bundle.filter(s => s.system === "equip" && s.labelArgs.next).sort((a, b) => b.labelArgs.lv - a.labelArgs.lv)[0];
-  if (tr) return { transmute: tr, rest: entry.bundle.filter(s => s !== tr) };
+  if (tr) {
+    // the new item's own upgrades after it go into the title too: "… into Soul crystal earrings +2" (to: 0 for none)
+    const after = entry.bundle.filter(s => s.system === "equip" && s.labelArgs.to !== undefined && s.labelArgs.name === tr.labelArgs.next);
+    const to = after.length ? Math.max(...after.map(s => s.labelArgs.to)) : 0;
+    return { transmute: tr, to, rest: entry.bundle.filter(s => s !== tr && !after.includes(s)) };
+  }
   if (st.labelArgs.to === undefined) return null;
   const same = entry.bundle.filter(s => s.system === "equip" && s.labelArgs.to !== undefined && s.labelArgs.name === st.labelArgs.name);
   const from = Math.min(...same.map(s => s.labelArgs.from));
@@ -75,12 +80,14 @@ export function levelRange(entry) {
 //   later: needs a higher character level.
 //   temporary: buffs, with Yang per 1% and per 1% per hour (null when the duration is unknown).
 //   missing: names of items without a price; steps that need them are left out until they have one.
-export function rankSection(steps, section, px) {
+// budget (optional, Yang): entries that cost more go to `over` instead of `ranked`, before each chain keeps its best
+// entry, so the best affordable step of a skill or item shows (necklace +3 → +5 instead of +3 → +9).
+export function rankSection(steps, section, px, budget = 0) {
   const byId = new Map(steps.map(s => [s.id, s]));
   const costs = new Map();
   const costOf = s => { if (!costs.has(s.id)) costs.set(s.id, stepCost(s, px)); return costs.get(s.id); };
   const missing = new Set();
-  const out = { ranked: [], blocked: [], later: [], temporary: [], missing: [] };
+  const out = { ranked: [], over: [], blocked: [], later: [], temporary: [], missing: [] };
 
   const bundleOf = step => {
     const seen = new Set(), list = [];
@@ -119,7 +126,8 @@ export function rankSection(steps, section, px) {
     else out.ranked.push(entry);
   }
   // Array.prototype.sort is stable: equal Yang per 1% keeps the order of `steps`
-  for (const k of ["ranked", "blocked", "later"]) out[k] = firstPerChain(out[k].sort((a, b) => a.perPct - b.perPct));
+  if (budget > 0) { out.over = out.ranked.filter(e => e.cost > budget); out.ranked = out.ranked.filter(e => e.cost <= budget); }
+  for (const k of ["ranked", "over", "blocked", "later"]) out[k] = firstPerChain(out[k].sort((a, b) => a.perPct - b.perPct));
   out.missing = [...missing].sort();
   return out;
 }

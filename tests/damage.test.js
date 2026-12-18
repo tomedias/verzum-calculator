@@ -275,12 +275,13 @@ check("every priced item has an icon", () => {
 
 // ----- permanent boost items (dragon god potions, permanent dews and fish): Bronze ones are free
 const perm = name => damage.permanent.find(x => x.name === name);
-check("permanent items: only what each adds over its free Bronze or normal version", () => {
+check("permanent items: only what each adds over its free Bronze version (or the normal dew)", () => {
   ok(JSON.stringify(perm("Dragon god attack").gain) === '{"monsters":5,"metins":5,"bosses":5,"dungeons":5}', JSON.stringify(perm("Dragon god attack").gain));
   ok(JSON.stringify(perm("Dragon god intelligence").gain) === '{"monsters":5}', JSON.stringify(perm("Dragon god intelligence").gain));
-  // the normal dews and fish give the bonus too, so a permanent one adds only the difference
+  // the normal dews are used anyway, so a permanent dew adds only the difference; normal fish are not, so a
+  // permanent fish counts its whole bonus
   ok(perm("Cyan dew (Permanent)").gain.metins === 2 && perm("Grey dew (Permanent)").gain.bosses === 2, "dews");
-  ok(perm("Monster Fish (Permanent)").gain.monsters === 3 && perm("Metin Fish (Permanent)").gain.metins === 3 && perm("Boss Fish (Permanent)").gain.bosses === 3, "fish");
+  ok(perm("Monster Fish (Permanent)").gain.monsters === 8 && perm("Metin Fish (Permanent)").gain.metins === 8 && perm("Boss Fish (Permanent)").gain.bosses === 8, "fish");
   ok(!perm("Pet namer") && !perm("Mount namer"), "namers are left out");
 });
 check("no Bronze, ring, amulet or love items among the permanent ones", () => {
@@ -361,7 +362,7 @@ check("the grid has every permanent dew, potion and fish, in game order, each wi
   const order = list.map(x => x.name.replace(" (Permanent)", "")).join(" | ");
   ok(order === "Dragon god attack | Dragon god intelligence | Red dew | Pink dew | Yellow dew | Green dew | Blue dew | White dew | Cyan dew | Grey dew | Green potion | Purple potion | Vitality Fish | Strength Fish | Dexterity Fish | Intelligence Fish | Attack Fish | Monster Fish | Element Resistance Fish | Metin Fish | Boss Fish", order);
   for (const x of list) ok(x.vnum > 0, "vnum " + x.name);
-  ok(list.find(x => x.name === "Boss Fish (Permanent)").gain.bosses === 3 && !Object.keys(list.find(x => x.name === "Red dew (Permanent)").gain).length, "gains");
+  ok(list.find(x => x.name === "Boss Fish (Permanent)").gain.bosses === 8 && !Object.keys(list.find(x => x.name === "Red dew (Permanent)").gain).length, "gains");
 });
 check("Skill Master needs level 103", () => {
   const st = existingSteps(extra, damage, fresh()).find(x => x.id === "set:0");
@@ -505,7 +506,8 @@ check("a bundle with a transmutation is titled by it: Heaven's tear earrings int
   const st = equipmentSteps(initialData(), damage, s), by = id => st.find(x => x.id === id);
   const tr = st.find(x => x.id === "eq:earrings:0:evo"), nxt = st.find(x => x.requires[0] === tr.id);
   const r = equipRange({ step: nxt, bundle: [nxt, tr] });
-  ok(r && r.transmute === tr && r.rest.length === 1 && r.rest[0] === nxt, JSON.stringify(r && { t: r.transmute && r.transmute.id, rest: r.rest.map(x => x.id) }));
+  // the new item's level goes in the title ("… into Soul crystal earrings +2"), so nothing is left to list
+  ok(r && r.transmute === tr && r.to === nxt.labelArgs.to && r.rest.length === 0, JSON.stringify(r && { t: r.transmute && r.transmute.id, to: r.to, rest: r.rest.map(x => x.id) }));
 });
 
 check("with two transmutations the title is the last one: where you end up", () => {
@@ -532,6 +534,21 @@ check("a pet skill line runs from the current level too; one-step lines and othe
   ok(r && r.from === 2 && r.to === 5, JSON.stringify(r));
   ok(levelRange({ step: by("pet:0:3"), bundle: [by("pet:0:3")] }) === null, "single step");
   ok(levelRange({ step: by("bio:2"), bundle: [by("bio:2"), by("bio:1")] }) === null, "biologist keeps its own wording");
+});
+
+// ----- a spending limit: what costs more is set aside; the best affordable step of each chain shows instead
+check("with a budget, too-expensive entries go to 'over' and a cheaper step of the same chain takes their place", () => {
+  const steps = [
+    mk("a1", 1, { monsters: 1 }, { chain: "a" }),                          // 100 for 1%
+    mk("a2", 3, { monsters: 4 }, { chain: "a", requires: ["a1"] }),          // bundle 400 for 5% = 80 per 1% (best)
+    mk("b", 2, { monsters: 1 }, { chain: "b" }),                            // 200 for 1%
+  ];
+  const all = rankSection(steps, "monsters", tpx);
+  ok(ids(all.ranked) === "a2,b", ids(all.ranked));
+  const r = rankSection(steps, "monsters", tpx, 250);
+  ok(ids(r.ranked) === "a1,b", "ranked " + ids(r.ranked));
+  ok(ids(r.over) === "a2", "over " + ids(r.over));
+  ok(rankSection(steps, "monsters", tpx, 0).over.length === 0, "no budget, nothing over");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

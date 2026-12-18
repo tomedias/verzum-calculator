@@ -4,6 +4,7 @@ import CommitInput from "../../components/CommitInput.jsx";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
 import { sectionOf, permanentItems, SECTIONS } from "../../lib/damage/steps.js";
 import Icon from "../../components/Icon.jsx";
+import { parseNum, short } from "../../lib/format.js";
 import EquipPanel from "./EquipPanel.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
 
@@ -17,6 +18,7 @@ export default function HavePanel({ damage }) {
   const t = useT();
   const n = useName();
   const E = useApp(s => s.settings.ext);
+  const budget = useApp(s => s.settings.budget);
   const X = useApp(s => s.data.extra);
   const { update } = useApp.getState();
   const whole = (lo, hi, set) => text => { const v = Math.floor(+text); if (v >= lo && v <= hi) update(s => set(s.ext, v)); };
@@ -32,6 +34,9 @@ export default function HavePanel({ damage }) {
           {row(t("dmg.level"), <CommitInput id="dmg-level" type="number" min="1" max="120" value={E.level} onCommit={whole(1, 120, (e, v) => { e.level = v; })} />)}
           {row(t("dmg.petLevel"), <CommitInput id="dmg-pet-level" type="number" min="1" max="120" value={E.petLevel} onCommit={whole(1, 120, (e, v) => { e.petLevel = v; })} />)}
           {row(t("dmg.rank"), choice("dmg-rank", E.rank, [t("dmg.rank0"), t("dmg.rank1"), t("dmg.rank2")], (e, v) => { e.rank = v; }))}
+          {/* the same "Yang you have" as the Calculator's budget card: steps that cost more are set aside */}
+          {row(t("dmg.budget"), <CommitInput id="dmg-budget" type="text" inputMode="decimal" placeholder={t("dmg.budgetPh")} value={budget > 0 ? short(budget) : ""}
+            onCommit={text => { const v = parseNum(text); if (v === null) update(s => { s.budget = 0; }); else if (isFinite(v) && v >= 0) update(s => { s.budget = v; }); }} />)}
           <EquipPanel />
         </div>
 

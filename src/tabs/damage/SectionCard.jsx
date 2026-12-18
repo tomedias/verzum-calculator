@@ -52,7 +52,8 @@ export default function SectionCard({ section, r }) {
     }
     const r = equipRange(e);
     if (!r) return label(e.step);
-    return r.transmute ? label(r.transmute) : t("dmg.step.equip", { name: n(r.name), from: r.from, to: r.to });
+    if (r.transmute) return r.to > 0 ? t("dmg.step.transmuteTo", { name: n(r.transmute.labelArgs.name), next: n(r.transmute.labelArgs.next), to: r.to }) : label(r.transmute);
+    return t("dmg.step.equip", { name: n(r.name), from: r.from, to: r.to });
   };
   const entry = (e, cls) => (
     <li key={e.step.id} className={cls}>
@@ -63,7 +64,7 @@ export default function SectionCard({ section, r }) {
     </li>
   );
   const [next, ...rest] = r.ranked;
-  const empty = !next && !r.blocked.length && !r.later.length && !r.temporary.length;
+  const empty = !next && !r.over.length && !r.blocked.length && !r.later.length && !r.temporary.length;
 
   return (
     <section className="card dmg-sec" aria-label={t("dmg.sec." + section)}>
@@ -71,6 +72,7 @@ export default function SectionCard({ section, r }) {
       <div className="pad">
         {next && <><h3 className="dmg-next">{t("dmg.next")}</h3><ul className="dmg-list">{entry(next, "dmg-top")}</ul></>}
         {rest.length > 0 && <><h3>{t("dmg.then")}</h3><ul className="dmg-list">{rest.slice(0, SHOWN - 1).map(e => entry(e))}</ul></>}
+        {r.over.length > 0 && <><h3>{t("dmg.over")}</h3><ul className="dmg-list dmg-dim">{r.over.slice(0, 3).map(e => entry(e))}</ul></>}
         {r.blocked.length > 0 && <><h3>{t("dmg.blocked")}</h3><ul className="dmg-list dmg-dim">{r.blocked.slice(0, SHOWN).map(e => entry(e))}</ul></>}
         {r.later.length > 0 && <><h3>{t("dmg.later")}</h3><ul className="dmg-list dmg-dim">{r.later.slice(0, SHOWN).map(e => entry(e))}</ul></>}
         {r.temporary.length > 0 && <>
