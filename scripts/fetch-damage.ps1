@@ -128,13 +128,13 @@ for ($i = 0; $i -lt 2; $i++) {
   $prevPoints = $points
 }
 
-# ----- Buffi love items
+# ----- Buffi love items: only the Gaya versions (the full ones need marriage, which the guide leaves out)
 $buffi = @()
 foreach ($t in (Get-Tables (Get-Page 'buffi_system'))) {
   if ($t.before -notmatch 'Love items|Gaya love items|without a Buffi') { continue }
   foreach ($row in $t.rows[1..($t.rows.Count - 1)]) {
     $sec = Get-Section $row[2]
-    if ($sec) { $buffi += [ordered]@{ name = $row[1]; section = $sec; pct = (Get-Pct $row[2]); gaya = ($row[1] -match 'Gaya') } }
+    if ($sec -and $row[1] -match 'Gaya') { $buffi += [ordered]@{ name = $row[1]; section = $sec; pct = (Get-Pct $row[2]); gaya = $true } }
   }
 }
 

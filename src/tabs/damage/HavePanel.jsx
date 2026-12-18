@@ -10,7 +10,7 @@ const MOUNT_LEVELS = Array.from({ length: 31 }, (_, i) => String(i));   // index
 const raise = (pair, v) => { pair[0] = v; if (pair[1] < v) pair[1] = v; };   // keep the other tabs' target at or above it
 
 // "What you have": reads and writes the same settings the Pet, Mount, Biologist and Passives tabs use (the current
-// level, `[0]`), plus the Damage tab's own (level, pet level, rank, Buffi, marriage, guild, sets).
+// level, `[0]`), plus the Damage tab's own (level, pet level, rank, Gaya love items, guild, sets).
 export default function HavePanel({ damage }) {
   const t = useT();
   const n = useName();
@@ -29,13 +29,14 @@ export default function HavePanel({ damage }) {
         <div className="dmg-group">
           {row(t("dmg.level"), <CommitInput id="dmg-level" type="number" min="1" max="120" value={E.level} onCommit={whole(1, 120, (e, v) => { e.level = v; })} />)}
           {row(t("dmg.petLevel"), <CommitInput id="dmg-pet-level" type="number" min="1" max="120" value={E.petLevel} onCommit={whole(1, 120, (e, v) => { e.petLevel = v; })} />)}
-          <label className="dmg-field dmg-check"><input type="checkbox" id="dmg-married" checked={E.married} onChange={ev => update(s => { s.ext.married = ev.target.checked; })} /><span>{t("dmg.married")}</span></label>
           {row(t("dmg.rank"), choice("dmg-rank", E.rank, [t("dmg.rank0"), t("dmg.rank1"), t("dmg.rank2")], (e, v) => { e.rank = v; }))}
         </div>
 
         <div className="dmg-group">
           <h3>{t("dmg.buffi")}</h3>
-          {["monsters", "metins", "bosses"].map(sec => row(t("dmg.sec." + sec), choice("dmg-buffi-" + sec, E.buffi[sec], [t("dmg.buffi0"), t("dmg.buffi1"), t("dmg.buffi2")], (e, v) => { e.buffi[sec] = v; }), sec))}
+          {damage.buffi.map(b => (
+            <label className="dmg-field dmg-check" key={b.section}><input type="checkbox" id={"dmg-buffi-" + b.section} checked={E.buffi[b.section] >= 1} onChange={ev => update(s => { s.ext.buffi[b.section] = ev.target.checked ? 1 : 0; })} /><span>{n(b.name)}</span></label>
+          ))}
           <h3>{t("dmg.guild")}</h3>
           {["monsters", "metins", "bosses", "dungeons"].map(sec => row(t("dmg.sec." + sec), choice("dmg-guild-" + sec, E.guild[sec], ["0", "1", "2", "3", "4", "5"], (e, v) => { e.guild[sec] = v; }), sec))}
         </div>

@@ -5,7 +5,7 @@
 // A step: { id, system, chain, label, labelArgs, gain: { section: % }, lines: [bill lines], requires: [step ids],
 //   gates: [{ kind, need, have }], note?, kind: "permanent" | "nonYang" | "temporary", hours?, done }.
 // chain groups the levels of one thing (a skill, the biologist, a rank…); gain is what the step adds on top of the previous one. lines are priced with priceOf (lib/bills.js).
-// requires are other steps (paid in Yang, ranked as a bundle); gates are not Yang (level, marriage, guild…).
+// requires are other steps (paid in Yang, ranked as a bundle); gates are not Yang (level, pet level, guild…).
 
 import { bookPassiveLines, priceOf } from "../bills.js";
 import { missionPlan } from "../biology.js";
@@ -151,21 +151,13 @@ export function newSteps(damage, settings) {
     });
   });
 
-  // Buffi love items: per section 0 none, 1 the Gaya version, 2 the full one (needs marriage); same slot, so the
-  // full one over the Gaya one adds only the difference
+  // Buffi love items: the Gaya versions only (no marriage needed). ext.buffi[section]: 1 when the player has it.
   const buffi = E.buffi || {};
-  for (const sec of ["monsters", "metins", "bosses"]) {
-    const gaya = damage.buffi.find(b => b.section === sec && b.gaya), full = damage.buffi.find(b => b.section === sec && !b.gaya);
-    const have = buffi[sec] || 0;
-    if (gaya) out.push({
-      id: `buffi:${sec}:gaya`, system: "buffi", chain: `buffi:${sec}`, label: "dmg.step.item", labelArgs: { name: gaya.name },
-      gain: { [sec]: gaya.pct }, lines: [{ yang: 0, items: gaya.gayaCost ? [["Gaya", gaya.gayaCost]] : [[gaya.name, 1]] }], requires: [], gates: [],
-      kind: "permanent", done: have >= 1,
-    });
-    if (full) out.push({
-      id: `buffi:${sec}:full`, system: "buffi", chain: `buffi:${sec}`, label: "dmg.step.item", labelArgs: { name: full.name },
-      gain: { [sec]: full.pct - (have === 1 && gaya ? gaya.pct : 0) }, lines: [{ yang: 0, items: [[full.name, 1]] }], requires: [],
-      gates: [{ kind: "married", need: true, have: !!E.married }], kind: "permanent", done: have >= 2,
+  for (const b of damage.buffi) {
+    out.push({
+      id: `buffi:${b.section}:gaya`, system: "buffi", chain: `buffi:${b.section}`, label: "dmg.step.item", labelArgs: { name: b.name },
+      gain: { [b.section]: b.pct }, lines: [{ yang: 0, items: b.gayaCost ? [["Gaya", b.gayaCost]] : [[b.name, 1]] }], requires: [], gates: [],
+      kind: "permanent", done: (buffi[b.section] || 0) >= 1,
     });
   }
 

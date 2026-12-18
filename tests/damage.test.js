@@ -3,6 +3,7 @@ import { damage } from "../src/data/damage.js";
 import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 import names from "../src/i18n/names.pt.js";
+import { icons } from "../src/data/icons.js";
 import { extra } from "../src/data/defaults.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
@@ -31,9 +32,9 @@ check("brave warrior gives 10% Metin at P and 2% at level 1", () => {
 check("rank: Heroic 3%, Divine 5% monsters", () => {
   ok(damage.rank[0].gain.monsters === 3 && damage.rank[1].gain.monsters === 5, "rank");
 });
-check("buffi has 3 full and 3 Gaya items, one of each per section", () => {
-  ok(damage.buffi.length === 6, "count");
-  for (const s of ["monsters", "metins", "bosses"]) ok(damage.buffi.filter(b => b.section === s).length === 2, s);
+check("buffi has only the 3 Gaya love items, one per section (the full ones need marriage: left out)", () => {
+  ok(damage.buffi.length === 3 && damage.buffi.every(b => b.gaya), "count " + damage.buffi.length);
+  for (const s of ["monsters", "metins", "bosses"]) ok(damage.buffi.filter(b => b.section === s).length === 1, s);
 });
 check("guild tables have 5 rising levels per section", () => {
   for (const s of SECTIONS) { const a = damage.guild[s]; ok(a.length === 5 && a[4] >= a[0], s); }
@@ -99,13 +100,14 @@ check("rank already Heroic: rank:0 done", () => {
   const st = newSteps(damage, s);
   ok(st.find(x => x.id === "rank:0").done && !st.find(x => x.id === "rank:1").done, "done");
 });
-check("full love bracelet over the Gaya one adds 1%", () => {
-  const s = fresh(); s.ext.buffi.monsters = 1;
-  near(newSteps(damage, s).find(x => x.id === "buffi:monsters:full").gain.monsters, 1);
+check("no full love items and no marriage gate anywhere", () => {
+  const st = allSteps(extra, damage, fresh());
+  ok(!st.some(x => x.id.endsWith(":full")), "full item step");
+  ok(!st.some(x => x.gates.some(g => g.kind === "married")), "married gate");
 });
-check("full love items need marriage", () => {
-  const st = newSteps(damage, fresh()).find(x => x.id === "buffi:bosses:full");
-  ok(st.gates.some(g => g.kind === "married" && g.have === false), "gate");
+check("owning the Gaya love item marks it done", () => {
+  const s = fresh(); s.ext.buffi.monsters = 1;
+  ok(newSteps(damage, s).find(x => x.id === "buffi:monsters:gaya").done, "done");
 });
 check("guild boss damage needs monster damage 5/5", () => {
   const st = newSteps(damage, fresh()).find(s => s.id === "guild:bosses:1");
@@ -151,14 +153,14 @@ check("unpriced step is not ranked, name listed", () => {
   const r = rankSection([mk("u", 0, { monsters: 5 }, { lines: [{ yang: 0, items: [["B", 1]] }] })], "monsters", tpx);
   ok(r.ranked.length === 0 && r.missing.join() === "B", r.missing.join());
 });
-check("level-locked goes to later, marriage to blocked", () => {
+check("level-locked goes to later, pet level to blocked", () => {
   const r = rankSection([
     mk("l", 1, { monsters: 1 }, { gates: [{ kind: "level", need: 90, have: 50 }] }),
-    mk("m", 1, { monsters: 1 }, { gates: [{ kind: "married", need: true, have: false }] }),
+    mk("m", 1, { monsters: 1 }, { gates: [{ kind: "petLevel", need: 60, have: 1 }] }),
     mk("ok", 1, { monsters: 1 }, { gates: [{ kind: "level", need: 30, have: 50 }] }),
   ], "monsters", tpx);
   ok(ids(r.later) === "l" && ids(r.blocked) === "m" && ids(r.ranked) === "ok", ids(r.later) + "/" + ids(r.blocked) + "/" + ids(r.ranked));
-  ok(r.blocked[0].waitsOn[0].kind === "married", "waitsOn");
+  ok(r.blocked[0].waitsOn[0].kind === "petLevel", "waitsOn");
 });
 check("ties keep data order", () => {
   const r = rankSection([mk("b", 1, { monsters: 1 }), mk("a", 2, { monsters: 2 }), mk("c", 1, { monsters: 1 })], "monsters", tpx);
@@ -186,7 +188,7 @@ check("fresh settings rank something in every section", () => {
 // ----- saved settings for what the player has
 check("new ext defaults exist", () => {
   const e = fresh().ext;
-  ok(e.level === 1 && e.petLevel === 1 && e.rank === 0 && e.married === false, "plain");
+  ok(e.level === 1 && e.petLevel === 1 && e.rank === 0 && !("married" in e), "plain");
   ok(JSON.stringify(e.buffi) === '{"monsters":0,"metins":0,"bosses":0}', "buffi");
   ok(JSON.stringify(e.guild) === '{"monsters":0,"metins":0,"bosses":0,"dungeons":0}', "guild");
   ok(JSON.stringify(e.sets) === "{}", "sets");
@@ -197,16 +199,17 @@ check("old saved settings load with new defaults", () => {
 });
 check("bad values are dropped", () => {
   const data = initialData();
-  const m = mergeSettings(fresh(), { ext: { rank: 7, level: 500, petLevel: "x", married: "yes", guild: { bosses: -1, metins: 9 }, buffi: { monsters: 3 }, sets: { Herbalist: "no" } } }, data);
-  ok(m.ext.rank === 0 && m.ext.level === 1 && m.ext.petLevel === 1 && m.ext.married === false, "plain " + JSON.stringify([m.ext.rank, m.ext.level, m.ext.petLevel, m.ext.married]));
+  const m = mergeSettings(fresh(), { ext: { rank: 7, level: 500, petLevel: "x", guild: { bosses: -1, metins: 9 }, buffi: { monsters: 3 }, sets: { Herbalist: "no" } } }, data);
+  ok(m.ext.rank === 0 && m.ext.level === 1 && m.ext.petLevel === 1, "plain " + JSON.stringify([m.ext.rank, m.ext.level, m.ext.petLevel]));
   ok(m.ext.guild.bosses === 0 && m.ext.guild.metins === 0 && m.ext.buffi.monsters === 0, "nested");
   ok(!("Herbalist" in m.ext.sets), "sets");
 });
 check("good values kept", () => {
   const data = initialData();
-  const m = mergeSettings(fresh(), { ext: { rank: 2, level: 99, petLevel: 70, married: true, guild: { monsters: 5, bosses: 3 }, buffi: { bosses: 2 }, sets: { Herbalist: true } } }, data);
-  ok(m.ext.rank === 2 && m.ext.level === 99 && m.ext.petLevel === 70 && m.ext.married === true, "plain");
-  ok(m.ext.guild.monsters === 5 && m.ext.guild.bosses === 3 && m.ext.buffi.bosses === 2 && m.ext.sets.Herbalist === true, "nested");
+  const m = mergeSettings(fresh(), { ext: { rank: 2, level: 99, petLevel: 70, guild: { monsters: 5, bosses: 3 }, buffi: { bosses: 1, metins: 2 }, sets: { Herbalist: true } } }, data);
+  ok(m.ext.rank === 2 && m.ext.level === 99 && m.ext.petLevel === 70 && !("married" in m.ext), "plain");
+  ok(m.ext.guild.monsters === 5 && m.ext.guild.bosses === 3 && m.ext.buffi.bosses === 1 && m.ext.sets.Herbalist === true, "nested");
+  ok(m.ext.buffi.metins === 1, "an old saved full item (2) counts as having the slot (1)");
 });
 
 // ----- the tab's text
@@ -259,7 +262,8 @@ check("bundleRuns joins levels of the same thing into a range", () => {
 // ----- final review fixes
 check("new damage items get a row on the Prices tab and keep a saved price", () => {
   const data = initialData();
-  for (const n of ["Rank Token", "Love bracelet", "Dragon God Elixir (5% Strength against Bosses)", "Red dew (Permanent)", "Boss Fish (Permanent)"]) ok(data.xmats.includes(n) && data.allm.includes(n), n);
+  ok(!data.xmats.includes("Love bracelet") && !data.xmats.includes("Necklace of love"), "full love items have no price row");
+  for (const n of ["Rank Token", "Dragon God Elixir (5% Strength against Bosses)", "Red dew (Permanent)", "Boss Fish (Permanent)"]) ok(data.xmats.includes(n) && data.allm.includes(n), n);
   ok(mergeSettings(fresh(), { prices: { "Rank Token": 5000000 } }, data).prices["Rank Token"] === 5000000, "saved price kept");
 });
 check("Gaya love items cost 35 Gaya", () => {
@@ -280,6 +284,11 @@ check("owning a skin is its own setting, not the Pet tab's bill tick", () => {
   ok(existingSteps(extra, damage, s).find(x => x.id === "skin:0").done, "owned");
   const m = mergeSettings(fresh(), { ext: { ownSkins: [true, "x", false] } }, initialData());
   ok(m.ext.ownSkins[0] === true && m.ext.ownSkins[1] === false && m.ext.ownSkins.length === extra.skins.length, JSON.stringify(m.ext.ownSkins));
+});
+
+check("every priced item has an icon", () => {
+  const no = initialData().allm.filter(n => !icons[n]);
+  ok(no.length === 0, "no icon: " + no.join(", "));
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

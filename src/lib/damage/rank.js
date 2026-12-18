@@ -42,7 +42,7 @@ export function bundleRuns(bundle) {
 // rankSection(steps, section, px):
 //   ranked: permanent steps that can be done now, cheapest Yang per 1% first; a step whose prerequisites are not
 //     done yet comes as a bundle with them (each counted once), costed and gained together.
-//   blocked: the same, but something that is not Yang is missing (pet level, marriage, guild…): waitsOn says what.
+//   blocked: the same, but something that is not Yang is missing (pet level, guild 5/5, class skills…): waitsOn says what.
 //   later: needs a higher character level.
 //   free: guild skills and other steps not paid in Yang, whose previous level is done.
 //   temporary: buffs, with Yang per 1% and per 1% per hour (null when the duration is unknown).
