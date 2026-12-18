@@ -1,0 +1,75 @@
+import { useApp } from "../../store/useApp.js";
+import LevelSelect from "../../components/LevelSelect.jsx";
+import CommitInput from "../../components/CommitInput.jsx";
+import { PASSIVE_LEVELS } from "../../lib/bills.js";
+import { sectionOf } from "../../lib/damage/steps.js";
+import { useT, useName } from "../../i18n/index.jsx";
+
+const SKILL_LEVELS = k => [k].concat(Array.from({ length: 10 }, (_, i) => String(i + 1)));
+const MOUNT_LEVELS = Array.from({ length: 31 }, (_, i) => String(i));   // index = level; 0 is not offered
+const raise = (pair, v) => { pair[0] = v; if (pair[1] < v) pair[1] = v; };   // keep the other tabs' target at or above it
+
+// "What you have": reads and writes the same settings the Pet, Mount, Biologist and Passives tabs use (the current
+// level, `[0]`), plus the Damage tab's own (level, pet level, rank, Buffi, marriage, guild, sets).
+export default function HavePanel({ damage }) {
+  const t = useT();
+  const n = useName();
+  const E = useApp(s => s.settings.ext);
+  const X = useApp(s => s.data.extra);
+  const { update } = useApp.getState();
+  const whole = (lo, hi, set) => text => { const v = Math.floor(+text); if (v >= lo && v <= hi) update(s => set(s.ext, v)); };
+  const row = (label, control, key) => <label className="dmg-field" key={key}><span>{label}</span>{control}</label>;
+  const choice = (id, value, labels, set) => <LevelSelect id={id} labels={labels} value={value} onChange={v => update(s => set(s.ext, v))} />;
+  const locked = t("pet.locked");
+
+  return (
+    <section className="card dmg-have" aria-label={t("dmg.have")}>
+      <h2>{t("dmg.have")}</h2>
+      <div className="pad dmg-grid">
+        <div className="dmg-group">
+          {row(t("dmg.level"), <CommitInput id="dmg-level" type="number" min="1" max="120" value={E.level} onCommit={whole(1, 120, (e, v) => { e.level = v; })} />)}
+          {row(t("dmg.petLevel"), <CommitInput id="dmg-pet-level" type="number" min="1" max="120" value={E.petLevel} onCommit={whole(1, 120, (e, v) => { e.petLevel = v; })} />)}
+          <label className="dmg-field dmg-check"><input type="checkbox" id="dmg-married" checked={E.married} onChange={ev => update(s => { s.ext.married = ev.target.checked; })} /><span>{t("dmg.married")}</span></label>
+          {row(t("dmg.rank"), choice("dmg-rank", E.rank, [t("dmg.rank0"), t("dmg.rank1"), t("dmg.rank2")], (e, v) => { e.rank = v; }))}
+        </div>
+
+        <div className="dmg-group">
+          <h3>{t("dmg.buffi")}</h3>
+          {["monsters", "metins", "bosses"].map(sec => row(t("dmg.sec." + sec), choice("dmg-buffi-" + sec, E.buffi[sec], [t("dmg.buffi0"), t("dmg.buffi1"), t("dmg.buffi2")], (e, v) => { e.buffi[sec] = v; }), sec))}
+          <h3>{t("dmg.guild")}</h3>
+          {["monsters", "metins", "bosses", "dungeons"].map(sec => row(t("dmg.sec." + sec), choice("dmg-guild-" + sec, E.guild[sec], ["0", "1", "2", "3", "4", "5"], (e, v) => { e.guild[sec] = v; }), sec))}
+        </div>
+
+        <div className="dmg-group">
+          <h3>{t("dmg.petSkills")}</h3>
+          {X.skills.map((sk, i) => sectionOf(sk.bonus) && row(n(sk.name), choice("dmg-pet-" + i, E.skills[i][0], SKILL_LEVELS(locked), (e, v) => raise(e.skills[i], v)), i))}
+          <h3>{t("dmg.skins")}</h3>
+          {X.skins.map((sk, i) => sectionOf(sk.bonus) && (
+            <label className="dmg-field dmg-check" key={i}><input type="checkbox" id={"dmg-skin-" + i} checked={!!E.skins[i][0]} onChange={ev => update(s => { s.ext.skins[i][0] = ev.target.checked; })} /><span>{n(sk.name)}</span></label>
+          ))}
+        </div>
+
+        <div className="dmg-group">
+          <h3>{t("dmg.mount")}</h3>
+          {row(t("dmg.mountLevel"), <select className="sel" id="dmg-mount-level" value={E.mount.lv[0]} onChange={ev => update(s => raise(s.ext.mount.lv, +ev.target.value))}>{MOUNT_LEVELS.slice(1).map(l => <option key={l} value={l}>{l}</option>)}</select>)}
+          {X.mount.skills.map((sk, i) => sectionOf(sk.bonus) && row(n(sk.name), choice("dmg-mount-" + i, E.mount.skills[i][0], SKILL_LEVELS(locked), (e, v) => raise(e.mount.skills[i], v)), i))}
+          {row(t("dmg.bio"), (
+            <select className="sel" id="dmg-bio" value={E.bio.from} onChange={ev => update(s => { const v = +ev.target.value; s.ext.bio.from = v; s.ext.bio.done = 0; if (s.ext.bio.to < v) s.ext.bio.to = Math.min(v, X.biology.length - 1); })}>
+              {X.biology.map((m, i) => <option key={i} value={i}>{t("dmg.step.bio", { lv: m.level })}</option>)}
+              <option value={X.biology.length}>{t("dmg.bioDone")}</option>
+            </select>
+          ))}
+        </div>
+
+        <div className="dmg-group">
+          <h3>{t("dmg.passives")}</h3>
+          {X.passives4.map(p => row(n(p.name), choice("dmg-passive-" + p.key, Math.min(E[p.key][0], 40), PASSIVE_LEVELS, (e, v) => raise(e[p.key], v)), p.key))}
+          <h3>{t("dmg.sets")}</h3>
+          {damage.sets.filter(s => !s.needs).map(s => (
+            <label className="dmg-field dmg-check" key={s.name}><input type="checkbox" id={"dmg-set-" + s.name.replace(/\W+/g, "-")} checked={!!E.sets[s.name]} onChange={ev => update(st => { if (ev.target.checked) st.ext.sets[s.name] = true; else delete st.ext.sets[s.name]; })} /><span>{n(s.name)}</span></label>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

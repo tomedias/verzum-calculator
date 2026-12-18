@@ -1,9 +1,12 @@
 // Checks for the Damage tab (lib/damage/, data/damage.js). No test library: see index.html for how to run them.
 import { damage } from "../src/data/damage.js";
+import en from "../src/i18n/en.js";
+import pt from "../src/i18n/pt.js";
+import names from "../src/i18n/names.pt.js";
 import { extra } from "../src/data/defaults.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
-import { stepCost, rankSection } from "../src/lib/damage/rank.js";
+import { stepCost, rankSection, bundleRuns } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
 
 const fresh = () => defaultSettings(initialData());
@@ -204,6 +207,53 @@ check("good values kept", () => {
   const m = mergeSettings(fresh(), { ext: { rank: 2, level: 99, petLevel: 70, married: true, guild: { monsters: 5, bosses: 3 }, buffi: { bosses: 2 }, sets: { Herbalist: true } } }, data);
   ok(m.ext.rank === 2 && m.ext.level === 99 && m.ext.petLevel === 70 && m.ext.married === true, "plain");
   ok(m.ext.guild.monsters === 5 && m.ext.guild.bosses === 3 && m.ext.buffi.bosses === 2 && m.ext.sets.Herbalist === true, "nested");
+});
+
+// ----- the tab's text
+check("damage text exists in both languages", () => {
+  const keys = Object.keys(en).filter(k => k.startsWith("dmg.")).concat(["tab.damage"]);
+  ok(keys.length > 30, "only " + keys.length + " keys");
+  for (const k of keys) ok(pt[k], "pt missing " + k);
+  for (const k of Object.keys(pt).filter(k => k.startsWith("dmg."))) ok(en[k], "en missing " + k);
+});
+check("every step label key exists", () => {
+  for (const st of allSteps(extra, damage, fresh())) ok(en[st.label] && pt[st.label], st.label);
+});
+check("new items have Portuguese names", () => {
+  for (const n of ["Fruit of life (S)", "Fruit of life (M)", "Rank Token", ...damage.buffi.map(b => b.name), ...damage.temporary.map(b => b.name)]) ok(names[n], n);
+});
+check("biologist 'all done' survives a reload", () => {
+  const data = initialData(), last = data.extra.biology.length;
+  ok(mergeSettings(fresh(), { ext: { bio: { from: last } } }, data).ext.bio.from === last, "kept");
+  ok(mergeSettings(fresh(), { ext: { bio: { from: last + 5 } } }, data).ext.bio.from === last, "clamped");
+});
+
+// ----- found in the preview: duplicate names, one skill filling the list, long bundles, repeated gates
+check("pet and mount skills with the same name get different labels", () => {
+  const st = allSteps(extra, damage, fresh());
+  const a = st.find(x => x.id === "pet:0:1"), b = st.find(x => x.id === "mount:0:1");
+  ok(a.label !== b.label, a.label + " = " + b.label);
+});
+check("one entry per chain: the best level of a skill, not every level", () => {
+  const r = rankSection([
+    mk("s1", 1, { monsters: 1 }, { chain: "c" }), mk("s2", 1, { monsters: 3 }, { chain: "c", requires: ["s1"] }),
+    mk("o", 5, { monsters: 1 }, { chain: "o" }),
+  ], "monsters", tpx);
+  ok(ids(r.ranked) === "s2,o", ids(r.ranked));
+});
+check("gates of one kind are merged to the highest", () => {
+  const r = rankSection([
+    mk("a", 1, { monsters: 1 }, { gates: [{ kind: "level", need: 30, have: 1 }] }),
+    mk("b", 1, { monsters: 1 }, { requires: ["a"], chain: "x", gates: [{ kind: "level", need: 50, have: 1 }] }),
+  ], "monsters", tpx);
+  const e = r.later.find(x => x.step.id === "b");
+  ok(e.waitsOn.length === 1 && e.waitsOn[0].need === 50, JSON.stringify(e.waitsOn));
+});
+check("bundleRuns joins levels of the same thing into a range", () => {
+  const st = allSteps(extra, damage, fresh()), byId = id => st.find(x => x.id === id);
+  const runs = bundleRuns([byId("passive:brave:3"), byId("passive:brave:2"), byId("passive:brave:1"), byId("mount:lv:2")]);
+  ok(runs.length === 2, runs.length);
+  ok(runs[0].from.id === "passive:brave:1" && runs[0].to.id === "passive:brave:3", runs[0].from.id + ".." + runs[0].to.id);
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

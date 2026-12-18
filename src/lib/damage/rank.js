@@ -14,6 +14,30 @@ export function stepCost(step, px) {
 }
 
 const gateMet = g => (g.need === true ? g.have === true : g.have >= g.need);
+// One gate per kind: the highest need ("level 90", not "level 90, level 85, …"). Text gates stay apart.
+const addGate = (list, g) => {
+  const i = list.findIndex(x => x.kind === g.kind && x.kind !== "text");
+  if (i < 0) list.push(g);
+  else if (typeof g.need === "number" && g.need > list[i].need) list[i] = g;
+};
+// Keeps the first (cheapest) entry of each chain: the best level of a skill, not every level of it.
+const firstPerChain = list => {
+  const seen = new Set();
+  return list.filter(e => { const k = e.step.chain || e.step.id; if (seen.has(k)) return false; seen.add(k); return true; });
+};
+
+// A bundle as runs: the levels of one chain joined, in the order the chains first appear.
+// Returns [{ from: step, to: step, count }]; from and to are the lowest and highest level in the bundle.
+export function bundleRuns(bundle) {
+  const runs = new Map();
+  const ord = s => (s.labelArgs && typeof s.labelArgs.lv === "number" ? s.labelArgs.lv : 0);
+  for (const s of bundle) {
+    const k = s.chain || s.id, r = runs.get(k);
+    if (!r) runs.set(k, { from: s, to: s, count: 1 });
+    else { r.count++; if (ord(s) < ord(r.from)) r.from = s; if (ord(s) > ord(r.to)) r.to = s; }
+  }
+  return [...runs.values()];
+}
 
 // rankSection(steps, section, px):
 //   ranked: permanent steps that can be done now, cheapest Yang per 1% first; a step whose prerequisites are not
@@ -62,7 +86,7 @@ export function rankSection(steps, section, px) {
       if (c.missing.length) { unpriced = true; c.missing.forEach(n => missing.add(n)); }
       if (s.kind === "permanent") cost += c.total;
       gain += s.gain[section] || 0;
-      for (const g of s.gates) if (!gateMet(g)) waitsOn.push(g);
+      for (const g of s.gates) if (!gateMet(g)) addGate(waitsOn, g);
     }
     if (unpriced) continue;
     const entry = { step, bundle, cost, gain, perPct: cost / gain, waitsOn };
@@ -71,9 +95,7 @@ export function rankSection(steps, section, px) {
     else out.ranked.push(entry);
   }
   // Array.prototype.sort is stable: equal Yang per 1% keeps the order of `steps`
-  out.ranked.sort((a, b) => a.perPct - b.perPct);
-  out.blocked.sort((a, b) => a.perPct - b.perPct);
-  out.later.sort((a, b) => a.perPct - b.perPct);
+  for (const k of ["ranked", "blocked", "later"]) out[k] = firstPerChain(out[k].sort((a, b) => a.perPct - b.perPct));
   out.missing = [...missing].sort();
   return out;
 }

@@ -88,7 +88,7 @@ export function mergeSettings(current, saved, data) {
     state.ext.bio = db;
     if (sb && typeof sb === "object") {
       const pos = v => Math.min(Math.max(Math.floor(+v) || 0, 0), last);
-      db.from = pos(sb.from);
+      db.from = Math.min(Math.max(Math.floor(+sb.from) || 0, 0), last + 1);   // last + 1: every mission done (Damage tab)
       db.to = isFinite(+sb.to) ? pos(sb.to) : last;
       db.done = Math.max(Math.floor(+sb.done) || 0, 0);
       for (const k of ["timer", "event"]) if (typeof sb[k] === "boolean") db[k] = sb[k];

@@ -10,12 +10,13 @@ import Mount from "./tabs/Mount.jsx";
 import Biology from "./tabs/Biology.jsx";
 import Craft from "./tabs/Craft.jsx";
 import Passives from "./tabs/Passives.jsx";
+import Damage from "./tabs/damage/Damage.jsx";
 import Prices from "./tabs/Prices.jsx";
 import Scrolls from "./tabs/Scrolls.jsx";
 import Admin from "./tabs/Admin.jsx";
 import { useT } from "./i18n/index.jsx";
 
-const VIEWS = { calculator: Calculator, unlucky: Unlucky, pet: Pet, mount: Mount, biology: Biology, craft: Craft, passives: Passives, prices: Prices, scrolls: Scrolls, admin: Admin };
+const VIEWS = { calculator: Calculator, unlucky: Unlucky, pet: Pet, mount: Mount, biology: Biology, craft: Craft, passives: Passives, damage: Damage, prices: Prices, scrolls: Scrolls, admin: Admin };
 const tabFromHash = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "calculator");
 
 export default function App() {
@@ -23,7 +24,7 @@ export default function App() {
   const lang = useApp(s => s.lang);
   useEffect(() => { document.documentElement.lang = lang; document.title = "Verzum: " + t("app.title"); }, [lang, t]);
 
-  // The open tab follows the address: #calculator, #unlucky, #pet, #mount, #biology, #craft, #passives, #prices, #scrolls,
+  // The open tab follows the address: #calculator, #unlucky, #pet, #mount, #biology, #craft, #passives, #damage, #prices, #scrolls,
   // and #admin (shown in the tabs to admins only).
   const [tab, setTab] = useState(tabFromHash);
   useEffect(() => {

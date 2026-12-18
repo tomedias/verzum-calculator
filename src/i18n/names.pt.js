@@ -3,6 +3,25 @@
 // Names follow the Portuguese Verzum wiki (wiki.verzum.to/pt). Anything the wiki does not show is translated.
 // Anything missing here is shown in English. "(PvP)" at the end of a name is handled automatically.
 export default {
+  // Damage tab (wiki.verzum.to/pt: rank, buffi_system, mission_board, passive_skills)
+  "Fruit of life (S)": "Fruta da Vida (P)",
+  "Fruit of life (M)": "Fruta da Vida (M)",
+  "Rank Token": "Token de Classificação",
+  "Heroic": "Heróico",
+  "Divine": "Divino",
+  "Necklace of love": "Colar do Amor",
+  "Harmony bracelet": "Pulseira da Harmonia",
+  "Love bracelet": "Pulseira do Amor",
+  "Necklace of love (Gaya)": "Colar do Amor (Gaya)",
+  "Harmony bracelet (Gaya)": "Pulseira da Harmonia (Gaya)",
+  "Love bracelet (Gaya)": "Pulseira do Amor (Gaya)",
+  "Dragon God Elixir (5% Strength against Metins)": "Elixir do Deus Dragão (5% Forte contra Metins)",
+  "Dragon God Elixir (5% Strength against Monsters)": "Elixir do Deus Dragão (5% Forte contra Monstros)",
+  "Dragon God Elixir (5% Strength against Bosses)": "Elixir do Deus Dragão (5% Forte contra Bosses)",
+  "Skill Master": "Mestre de Habilidades",
+  "Passive Master": "Mestre Passivo",
+  "Herbalist": "Herbalista",
+  "Blessing of the Sea": "Bênção do Mar",
   // ----- armour: warrior
   "Monk plate armour": "Armadura de Monge",
   "Iron plate armour": "Armadura de Ferro",

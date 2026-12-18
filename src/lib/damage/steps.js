@@ -2,9 +2,9 @@
 // bosses or in dungeons, built from the site's own data (`extra` in data/defaults.js), the wiki-only numbers
 // (data/damage.js) and what the player says they have (settings.ext). Pure functions, no React and no DOM.
 //
-// A step: { id, system, label, labelArgs, gain: { section: % }, lines: [bill lines], requires: [step ids],
+// A step: { id, system, chain, label, labelArgs, gain: { section: % }, lines: [bill lines], requires: [step ids],
 //   gates: [{ kind, need, have }], note?, kind: "permanent" | "nonYang" | "temporary", hours?, done }.
-// gain is what the step adds on top of the previous one. lines are priced with priceOf (lib/bills.js).
+// chain groups the levels of one thing (a skill, the biologist, a rank…); gain is what the step adds on top of the previous one. lines are priced with priceOf (lib/bills.js).
 // requires are other steps (paid in Yang, ranked as a bundle); gates are not Yang (level, marriage, guild…).
 
 import { bookPassiveLines, priceOf } from "../bills.js";
@@ -48,7 +48,7 @@ function skillSteps(key, skills, state, extraGate, firstRequires) {
     sk.levels.forEach((lv, k) => {
       const L = k + 1, prev = k ? pctOf(sk.levels[k - 1].value) : 0;
       out.push({
-        id: `${key}:${i}:${L}`, system: key, label: "dmg.step.skill", labelArgs: { name: sk.name, lv: L },
+        id: `${key}:${i}:${L}`, system: key, chain: `${key}:${i}`, label: key === "pet" ? "dmg.step.petSkill" : "dmg.step.mountSkill", labelArgs: { name: sk.name, lv: L },
         gain: { [sec]: pctOf(lv.value) - prev }, lines: [lv],
         requires: L > 1 ? [`${key}:${i}:${L - 1}`] : firstRequires(sk),
         gates: extraGate(sk), kind: "permanent", done: have >= L,
@@ -71,7 +71,7 @@ export function existingSteps(extra, damage, settings) {
     const gain = gainOf([sk.bonus]);
     if (!Object.keys(gain).length) return;
     out.push({
-      id: `skin:${i}`, system: "skin", label: "dmg.step.skin", labelArgs: { name: sk.name },
+      id: `skin:${i}`, system: "skin", chain: `skin:${i}`, label: "dmg.step.skin", labelArgs: { name: sk.name },
       gain, lines: [{ yang: sk.yang || 0, items: sk.items || [] }], requires: [],
       gates: sk.limit ? [levelGate(sk.limit, level)] : [], note: sk.kills ? { kills: sk.kills[0], boss: sk.kills[1] } : undefined,
       kind: "permanent", done: !!(E.skins && E.skins[i] && E.skins[i][0]),
@@ -85,7 +85,7 @@ export function existingSteps(extra, damage, settings) {
     const lines = [{ yang: 0, items: [M.levels[N - 2]] }];
     for (const e of M.evo) if (e.level === N - 1) lines.push(e);
     out.push({
-      id: `mount:lv:${N}`, system: "mount", label: "dmg.step.mountLevel", labelArgs: { lv: N },
+      id: `mount:lv:${N}`, system: "mount", chain: "mount:lv", label: "dmg.step.mountLevel", labelArgs: { lv: N },
       gain: {}, lines, requires: N > 2 ? [`mount:lv:${N - 1}`] : [], gates: [], kind: "permanent", done: mountLv >= N,
     });
   }
@@ -96,7 +96,7 @@ export function existingSteps(extra, damage, settings) {
   extra.biology.forEach((m, i) => {
     const gain = gainOf(m.reward);
     out.push({
-      id: `bio:${i}`, system: "bio", label: "dmg.step.bio", labelArgs: { lv: m.level },
+      id: `bio:${i}`, system: "bio", chain: "bio", label: "dmg.step.bio", labelArgs: { lv: m.level },
       gain, lines: missionPlan(m, { done: i === bio.from ? bio.done : 0, timer: bio.timer, event: bio.event }, px).lines,
       requires: i ? [`bio:${i - 1}`] : [], gates: [levelGate(m.level, level)], kind: "permanent", done: i < (bio.from || 0),
     });
@@ -110,7 +110,7 @@ export function existingSteps(extra, damage, settings) {
       const gain = {};
       for (const sec in table) { const d = table[sec][L] - table[sec][L - 1]; if (d > 0) gain[sec] = d; }
       out.push({
-        id: `passive:${p.key}:${L}`, system: "passive", label: "dmg.step.passive", labelArgs: { name: p.name, lv: L },
+        id: `passive:${p.key}:${L}`, system: "passive", chain: `passive:${p.key}`, label: "dmg.step.passive", labelArgs: { name: p.name, lv: L },
         gain, lines: bookPassiveLines(p, L - 1, L, extra, px), requires: L > 1 ? [`passive:${p.key}:${L - 1}`] : [],
         gates: [], kind: "permanent", done: have >= L,
       });
@@ -122,7 +122,7 @@ export function existingSteps(extra, damage, settings) {
     const needs = s.needs || {};
     const byLevels = Object.keys(needs).length > 0;
     out.push({
-      id: `set:${i}`, system: "set", label: "dmg.step.set", labelArgs: { name: s.name },
+      id: `set:${i}`, system: "set", chain: `set:${i}`, label: "dmg.step.set", labelArgs: { name: s.name },
       gain: { ...s.gain }, lines: (s.items || []).map(n => ({ yang: 0, items: [[n, 1]] })),
       requires: Object.entries(needs).map(([k, L]) => `passive:${k}:${L}`),
       gates: s.needsText ? [{ kind: "text", need: s.needsText, have: false }] : [],
@@ -142,7 +142,7 @@ export function newSteps(damage, settings) {
   const rank = E.rank || 0;
   damage.rank.forEach((r, i) => {
     out.push({
-      id: `rank:${i}`, system: "rank", label: "dmg.step.rank", labelArgs: { name: r.name },
+      id: `rank:${i}`, system: "rank", chain: "rank", label: "dmg.step.rank", labelArgs: { name: r.name },
       gain: { monsters: r.gain.monsters - (i ? damage.rank[i - 1].gain.monsters : 0) },
       lines: [{ ...r.fruit, mult: r.fruits }], requires: i ? [`rank:${i - 1}`] : [], gates: [],
       kind: "permanent", done: rank > i,
@@ -156,12 +156,12 @@ export function newSteps(damage, settings) {
     const gaya = damage.buffi.find(b => b.section === sec && b.gaya), full = damage.buffi.find(b => b.section === sec && !b.gaya);
     const have = buffi[sec] || 0;
     if (gaya) out.push({
-      id: `buffi:${sec}:gaya`, system: "buffi", label: "dmg.step.item", labelArgs: { name: gaya.name },
+      id: `buffi:${sec}:gaya`, system: "buffi", chain: `buffi:${sec}`, label: "dmg.step.item", labelArgs: { name: gaya.name },
       gain: { [sec]: gaya.pct }, lines: [{ yang: 0, items: [[gaya.name, 1]] }], requires: [], gates: [],
       kind: "permanent", done: have >= 1,
     });
     if (full) out.push({
-      id: `buffi:${sec}:full`, system: "buffi", label: "dmg.step.item", labelArgs: { name: full.name },
+      id: `buffi:${sec}:full`, system: "buffi", chain: `buffi:${sec}`, label: "dmg.step.item", labelArgs: { name: full.name },
       gain: { [sec]: full.pct - (have === 1 && gaya ? gaya.pct : 0) }, lines: [{ yang: 0, items: [[full.name, 1]] }], requires: [],
       gates: [{ kind: "married", need: true, have: !!E.married }], kind: "permanent", done: have >= 2,
     });
@@ -175,7 +175,7 @@ export function newSteps(damage, settings) {
     t.forEach((v, k) => {
       const L = k + 1;
       out.push({
-        id: `guild:${sec}:${L}`, system: "guild", label: "dmg.step.guild", labelArgs: { sec, lv: L },
+        id: `guild:${sec}:${L}`, system: "guild", chain: `guild:${sec}`, label: "dmg.step.guild", labelArgs: { sec, lv: L },
         gain: { [sec]: v - (k ? t[k - 1] : 0) }, lines: [], requires: L > 1 ? [`guild:${sec}:${L - 1}`] : [],
         gates: sec !== "monsters" && L === 1 ? [{ kind: "guild", need: 5, have: guild.monsters || 0 }] : [],
         kind: "nonYang", done: (guild[sec] || 0) >= L,
@@ -186,7 +186,7 @@ export function newSteps(damage, settings) {
   // temporary buffs: never in the permanent ranking
   damage.temporary.forEach((b, i) => {
     out.push({
-      id: `temp:${i}`, system: "temp", label: "dmg.step.item", labelArgs: { name: b.name },
+      id: `temp:${i}`, system: "temp", chain: `temp:${i}`, label: "dmg.step.item", labelArgs: { name: b.name },
       gain: { [b.section]: b.pct }, lines: [{ yang: 0, items: [[b.name, 1]] }], requires: [], gates: [],
       kind: "temporary", hours: b.hours, done: false,
     });

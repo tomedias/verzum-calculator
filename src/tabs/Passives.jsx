@@ -31,6 +31,7 @@ export default function Passives() {
   const E = settings.ext, px = priceOf(settings);
   const lines = [];   // everything selected; the bill adds it up
 
+  const books = X.pbooks.map(items => ({ yang: 0, items }));   // shown in the books table below
   const crp = cheapestRecipe(X.crp, px), esp = cheapestRecipe(X.esp, px);   // shown in the helpers table below
   // The four book passives: one book per grade, and every read uses a Concentrated reading and an Exorcism scroll, so no read fails.
   const bookRows = X.passives4.map(p => {
