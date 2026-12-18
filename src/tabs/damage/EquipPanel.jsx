@@ -1,0 +1,78 @@
+import { useState } from "react";
+import { useApp } from "../../store/useApp.js";
+import Icon from "../../components/Icon.jsx";
+import { EQUIP_SLOTS, CLASSES, canWear } from "../../lib/damage/steps.js";
+import { damage } from "../../data/damage.js";
+import { useT, useName } from "../../i18n/index.jsx";
+
+// Where each slot sits, like the game's equipment window: helmet on top, the armour tall on the left, shield and
+// earrings, bracelet and necklace beside it, the belt below them and the shoes at the bottom.
+const PLACE = {
+  helmet: "1 / 1", armour: "2 / 1 / 4 / 2", shield: "2 / 2", earrings: "2 / 3",
+  bracelet: "3 / 2", necklace: "3 / 3", belt: "4 / 3", shoes: "5 / 1",
+};
+
+// "Equipment you have": click a slot, then pick the item in it and its level. The Damage sections then rank its
+// upgrades (+0→+3, +3→+6, +6→+9, transmutation) with the rest; nothing here is ever suggested to buy.
+export default function EquipPanel() {
+  const t = useT();
+  const n = useName();
+  const equip = useApp(s => s.settings.ext.equip);
+  const cls = useApp(s => s.settings.ext.cls);
+  const items = useApp(s => s.data.items);
+  const byName = useApp(s => s.data.byName);
+  const { update } = useApp.getState();
+  const [open, setOpen] = useState("earrings");
+
+  const slot = EQUIP_SLOTS.find(x => x.slot === open);
+  const cur = equip[open], item = byName[cur.item];
+  const choices = items.filter(it => it.cat === slot.cat && canWear(damage, it.n, cls));
+  // a new class empties the slots holding items it cannot wear
+  const setClass = c => update(s => {
+    s.ext.cls = c;
+    for (const { slot: k } of EQUIP_SLOTS) if (s.ext.equip[k].item && !canWear(damage, s.ext.equip[k].item, c)) s.ext.equip[k] = { item: "", lv: 0 };
+  });
+  const set = v => update(s => { s.ext.equip[open] = v; });
+
+  return (
+    <section className="card dmg-equip" aria-label={t("dmg.equip")}>
+      <h2>{t("dmg.equip")}</h2>
+      <div className="pad dmg-equip-body">
+        <div className="dmg-slots" role="group" aria-label={t("dmg.equip")}>
+          {EQUIP_SLOTS.map(({ slot: k }) => {
+            const v = equip[k], it = byName[v.item];
+            return (
+              <button type="button" key={k} id={"dmg-slot-" + k} className={"dmg-slot" + (k === open ? " on" : "") + (it ? "" : " empty")} style={{ gridArea: PLACE[k] }}
+                aria-pressed={k === open} aria-label={t("dmg.slot." + k) + ": " + (it ? n(it.n) + " +" + v.lv : t("dmg.none"))} onClick={() => setOpen(k)}>
+                {it ? <><Icon name={it.n} size={k === "armour" ? 56 : 40} level={v.lv} /><span className="dmg-slot-lv">+{v.lv}</span></> : <span className="dmg-slot-name">{t("dmg.slot." + k)}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <div className="dmg-slot-edit">
+          <label className="dmg-field"><span>{t("dmg.cls")}</span>
+            <select className="sel" id="dmg-cls" value={cls} onChange={ev => setClass(+ev.target.value)}>
+              <option value={-1}>{t("dmg.clsAny")}</option>
+              {CLASSES.map((c, i) => <option key={c} value={i}>{t("dmg.cls." + c)}</option>)}
+            </select>
+          </label>
+          <h3>{t("dmg.slot." + open)}</h3>
+          <label className="dmg-field"><span>{t("dmg.eqItem")}</span>
+            <select className="sel" id="dmg-eq-item" value={cur.item} onChange={ev => { const it = byName[ev.target.value]; set({ item: it ? it.n : "", lv: it ? Math.min(cur.lv, it.mx) : 0 }); }}>
+              <option value="">{t("dmg.none")}</option>
+              {choices.map(it => <option key={it.n} value={it.n}>{n(it.n)}</option>)}
+            </select>
+          </label>
+          {item && (
+            <label className="dmg-field"><span>{t("dmg.eqLevel")}</span>
+              <select className="sel" id="dmg-eq-lv" value={cur.lv} onChange={ev => set({ item: cur.item, lv: +ev.target.value })}>
+                {Array.from({ length: item.mx + 1 }, (_, l) => <option key={l} value={l}>+{l}</option>)}
+              </select>
+            </label>
+          )}
+          <p className="sub dmg-extra">{t("dmg.equipHelp")} {t("dmg.socketsHelp")}</p>
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -35,9 +35,6 @@ export const recipes = {
   "Dragon god intelligence": dragonGod,
   "Critical strike": dragonGod,
   "Piercing strike": dragonGod,
-  // the normal Cyan and Grey dews (20 minutes each), for the temporary list and the comparison with the permanent ones
-  "Cyan dew": { yang: 0, items: [["Plant Chest", 5]] },
-  "Grey dew": { yang: 0, items: [["Plant Chest", 5]] },
   "Vitality Fish (Permanent)": smallFish,
   "Strength Fish (Permanent)": smallFish,
   "Dexterity Fish (Permanent)": smallFish,

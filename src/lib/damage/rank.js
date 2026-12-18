@@ -31,8 +31,10 @@ const firstPerChain = list => {
 export function bundleRuns(bundle) {
   const runs = new Map();
   const ord = s => (s.labelArgs && typeof s.labelArgs.lv === "number" ? s.labelArgs.lv : 0);
+  // equipment: each item of the evolution chain is a run of its own, and a transmutation stands alone
+  const key = s => (s.system === "equip" ? s.id.replace(/:\d+$/, "") : s.chain || s.id);
   for (const s of bundle) {
-    const k = s.chain || s.id, r = runs.get(k);
+    const k = key(s), r = runs.get(k);
     if (!r) runs.set(k, { from: s, to: s, count: 1 });
     else { r.count++; if (ord(s) < ord(r.from)) r.from = s; if (ord(s) > ord(r.to)) r.to = s; }
   }
@@ -52,19 +54,6 @@ export function rankSection(steps, section, px) {
   const costOf = s => { if (!costs.has(s.id)) costs.set(s.id, stepCost(s, px)); return costs.get(s.id); };
   const missing = new Set();
   const out = { ranked: [], blocked: [], later: [], temporary: [], missing: [] };
-
-  // a permanent item that has a normal (temporary) version, such as Cyan dew: what the normal one gives and costs
-  // an hour, and after how many hours of using it the permanent one has paid for itself
-  const vsTempOf = (step, cost) => {
-    if (step.system !== "perm") return null;
-    const base = step.labelArgs.name.replace(/\s*\(Permanent\)$/, "");
-    const tmp = steps.find(s => s.kind === "temporary" && s.labelArgs && s.labelArgs.name === base && s.gain[section] > 0 && s.hours > 0);
-    if (!tmp) return null;
-    const c = costOf(tmp);
-    if (c.missing.length || !(c.total > 0)) return null;
-    const perHour = c.total / tmp.hours;
-    return { pct: tmp.gain[section], perHour, hours: cost / perHour };
-  };
 
   const bundleOf = step => {
     const seen = new Set(), list = [];
@@ -97,7 +86,7 @@ export function rankSection(steps, section, px) {
       for (const g of s.gates) if (!gateMet(g)) addGate(waitsOn, g);
     }
     if (unpriced) continue;
-    const entry = { step, bundle, cost, gain, perPct: cost / gain, waitsOn, vsTemp: vsTempOf(step, cost) };
+    const entry = { step, bundle, cost, gain, perPct: cost / gain, waitsOn };
     if (waitsOn.some(g => g.kind !== "level")) out.blocked.push(entry);
     else if (waitsOn.length) out.later.push(entry);
     else out.ranked.push(entry);

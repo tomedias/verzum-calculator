@@ -66,8 +66,10 @@ export function defaultSettings(data) {
     ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount, bio, craft,
       // Damage tab: what the player has that no other tab asks for. rank: 0 none, 1 Heroic, 2 Divine;
       // sets and perms: { name: true } for the sets and permanent items the player has
-      level: 1, petLevel: 1, rank: 0, ownSkins: data.extra.skins.map(() => false),
-      sets: {}, perms: {} },
+      level: 1, petLevel: 1, rank: 0, cls: -1, ownSkins: data.extra.skins.map(() => false),
+      sets: {}, perms: {},
+      // equipment the player has, per slot (see EQUIP_SLOTS in lib/damage/steps.js): item name ("" for none) and level
+      equip: Object.fromEntries(["helmet", "armour", "shield", "earrings", "bracelet", "necklace", "belt", "shoes"].map(k => [k, { item: "", lv: 0 }])) },
     prices: d.prices,
     gaya: d.gaya,
     rules: d.rules,
@@ -120,10 +122,18 @@ export function mergeSettings(current, saved, data) {
     if (whole(se.level, 1, 120)) state.ext.level = se.level;
     if (whole(se.petLevel, 1, 120)) state.ext.petLevel = se.petLevel;
     if (whole(se.rank, 0, 2)) state.ext.rank = se.rank;
+    if (whole(se.cls, 0, 3)) state.ext.cls = se.cls;   // the class: 0 Warrior, 1 Ninja, 2 Sura, 3 Shaman (-1 none)
     state.ext.ownSkins = d.ext.ownSkins.map((v, i) => (Array.isArray(se.ownSkins) && se.ownSkins[i] === true) || v);
     for (const k of ["sets", "perms"]) {   // { name: true } for what the player has
       state.ext[k] = {};
       if (se[k] && typeof se[k] === "object") for (const name in se[k]) if (se[k][name] === true) state.ext[k][name] = true;
+    }
+    // equipment: an item of the slot's kind and a level it has; anything else empties the slot
+    const slotCat = { helmet: "Helmet", armour: "Armour", shield: "Shield", earrings: "Earrings", bracelet: "Bracelet", necklace: "Necklace", belt: "Belts", shoes: "Shoes" };
+    state.ext.equip = clone(d.ext.equip);
+    if (se.equip && typeof se.equip === "object") for (const k in slotCat) {
+      const v = se.equip[k], it = v && data.byName[v.item];
+      if (it && it.cat === slotCat[k]) state.ext.equip[k] = { item: it.n, lv: whole(v.lv, 0, it.mx) ? v.lv : 0 };
     }
     // Herbalist and Blessing of the Sea used to be ticks of their own; they are now made of their items
     for (const set of damage.sets) if (set.items && state.ext.sets[set.name]) {

@@ -9,10 +9,20 @@ $root = Split-Path -Parent $PSScriptRoot
 $outFile = Join-Path $root 'src/data/damage.js'
 $base = 'https://wiki.verzum.to/en/systems/'
 
-function Get-Page($name) {
-  $r = Invoke-WebRequest -UseBasicParsing ($base + $name)
-  [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())
+# Every wiki request goes through here. The wiki limits how fast it may be asked: a short pause before each request,
+# and when it answers "too many" (429) the script waits a minute and tries again.
+function Get-Wiki($url) {
+  for ($try = 1; ; $try++) {
+    Start-Sleep -Milliseconds 400
+    try { $r = Invoke-WebRequest -UseBasicParsing $url; return [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) }
+    catch {
+      if ($try -ge 10 -or "$_" -notmatch 'Too many|429') { throw }
+      Write-Host "The wiki asks to wait; trying again in 60 s ($try/10)"
+      Start-Sleep -Seconds 60
+    }
+  }
 }
+function Get-Page($name) { Get-Wiki ($base + $name) }
 function Clean($s) {
   $s = $s -replace '<br\s*/?>', ' / ' -replace '<[^>]+>', ' '
   ([System.Net.WebUtility]::HtmlDecode($s) -replace '\s+', ' ').Trim()
@@ -139,8 +149,7 @@ foreach ($m in [regex]::Matches($mb, 'Dragon God Elixir \(5% Strength against (M
   $tips = [regex]::Matches($near, 'data-tip="(\d+)"')
   if ($tips.Count) {
     try {
-      $tip = Invoke-WebRequest -UseBasicParsing ('https://wiki.verzum.to/api/wiki/tip/' + $tips[$tips.Count - 1].Groups[1].Value + '?lang=en')
-      $tt = [Text.Encoding]::UTF8.GetString($tip.RawContentStream.ToArray())
+      $tt = Get-Wiki ('https://wiki.verzum.to/api/wiki/tip/' + $tips[$tips.Count - 1].Groups[1].Value + '?lang=en')
       if ($tt -match [regex]::Escape($name) -and $tt -match '(\d+)\s*(hour|Hour|Stunde|min)') { $hours = if ($Matches[2] -match 'min') { [double]$Matches[1] / 60 } else { [double]$Matches[1] } }
     } catch { }
   }
@@ -149,47 +158,80 @@ foreach ($m in [regex]::Matches($mb, 'Dragon God Elixir \(5% Strength against (M
 
 # ----- permanent boost items (item pages): dragon god potions, permanent dews and fish (the namers are left out).
 # Read from each item's wiki tooltip. Only permanent ones; the Bronze versions are free for every character, so an
-# item counts what it adds over its Bronze version. "Magic/melee attack" helps everywhere: it counts in all four.
+# item counts what it adds over its Bronze version, and a permanent dew or fish over its normal version. "Magic/melee attack" helps everywhere: it counts in all four.
 # Rings and amulets are not marked permanent; the Buffi love items are left out (not up to the player alone).
+# Tooltips are kept in scripts/out/tips (git-ignored), so a re-run only asks the wiki for new ones.
+$tipDir = Join-Path $root 'scripts/out/tips'
+New-Item -ItemType Directory -Force $tipDir | Out-Null
 function Get-Tip($vnum) {
-  $t = Invoke-WebRequest -UseBasicParsing ('https://wiki.verzum.to/api/wiki/tip/' + $vnum + '?lang=en')
-  ([Text.Encoding]::UTF8.GetString($t.RawContentStream.ToArray()) | ConvertFrom-Json).tip
+  $file = Join-Path $tipDir ("$vnum.json")
+  if (Test-Path $file) { return ([IO.File]::ReadAllText($file) | ConvertFrom-Json).tip }
+  $text = Get-Wiki ('https://wiki.verzum.to/api/wiki/tip/' + $vnum + '?lang=en')
+  [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding $false))
+  ($text | ConvertFrom-Json).tip
 }
-function Get-ItemGain($tip) {
+# -AttackEverywhere: count "Magic/melee attack" in all four sections (only for the permanent dragon god items);
+# elsewhere, as on equipment, it is ignored like in the rest of the guide.
+function Get-ItemGain($tip, [switch]$AttackEverywhere) {
   $g = [ordered]@{}
+  $add = { param($sec, $v) if ($g.Contains($sec)) { $g[$sec] += $v } else { $g[$sec] = $v } }
   foreach ($a in @($tip.applies) + @($tip.attributes)) {
     if (-not $a) { continue }
-    if ($a.text -match '(?i)^magic/melee attack') { foreach ($sec in 'monsters', 'metins', 'bosses', 'dungeons') { $g[$sec] = [double]$a.value } }
-    else { $sec = Get-Section $a.text; if ($sec) { $g[$sec] = [double]$a.value } }
+    if ($a.text -match '(?i)^magic/melee attack') { if ($AttackEverywhere) { foreach ($sec in 'monsters', 'metins', 'bosses', 'dungeons') { & $add $sec ([double]$a.value) } } }
+    else { $sec = Get-Section $a.text; if ($sec) { & $add $sec ([double]$a.value) } }
   }
   $g
 }
 $cards = @()
 foreach ($p in 'item_boost_potions', 'item_boost_items', 'item_fish') {
-  $r = Invoke-WebRequest -UseBasicParsing ('https://wiki.verzum.to/en/items/' + $p)
-  $h = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())
+  $h = Get-Wiki ('https://wiki.verzum.to/en/items/' + $p)
   foreach ($m in [regex]::Matches($h, 'href="/en/item/(\d+)"[^>]*>.*?wk-card__name">([^<]+)<')) {
     $cards += [pscustomobject]@{ vnum = $m.Groups[1].Value; name = [System.Net.WebUtility]::HtmlDecode($m.Groups[2].Value) }
   }
 }
 $bronze = @{}
-foreach ($c in $cards | Where-Object { $_.name -match '\(Bronze\)$' }) { $bronze[($c.name -replace '\s*\(Bronze\)$', '')] = Get-ItemGain (Get-Tip $c.vnum) }
+foreach ($c in $cards | Where-Object { $_.name -match '\(Bronze\)$' }) { $bronze[($c.name -replace '\s*\(Bronze\)$', '')] = Get-ItemGain (Get-Tip $c.vnum) -AttackEverywhere }
 $permanent = @()
 foreach ($c in $cards) {
   if ($c.name -match '(?i)\(Bronze\)|ring|amulet|love|harmony|namer') { continue }
   $tip = Get-Tip $c.vnum
   if (-not ($c.name -match '\(Permanent\)' -or $tip.summary -match '(?i)permanent')) { continue }
-  $g = Get-ItemGain $tip
+  $g = Get-ItemGain $tip -AttackEverywhere
   if ($bronze.ContainsKey($c.name)) { foreach ($sec in @($g.Keys)) { if ($bronze[$c.name].Contains($sec)) { $g[$sec] = $g[$sec] - $bronze[$c.name][$sec] } } }
+  # the normal version (Cyan dew, Monster Fish…) gives the bonus too: a permanent one adds only the difference
+  $normal = $cards | Where-Object { $_.name -eq ($c.name -replace '\s*\(Permanent\)$', '') -and $_.name -ne $c.name } | Select-Object -First 1
+  if ($normal) { $ng = Get-ItemGain (Get-Tip $normal.vnum) -AttackEverywhere; foreach ($sec in @($g.Keys)) { if ($ng.Contains($sec)) { $g[$sec] = $g[$sec] - $ng[$sec] } } }
   foreach ($sec in @($g.Keys)) { if ($g[$sec] -le 0) { $g.Remove($sec) } }
   if ($g.Count) { $permanent += [ordered]@{ name = $c.name; vnum = [int]$c.vnum; gain = $g } }
 }
 
-# normal (temporary) dews that give section damage (Cyan, Grey): their duration is the tooltip's values[1], in seconds
-foreach ($c in $cards | Where-Object { $_.name -match '^\w+ dew$' }) {
-  $tip = Get-Tip $c.vnum
+# ----- equipment (helmet, armour, shield, earrings, bracelet, necklace, belt, shoes): the section bonus at every level,
+# from each level's tooltip (item id + level). Jewellery has 3 ore sockets: the ores are free, so they count as filled;
+# the tooltip shows their total bonus once (it grows with the level: +3% at +0, +4% at +9 for Soul crystal) and it is
+# added to the level's bonus. Also who can wear each item (the tooltip's classes: Warrior, Ninja, Sura, Shaman).
+function Get-EquipGain($tip) {
   $g = Get-ItemGain $tip
-  foreach ($sec in @($g.Keys)) { $temporary += [ordered]@{ name = $c.name; section = $sec; pct = $g[$sec]; hours = [double]$tip.values[1] / 3600 } }
+  foreach ($so in @($tip.sockets)) { if ($so -and @($so.applies).Count) {
+    foreach ($a in @($so.applies)) { $sec = Get-Section $a.text; if ($sec) { if ($g.Contains($sec)) { $g[$sec] += [double]$a.value } else { $g[$sec] = [double]$a.value } } }
+  } }
+  $g
+}
+$itemsText = [IO.File]::ReadAllText((Join-Path $root 'src/data/items.js'))
+$itemList = $itemsText.Substring($itemsText.IndexOf('= [') + 2) -replace ';\s*$', '' | ConvertFrom-Json
+$slots = 'Armour', 'Helmet', 'Shield', 'Belts', 'Earrings', 'Necklace', 'Bracelet', 'Shoes'
+$equipment = [ordered]@{}
+$equipClasses = [ordered]@{}
+foreach ($it in $itemList | Where-Object { $slots -contains $_.cat -and [int]$_.id -gt 0 }) {
+  $mx = [int]$it.mx
+  $tip0 = Get-Tip ([int]$it.id)
+  if ($tip0.classes) { $equipClasses[$it.n] = @($tip0.classes | ForEach-Object { [bool]$_ }) }
+  $first = Get-EquipGain $tip0; $last = Get-EquipGain (Get-Tip ([int]$it.id + $mx))
+  if (-not $first.Count -and -not $last.Count) { continue }
+  $levels = @()
+  for ($l = 0; $l -le $mx; $l++) {
+    $levels += , $(if ($l -eq 0) { $first } elseif ($l -eq $mx) { $last } else { Get-EquipGain (Get-Tip ([int]$it.id + $l)) })
+  }
+  $equipment[$it.n] = $levels
 }
 
 # wiki item numbers of every set item (for the page's icons and tooltips)
@@ -198,7 +240,7 @@ foreach ($set in $sets) { foreach ($n in @($set.items)) { $c = $cards | Where-Ob
 
 $data = [ordered]@{
   fetched = (Get-Date -Format 'yyyy-MM-dd')
-  passives = $passives; sets = $sets; rank = $rank; temporary = $temporary; permanent = $permanent; itemVnums = $itemVnums
+  passives = $passives; sets = $sets; rank = $rank; temporary = $temporary; permanent = $permanent; equipment = $equipment; equipClasses = $equipClasses; itemVnums = $itemVnums
 }
 $json = $data | ConvertTo-Json -Depth 8 -Compress
 $text = "// Generated by scripts/fetch-damage.ps1 from wiki.verzum.to: do not edit by hand, re-run the script.`n" +

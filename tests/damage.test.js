@@ -5,9 +5,10 @@ import pt from "../src/i18n/pt.js";
 import names from "../src/i18n/names.pt.js";
 import { icons } from "../src/data/icons.js";
 import { recipes } from "../src/data/damageRecipes.js";
+import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
@@ -20,7 +21,7 @@ const check = (name, fn) => { try { fn(); results.push("PASS  " + name); } catch
 
 // ----- the generated data
 check("damage data has every part", () => {
-  for (const k of ["passives", "sets", "rank", "temporary", "permanent"]) ok(k in damage, k);
+  for (const k of ["passives", "sets", "rank", "temporary", "permanent", "equipment"]) ok(k in damage, k);
   ok(!("buffi" in damage) && !("guild" in damage), "Buffi love items and guild skills are left out");
 });
 check("passive tables have 41 levels and never fall", () => {
@@ -274,11 +275,12 @@ check("every priced item has an icon", () => {
 
 // ----- permanent boost items (dragon god potions, permanent dews and fish): Bronze ones are free
 const perm = name => damage.permanent.find(x => x.name === name);
-check("permanent items: only what each adds over its free Bronze version", () => {
+check("permanent items: only what each adds over its free Bronze or normal version", () => {
   ok(JSON.stringify(perm("Dragon god attack").gain) === '{"monsters":5,"metins":5,"bosses":5,"dungeons":5}', JSON.stringify(perm("Dragon god attack").gain));
   ok(JSON.stringify(perm("Dragon god intelligence").gain) === '{"monsters":5}', JSON.stringify(perm("Dragon god intelligence").gain));
-  ok(perm("Cyan dew (Permanent)").gain.metins === 7 && perm("Grey dew (Permanent)").gain.bosses === 7, "dews");
-  ok(perm("Monster Fish (Permanent)").gain.monsters === 8 && perm("Metin Fish (Permanent)").gain.metins === 8 && perm("Boss Fish (Permanent)").gain.bosses === 8, "fish");
+  // the normal dews and fish give the bonus too, so a permanent one adds only the difference
+  ok(perm("Cyan dew (Permanent)").gain.metins === 2 && perm("Grey dew (Permanent)").gain.bosses === 2, "dews");
+  ok(perm("Monster Fish (Permanent)").gain.monsters === 3 && perm("Metin Fish (Permanent)").gain.metins === 3 && perm("Boss Fish (Permanent)").gain.bosses === 3, "fish");
   ok(!perm("Pet namer") && !perm("Mount namer"), "namers are left out");
 });
 check("no Bronze, ring, amulet or love items among the permanent ones", () => {
@@ -359,7 +361,7 @@ check("the grid has every permanent dew, potion and fish, in game order, each wi
   const order = list.map(x => x.name.replace(" (Permanent)", "")).join(" | ");
   ok(order === "Dragon god attack | Dragon god intelligence | Red dew | Pink dew | Yellow dew | Green dew | Blue dew | White dew | Cyan dew | Grey dew | Green potion | Purple potion | Vitality Fish | Strength Fish | Dexterity Fish | Intelligence Fish | Attack Fish | Monster Fish | Element Resistance Fish | Metin Fish | Boss Fish", order);
   for (const x of list) ok(x.vnum > 0, "vnum " + x.name);
-  ok(list.find(x => x.name === "Boss Fish (Permanent)").gain.bosses === 8 && !Object.keys(list.find(x => x.name === "Red dew (Permanent)").gain).length, "gains");
+  ok(list.find(x => x.name === "Boss Fish (Permanent)").gain.bosses === 3 && !Object.keys(list.find(x => x.name === "Red dew (Permanent)").gain).length, "gains");
 });
 check("Skill Master needs level 103", () => {
   const st = existingSteps(extra, damage, fresh()).find(x => x.id === "set:0");
@@ -391,26 +393,102 @@ check("no attack speed or critical chance settings; old ones are dropped", () =>
   ok(!("atkSpeed" in m) && !("crit" in m), "merged");
 });
 
-// ----- normal (temporary) dews: priced by their Plant Chests, and compared with the permanent ones
-check("the normal Cyan and Grey dews are temporary buffs of +5% for 20 minutes", () => {
-  const c = damage.temporary.find(x => x.name === "Cyan dew"), g = damage.temporary.find(x => x.name === "Grey dew");
-  ok(c && c.section === "metins" && c.pct === 5 && Math.abs(c.hours - 1 / 3) < 1e-9, JSON.stringify(c));
-  ok(g && g.section === "bosses" && g.pct === 5, JSON.stringify(g));
+// ----- normal dews: not priced, not compared; the permanent ones count only what they add over them
+check("no normal dews in the temporary list, no recipe for them, no comparison", () => {
+  ok(!damage.temporary.some(x => /dew/i.test(x.name)), "temporary");
+  ok(!recipes["Cyan dew"] && !recipes["Grey dew"], "recipes");
+  const px = n => (n === "Yang" ? 1 : { "Plant Chest": 100000, "Gold Herb": 1000000, Gaya: 18500000 }[n] || 0);
+  const e = rankSection(allSteps(extra, damage, fresh()), "metins", px).ranked.find(x => x.step.id === "perm:Cyan dew (Permanent)");
+  ok(e && !e.vsTemp && e.gain === 2, JSON.stringify(e && { g: e.gain, v: e.vsTemp }));
 });
-check("a normal Cyan or Grey dew costs 5 Plant Chests and has no price row", () => {
-  for (const n of ["Cyan dew", "Grey dew"]) {
-    ok(itemsOf(recipes[n])["Plant Chest"] === 5 && Object.keys(itemsOf(recipes[n])).length === 1, n);
-    ok(!initialData().xmats.includes(n), "row " + n);
+
+// ----- equipment: section bonus at every level, from the wiki tooltips
+check("equipment bonuses with the filled sockets: Soul crystal earrings monsters 1+3 / 2+3 / 5+3 / 10+4", () => {
+  const e = damage.equipment["Soul crystal earrings"];
+  ok(Array.isArray(e) && e.length === 10, "levels " + (e && e.length));
+  ok(e[0].monsters === 4 && e[3].monsters === 5 && e[6].monsters === 8 && e[9].monsters === 14, JSON.stringify([e[0], e[3], e[6], e[9]]));
+});
+check("equipment data only has the eight slots' items, each level a section map", () => {
+  const cats = new Set(["Armour", "Helmet", "Shield", "Belts", "Earrings", "Necklace", "Bracelet", "Shoes"]);
+  const byName = initialData().byName;
+  for (const [n, lv] of Object.entries(damage.equipment)) {
+    ok(byName[n] && cats.has(byName[n].cat), "slot of " + n);
+    for (const g of lv) for (const k of Object.keys(g)) ok(SECTIONS.includes(k), n + " " + k);
   }
 });
-check("the permanent dew is compared with the normal one: cost an hour and hours to pay for itself", () => {
-  const px = n => (n === "Yang" ? 1 : { "Plant Chest": 100000, "Gold Herb": 1000000, Gaya: 18500000 }[n] || 0);
-  const r = rankSection(allSteps(extra, damage, fresh()), "metins", px);
-  const e = r.ranked.find(x => x.step.id === "perm:Cyan dew (Permanent)");
-  ok(e && e.vsTemp, "comparison " + JSON.stringify(e && e.vsTemp));
-  near(e.vsTemp.pct, 5); near(e.vsTemp.perHour, 15 * 100000);
-  near(e.vsTemp.hours, e.cost / (15 * 100000), 1e-6);
-  ok(r.temporary.some(t => t.step.name === undefined && t.step.labelArgs.name === "Cyan dew"), "in the temporary list");
+
+// ----- equipment upgrades: to each next level that raises a section bonus, then transmutation; costed like the Calculator
+const withEarrings = lv => { const s = fresh(); s.ext.equip.earrings = { item: "Soul crystal earrings", lv }; return s; };
+check("eight equipment slots, empty by default", () => {
+  ok(EQUIP_SLOTS.map(x => x.slot).join() === "helmet,armour,shield,earrings,bracelet,necklace,belt,shoes", EQUIP_SLOTS.map(x => x.slot).join());
+  const e = fresh().ext.equip;
+  for (const x of EQUIP_SLOTS) ok(e[x.slot].item === "" && e[x.slot].lv === 0, x.slot);
+  ok(equipmentSteps(initialData(), damage, fresh()).length === 0, "no steps with nothing equipped");
+});
+check("earrings from +0: a step to every level that raises the bonus, none to +1 or +3", () => {
+  const st = equipmentSteps(initialData(), damage, withEarrings(0)).filter(x => x.id.startsWith("eq:earrings:0:") && !x.id.endsWith(":evo"));
+  ok(st.map(x => x.labelArgs.to).join() === "2,4,5,6,7,8,9", st.map(x => x.labelArgs.to).join());
+  const eq = damage.equipment["Soul crystal earrings"];
+  near(st[0].gain.monsters, eq[2].monsters - eq[0].monsters); ok(st[0].labelArgs.from === 0 && st[1].requires[0] === st[0].id, "chain");
+});
+check("from +2 the first step is to +4", () => {
+  const st = equipmentSteps(initialData(), damage, withEarrings(2));
+  ok(st[0].id === "eq:earrings:0:4" && st[0].requires.length === 0 && st[0].labelArgs.from === 2, st[0].id);
+});
+check("an equipment step costs the Calculator's average for that range", () => {
+  const d = initialData(), s = withEarrings(4), st = equipmentSteps(d, damage, s).find(x => x.id === "eq:earrings:0:5");
+  const it = d.byName["Soul crystal earrings"];
+  const cfg = { prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: s.own, bonus: bonusOf(s.boost) };
+  const want = computeChain([it], d.allm, cfg, { item: it.n, frm: 4, to: 5, evo: 0 }, () => ({ picks: {}, pity: {} })).totals.avg.total;
+  near(stepCost(st, priceOf(s)).total, want, Math.max(1, want * 1e-9));
+});
+check("a chain whose top level adds nothing still gets a step to the top before its transmutation", () => {
+  const d = initialData();
+  // find an item with a next item whose last level gives nothing more than the one before
+  const it = d.items.find(x => x.evo && damage.equipment[x.n] && JSON.stringify(damage.equipment[x.n][x.mx]) === JSON.stringify(damage.equipment[x.n][x.mx - 1]) && EQUIP_SLOTS.some(sl => sl.cat === x.cat));
+  if (!it) return;   // none in the data today
+  const slot = EQUIP_SLOTS.find(sl => sl.cat === it.cat).slot, s = fresh(); s.ext.equip[slot] = { item: it.n, lv: 0 };
+  const st = equipmentSteps(d, damage, s), top = st.find(x => x.id === "eq:" + slot + ":0:" + it.mx);
+  ok(top && st.find(x => x.id === "eq:" + slot + ":0:evo").requires[0] === top.id, it.n);
+});
+check("an equipment bundle splits into one run per item and the transmutation on its own", () => {
+  const st = equipmentSteps(initialData(), damage, withEarrings(0)), by = id => st.find(x => x.id === id);
+  const ids = st.filter(x => x.id.startsWith("eq:earrings:0:")).map(x => x.id).concat([st.find(x => x.id.startsWith("eq:earrings:1:")).id]);
+  const runs = bundleRuns(ids.map(by).reverse());
+  ok(runs.length === 3, "runs " + runs.length);
+  const ear = runs.find(r => r.from.labelArgs.name === "Soul crystal earrings" && !r.from.labelArgs.next);
+  ok(ear && ear.from.labelArgs.from === 0 && ear.to.labelArgs.to === 9, JSON.stringify(ear && [ear.from.id, ear.to.id]));
+});
+check("transmutation into the next item follows the +9 step", () => {
+  const d = initialData(), it = d.byName["Soul crystal earrings"], chain = evoChain(it, d.byName);
+  const st = equipmentSteps(d, damage, withEarrings(4));
+  if (chain.length < 2) { ok(!st.some(x => x.id.endsWith(":evo")), "no transmutation"); return; }
+  const tr = st.find(x => x.id === "eq:earrings:0:evo");
+  ok(tr && tr.requires[0] === "eq:earrings:0:9" && tr.labelArgs.next === chain[1].n, JSON.stringify(tr && tr.requires));
+});
+check("saved equipment is checked: unknown or wrong-slot items and bad levels are dropped", () => {
+  const data = initialData();
+  const m = mergeSettings(fresh(), { ext: { equip: { earrings: { item: "Soul crystal earrings", lv: 7 }, helmet: { item: "Soul crystal earrings", lv: 2 }, shoes: { item: "Nope", lv: 1 }, belt: { item: "Linen belt", lv: 99 } } } }, data).ext.equip;
+  ok(m.earrings.item === "Soul crystal earrings" && m.earrings.lv === 7, "kept");
+  ok(m.helmet.item === "" && m.shoes.item === "", "dropped");
+  ok(m.belt.item === "Linen belt" && m.belt.lv === 0, "bad level reset");
+});
+check("who can wear what comes from the wiki: earrings for every class, an armour for one", () => {
+  ok(JSON.stringify(damage.equipClasses["Soul crystal earrings"]) === "[true,true,true,true]", JSON.stringify(damage.equipClasses["Soul crystal earrings"]));
+  const ninjaArmour = initialData().items.find(it => it.cat === "Armour" && it.cls === "Ninja");
+  ok(JSON.stringify(damage.equipClasses[ninjaArmour.n]) === "[false,true,false,false]", ninjaArmour.n + " " + JSON.stringify(damage.equipClasses[ninjaArmour.n]));
+});
+check("canWear follows the class; no class chosen allows everything", () => {
+  ok(CLASSES.join() === "Warrior,Ninja,Sura,Shaman", CLASSES.join());
+  const ninjaArmour = initialData().items.find(it => it.cat === "Armour" && it.cls === "Ninja").n;
+  ok(canWear(damage, ninjaArmour, 1) && !canWear(damage, ninjaArmour, 0), "armour");
+  ok(canWear(damage, ninjaArmour, -1) && canWear(damage, "Soul crystal earrings", 3), "any");
+});
+check("the class is saved and checked", () => {
+  const data = initialData();
+  ok(fresh().ext.cls === -1, "default none");
+  ok(mergeSettings(fresh(), { ext: { cls: 2 } }, data).ext.cls === 2, "kept");
+  ok(mergeSettings(fresh(), { ext: { cls: 9 } }, data).ext.cls === -1, "bad");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

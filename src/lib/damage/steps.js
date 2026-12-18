@@ -10,6 +10,8 @@
 import { bookPassiveLines, priceOf } from "../bills.js";
 import { missionPlan } from "../biology.js";
 import { recipes } from "../../data/damageRecipes.js";
+import { computeChain, evoChain, bonusOf } from "../logic.js";
+import { effectivePity } from "../pity.js";
 
 // What one of an item costs: its crafting recipe when there is one (data/damageRecipes.js), else the item itself.
 const itemLine = name => (recipes[name] ? { ...recipes[name] } : { yang: 0, items: [[name, 1]] });
@@ -196,5 +198,75 @@ export function permanentItems(damage) {
   return list.sort((a, b) => kind(a) - kind(b) || at(a) - at(b) || a.name.localeCompare(b.name));
 }
 
-// Every step, in a fixed order (the ranking keeps this order between equal steps).
-export const allSteps = (extra, damage, settings) => existingSteps(extra, damage, settings).concat(newSteps(damage, settings));
+// ----- equipment: the item the player has in each slot, upgraded to each next level that raises a section bonus
+// (levels that add nothing are passed through) and then transmuted into the next item of its evolution chain.
+// Never another item to buy.
+export const EQUIP_SLOTS = [
+  { slot: "helmet", cat: "Helmet" }, { slot: "armour", cat: "Armour" }, { slot: "shield", cat: "Shield" },
+  { slot: "earrings", cat: "Earrings" }, { slot: "bracelet", cat: "Bracelet" }, { slot: "necklace", cat: "Necklace" },
+  { slot: "belt", cat: "Belts" }, { slot: "shoes", cat: "Shoes" },
+];
+
+// The four classes, in the order of the wiki tooltip's "classes" list. -1 means none chosen.
+export const CLASSES = ["Warrior", "Ninja", "Sura", "Shaman"];
+
+// Whether class number cls may wear the item (data/damage.js equipClasses, from the wiki). Unknown items, or no class
+// chosen, are allowed.
+export function canWear(damage, name, cls) {
+  const c = damage.equipClasses && damage.equipClasses[name];
+  return !(cls >= 0) || !c || !!c[cls];
+}
+
+// world: { byName, allm, pity } (the page's data). Each step costs the Calculator's average for its range, with the
+// player's scroll picks, the shared guarantee numbers and any chance bonus; its gain is the change in the item's
+// section bonus (data/damage.js equipment, one map per level).
+export function equipmentSteps(world, damage, settings) {
+  const E = ext(settings), out = [], eq = damage.equipment || {};
+  if (!world || !world.byName || !E.equip) return out;
+  const cfg = { prices: settings.prices, gaya: settings.gaya, recipes: settings.recipes, rules: settings.rules, thr: settings.thr, own: settings.own, bonus: bonusOf(settings.boost) };
+  const planFor = it => ({ picks: (settings.plans && settings.plans[it.n] && settings.plans[it.n].picks) || {}, pity: effectivePity(world.pity && world.pity[it.n], {}) });
+  const bonusAt = (n, lv) => (eq[n] && eq[n][lv]) || {};
+  const diff = (a, b) => {
+    const g = {};
+    for (const s of new Set(Object.keys(a).concat(Object.keys(b)))) { const d = (a[s] || 0) - (b[s] || 0); if (d) g[s] = d; }
+    return g;
+  };
+  // the Calculator's average as a bill line: the materials (so a missing price shows) plus everything else in Yang
+  const lineOf = r => ({
+    yang: r.totals.avg.total - r.totals.avg.mat,
+    items: Object.entries(r.need).filter(([, v]) => v.avg > 0).map(([k, v]) => [world.allm[k], v.avg]),
+  });
+  for (const { slot } of EQUIP_SLOTS) {
+    const cur = E.equip[slot], item = cur && world.byName[cur.item];
+    if (!item) continue;
+    const chain = evoChain(item, world.byName);
+    if (!chain.some(it => eq[it.n])) continue;   // nothing in this chain gives a section bonus
+    let prev = null;
+    const push = st => { out.push({ system: "equip", chain: `eq:${slot}`, requires: prev ? [prev] : [], gates: [], kind: "permanent", done: false, ...st }); prev = st.id; };
+    chain.forEach((it, ci) => {
+      let from = ci === 0 ? Math.max(0, Math.min(cur.lv | 0, it.mx)) : 0;
+      // every level that raises a section bonus over the level before (levels that add nothing are passed through);
+      // the top level too when a transmutation follows, since that needs the item at its top level
+      const same = (a, b) => JSON.stringify(bonusAt(it.n, a)) === JSON.stringify(bonusAt(it.n, b));
+      const targets = [];
+      for (let l = from + 1; l <= it.mx; l++) if (!same(l, l - 1)) targets.push(l);
+      if (chain[ci + 1] && it.mx > from && !targets.includes(it.mx)) targets.push(it.mx);
+      for (const to of targets) {
+        const r = computeChain([it], world.allm, cfg, { item: it.n, frm: from, to, evo: 0 }, planFor);
+        push({ id: `eq:${slot}:${ci}:${to}`, label: "dmg.step.equip", labelArgs: { name: it.n, from, to, lv: ci * 100 + to }, gain: diff(bonusAt(it.n, to), bonusAt(it.n, from)), lines: [lineOf(r)] });
+        from = to;
+      }
+      const next = chain[ci + 1];
+      if (next) {
+        const r = computeChain([it, next], world.allm, cfg, { item: it.n, frm: it.mx, to: 0, evo: 1 }, planFor);
+        push({ id: `eq:${slot}:${ci}:evo`, label: "dmg.step.transmute", labelArgs: { name: it.n, next: next.n, lv: ci * 100 + 99 }, gain: diff(bonusAt(next.n, 0), bonusAt(it.n, it.mx)), lines: [lineOf(r)] });
+      }
+    });
+  }
+  return out;
+}
+
+// Every step, in a fixed order (the ranking keeps this order between equal steps). world (the page's data) is needed
+// for the equipment steps; without it they are left out.
+export const allSteps = (extra, damage, settings, world) =>
+  existingSteps(extra, damage, settings).concat(newSteps(damage, settings), equipmentSteps(world, damage, settings));

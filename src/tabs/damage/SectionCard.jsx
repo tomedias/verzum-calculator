@@ -13,6 +13,7 @@ export function useStepLabel() {
   return st => {
     const a = { ...st.labelArgs };
     if (a.name) a.name = n(a.name);
+    if (a.next) a.next = n(a.next);
     if (st.system === "passive") a.lv = PASSIVE_LEVELS[a.lv];
     return t(st.label, a);
   };
@@ -24,18 +25,21 @@ const pctText = v => String(Math.round(v * 100) / 100);
 export default function SectionCard({ section, r }) {
   const t = useT();
   const label = useStepLabel();
+  const n = useName();
   const gateText = g => t("dmg.gate." + g.kind, { need: g.need });
   const extraText = e => {
     const parts = [];
     if (e.bundle.length > 1) {
       // "Brave warrior 2 → M1", "Mount level 11": each run of levels once, the step itself left out
-      const lvText = st => (st.system === "passive" ? PASSIVE_LEVELS[st.labelArgs.lv] : st.labelArgs.lv);
+      const lvText = st => (st.system === "passive" ? PASSIVE_LEVELS[st.labelArgs.lv] : st.system === "equip" ? (st.labelArgs.to !== undefined ? "+" + st.labelArgs.to : label(st)) : st.labelArgs.lv);
       const runs = bundleRuns(e.bundle.slice(1)).reverse();
-      parts.push(t("dmg.with", { list: runs.map(r => (r.count > 1 ? label(r.from) + " → " + lvText(r.to) : label(r.from))).join(", ") }));
+      const runText = r => (r.from.system === "equip" && r.from.labelArgs.to !== undefined
+        ? t("dmg.step.equip", { name: n(r.from.labelArgs.name), from: r.from.labelArgs.from, to: r.to.labelArgs.to })
+        : r.count > 1 ? label(r.from) + " → " + lvText(r.to) : label(r.from));
+      parts.push(t("dmg.with", { list: runs.map(runText).join(", ") }));
     }
     if (e.waitsOn && e.waitsOn.length) parts.push(t("dmg.needs", { list: [...new Set(e.waitsOn.map(gateText))].join(", ") }));
     if (e.step.note) parts.push(t("dmg.kills", e.step.note));
-    if (e.vsTemp) parts.push(t("dmg.vsTemp", { pct: pctText(e.vsTemp.pct), cost: short(e.vsTemp.perHour), hours: Math.ceil(e.vsTemp.hours).toLocaleString("en-US") }));
     return parts.join(" · ");
   };
   const entry = (e, cls) => (
