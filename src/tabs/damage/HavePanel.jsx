@@ -2,7 +2,7 @@ import { useApp } from "../../store/useApp.js";
 import LevelSelect from "../../components/LevelSelect.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
-import { sectionOf, sortPermanent, SECTIONS } from "../../lib/damage/steps.js";
+import { sectionOf, permanentItems, SECTIONS } from "../../lib/damage/steps.js";
 import Icon from "../../components/Icon.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
 
@@ -11,7 +11,7 @@ const MOUNT_LEVELS = Array.from({ length: 31 }, (_, i) => String(i));   // index
 const raise = (pair, v) => { pair[0] = v; if (pair[1] < v) pair[1] = v; };   // keep the other tabs' target at or above it
 
 // "What you have": reads and writes the same settings the Pet, Mount, Biologist and Passives tabs use (the current
-// level, `[0]`), plus the Damage tab's own (level, pet level, rank, Gaya love items, guild, sets).
+// level, `[0]`), plus the Damage tab's own (level, pet level, rank, permanent items, Skill Master).
 export default function HavePanel({ damage }) {
   const t = useT();
   const n = useName();
@@ -31,15 +31,6 @@ export default function HavePanel({ damage }) {
           {row(t("dmg.level"), <CommitInput id="dmg-level" type="number" min="1" max="120" value={E.level} onCommit={whole(1, 120, (e, v) => { e.level = v; })} />)}
           {row(t("dmg.petLevel"), <CommitInput id="dmg-pet-level" type="number" min="1" max="120" value={E.petLevel} onCommit={whole(1, 120, (e, v) => { e.petLevel = v; })} />)}
           {row(t("dmg.rank"), choice("dmg-rank", E.rank, [t("dmg.rank0"), t("dmg.rank1"), t("dmg.rank2")], (e, v) => { e.rank = v; }))}
-        </div>
-
-        <div className="dmg-group">
-          <h3>{t("dmg.buffi")}</h3>
-          {damage.buffi.map(b => (
-            <label className="dmg-field dmg-check" key={b.section}><input type="checkbox" id={"dmg-buffi-" + b.section} checked={E.buffi[b.section] >= 1} onChange={ev => update(s => { s.ext.buffi[b.section] = ev.target.checked ? 1 : 0; })} /><span>{n(b.name)}</span></label>
-          ))}
-          <h3>{t("dmg.guild")}</h3>
-          {["monsters", "metins", "bosses", "dungeons"].map(sec => row(t("dmg.sec." + sec), choice("dmg-guild-" + sec, E.guild[sec], ["0", "1", "2", "3", "4", "5"], (e, v) => { e.guild[sec] = v; }), sec))}
         </div>
 
         <div className="dmg-group">
@@ -69,23 +60,25 @@ export default function HavePanel({ damage }) {
           <h3>{t("dmg.perms")}</h3>
           {/* one icon per item: click to say you have it (✓) or not (✗); hovering shows the wiki tooltip */}
           <div className="dmg-perms" role="group" aria-label={t("dmg.perms")}>
-            {sortPermanent(damage.permanent || []).map(x => {
+            {permanentItems(damage).map(x => {
               const have = !!E.perms[x.name], secs = Object.keys(x.gain);
-              const pct = x.gain[secs[0]];
               const where = secs.length === SECTIONS.length ? t("dmg.allSections") : secs.map(s => t("dmg.sec." + s)).join(", ");
+              // what the tile says: the damage it adds, else the set it belongs to
+              const caption = secs.length ? "+" + x.gain[secs[0]] + "% " + where : x.sets.map(n).join(", ");
               return (
-                <button type="button" key={x.name} id={"dmg-perm-" + x.vnum} className={"dmg-perm" + (have ? " have" : "")} aria-pressed={have}
+                <button type="button" key={x.name} id={"dmg-perm-" + x.vnum} className={"dmg-perm" + (have ? " owned" : "")} aria-pressed={have}
                   aria-label={n(x.name) + ": " + (have ? t("dmg.haveIt") : t("dmg.notYet"))}
                   onClick={() => update(st => { if (have) delete st.ext.perms[x.name]; else st.ext.perms[x.name] = true; })}>
                   <Icon name={x.name} size={36} vnum={x.vnum} />
                   <span className="dmg-mark" aria-hidden="true">{have ? "✓" : "✗"}</span>
-                  <span className="dmg-perm-gain">+{pct}% {where}</span>
+                  <span className="dmg-perm-gain">{caption}</span>
                 </button>
               );
             })}
           </div>
           <h3>{t("dmg.sets")}</h3>
-          {damage.sets.filter(s => !s.needs).map(s => (
+          {/* Herbalist and Blessing of the Sea follow the items above; only Skill Master is ticked here */}
+          {damage.sets.filter(s => s.needsText).map(s => (
             <label className="dmg-field dmg-check" key={s.name}><input type="checkbox" id={"dmg-set-" + s.name.replace(/\W+/g, "-")} checked={!!E.sets[s.name]} onChange={ev => update(st => { if (ev.target.checked) st.ext.sets[s.name] = true; else delete st.ext.sets[s.name]; })} /><span>{n(s.name)}</span></label>
           ))}
         </div>

@@ -42,9 +42,8 @@ export function bundleRuns(bundle) {
 // rankSection(steps, section, px):
 //   ranked: permanent steps that can be done now, cheapest Yang per 1% first; a step whose prerequisites are not
 //     done yet comes as a bundle with them (each counted once), costed and gained together.
-//   blocked: the same, but something that is not Yang is missing (pet level, guild 5/5, class skills…): waitsOn says what.
+//   blocked: the same, but something that is not Yang is missing (pet level, class skills…): waitsOn says what.
 //   later: needs a higher character level.
-//   free: guild skills and other steps not paid in Yang, whose previous level is done.
 //   temporary: buffs, with Yang per 1% and per 1% per hour (null when the duration is unknown).
 //   missing: names of items without a price; steps that need them are left out until they have one.
 export function rankSection(steps, section, px) {
@@ -52,7 +51,7 @@ export function rankSection(steps, section, px) {
   const costs = new Map();
   const costOf = s => { if (!costs.has(s.id)) costs.set(s.id, stepCost(s, px)); return costs.get(s.id); };
   const missing = new Set();
-  const out = { ranked: [], blocked: [], later: [], free: [], temporary: [], missing: [] };
+  const out = { ranked: [], blocked: [], later: [], temporary: [], missing: [] };
 
   const bundleOf = step => {
     const seen = new Set(), list = [];
@@ -72,10 +71,6 @@ export function rankSection(steps, section, px) {
       if (c.missing.length) { c.missing.forEach(n => missing.add(n)); continue; }
       const perPct = c.total / step.gain[section];
       out.temporary.push({ step, cost: c.total, perPct, perPctHour: step.hours > 0 ? perPct / step.hours : null });
-      continue;
-    }
-    if (step.kind === "nonYang") {
-      if (step.requires.every(r => { const p = byId.get(r); return !p || p.done; })) out.free.push(step);
       continue;
     }
     const bundle = bundleOf(step);

@@ -3,9 +3,9 @@
 // (data/damage.js) and what the player says they have (settings.ext). Pure functions, no React and no DOM.
 //
 // A step: { id, system, chain, label, labelArgs, gain: { section: % }, lines: [bill lines], requires: [step ids],
-//   gates: [{ kind, need, have }], note?, kind: "permanent" | "nonYang" | "temporary", hours?, done }.
+//   gates: [{ kind, need, have }], note?, kind: "permanent" | "temporary", hours?, done }.
 // chain groups the levels of one thing (a skill, the biologist, a rank…); gain is what the step adds on top of the previous one. lines are priced with priceOf (lib/bills.js).
-// requires are other steps (paid in Yang, ranked as a bundle); gates are not Yang (level, pet level, guild…).
+// requires are other steps (paid in Yang, ranked as a bundle); gates are not Yang (level, pet level, class skills…).
 
 import { bookPassiveLines, priceOf } from "../bills.js";
 import { missionPlan } from "../biology.js";
@@ -15,6 +15,7 @@ import { recipes } from "../../data/damageRecipes.js";
 const itemLine = name => (recipes[name] ? { ...recipes[name] } : { yang: 0, items: [[name, 1]] });
 
 export const SECTIONS = ["monsters", "metins", "bosses", "dungeons"];
+export const SKILL_MASTER_LEVEL = 103;   // the Skill Master set opens at this level (from the game, not on the wiki)
 
 // Which of the four sections a bonus text is about, or null. All races (PvP), magic/melee attack, half-humans,
 // elements, Razador/Nemere and defence never count.
@@ -123,23 +124,25 @@ export function existingSteps(extra, damage, settings) {
     }
   }
 
-  // passive sets: Passive Master follows the passive levels; the others are ticked by the player (ext.sets)
+  // passive sets. Passive Master follows the passive levels; Herbalist and Blessing of the Sea are made of their
+  // permanent items (perm:… steps, see newSteps), so only the missing ones are paid; Skill Master is ticked by the
+  // player (ext.sets) and opens at level 103 (from the game, not on the wiki).
   damage.sets.forEach((s, i) => {
-    const needs = s.needs || {};
-    const byLevels = Object.keys(needs).length > 0;
+    const needs = s.needs || {}, items = s.items || [];
+    const requires = Object.entries(needs).map(([k, L]) => `passive:${k}:${L}`).concat(items.map(n => `perm:${n}`));
+    const gates = s.needsText ? [{ kind: "text", need: s.needsText, have: false }, levelGate(SKILL_MASTER_LEVEL, level)] : [];
+    const done = s.needsText ? !!(E.sets && E.sets[s.name])
+      : Object.entries(needs).every(([k, L]) => ((E[k] && E[k][0]) || 0) >= L) && items.every(n => !!(E.perms && E.perms[n]));
     out.push({
       id: `set:${i}`, system: "set", chain: `set:${i}`, label: "dmg.step.set", labelArgs: { name: s.name },
-      gain: { ...s.gain }, lines: (s.items || []).map(itemLine),
-      requires: Object.entries(needs).map(([k, L]) => `passive:${k}:${L}`),
-      gates: s.needsText ? [{ kind: "text", need: s.needsText, have: false }] : [],
-      kind: "permanent",
-      done: byLevels ? Object.entries(needs).every(([k, L]) => ((E[k] && E[k][0]) || 0) >= L) : !!(E.sets && E.sets[s.name]),
+      gain: { ...s.gain }, lines: [], requires, gates, kind: "permanent", done,
     });
   });
   return out;
 }
 
-// Steps for the systems only the wiki has: rank, the Buffi love items, guild skills and temporary buffs.
+// Steps for the systems only the wiki has: rank, permanent items and temporary buffs. The Buffi love items and
+// guild skills are left out: they do not depend on the player alone.
 export function newSteps(damage, settings) {
   const E = ext(settings), out = [];
 
@@ -155,35 +158,9 @@ export function newSteps(damage, settings) {
     });
   });
 
-  // Buffi love items: the Gaya versions only (no marriage needed). ext.buffi[section]: 1 when the player has it.
-  const buffi = E.buffi || {};
-  for (const b of damage.buffi) {
-    out.push({
-      id: `buffi:${b.section}:gaya`, system: "buffi", chain: `buffi:${b.section}`, label: "dmg.step.item", labelArgs: { name: b.name },
-      gain: { [b.section]: b.pct }, lines: [{ yang: 0, items: b.gayaCost ? [["Gaya", b.gayaCost]] : [[b.name, 1]] }], requires: [], gates: [],
-      kind: "permanent", done: (buffi[b.section] || 0) >= 1,
-    });
-  }
-
-  // guild skills: paid in guild gold, so never ranked by Yang; Metin, boss and dungeon damage open at monster damage 5/5
-  const guild = E.guild || {};
-  for (const sec of SECTIONS) {
-    const t = damage.guild[sec];
-    if (!t) continue;
-    t.forEach((v, k) => {
-      const L = k + 1;
-      out.push({
-        id: `guild:${sec}:${L}`, system: "guild", chain: `guild:${sec}`, label: "dmg.step.guild", labelArgs: { sec, lv: L },
-        gain: { [sec]: v - (k ? t[k - 1] : 0) }, lines: [], requires: L > 1 ? [`guild:${sec}:${L - 1}`] : [],
-        gates: sec !== "monsters" && L === 1 ? [{ kind: "guild", need: 5, have: guild.monsters || 0 }] : [],
-        kind: "nonYang", done: (guild[sec] || 0) >= L,
-      });
-    });
-  }
-
   // permanent boost items, bought once: gain is what each adds over its free Bronze version (see fetch-damage.ps1)
   const perms = E.perms || {};
-  for (const x of damage.permanent || []) {
+  for (const x of permanentItems(damage)) {
     out.push({
       id: `perm:${x.name}`, system: "perm", chain: `perm:${x.name}`, label: "dmg.step.item", labelArgs: { name: x.name },
       gain: { ...x.gain }, lines: [itemLine(x.name)], requires: [], gates: [],
@@ -202,12 +179,21 @@ export function newSteps(damage, settings) {
   return out;
 }
 
-// The permanent items in a sensible order for the page: those that help everywhere first, then by section
-// (monsters, Metin stones, bosses, dungeons), and within a section dragon god items, then dews, then fish.
-export function sortPermanent(list) {
-  const secRank = x => { const k = Object.keys(x.gain); return k.length === SECTIONS.length ? -1 : Math.min(...k.map(s => SECTIONS.indexOf(s))); };
-  const kindRank = x => (/dragon god/i.test(x.name) ? 0 : /dew/i.test(x.name) ? 1 : /fish/i.test(x.name) ? 2 : 3);
-  return list.slice().sort((a, b) => secRank(a) - secRank(b) || kindRank(a) - kindRank(b) || a.name.localeCompare(b.name));
+// Every permanent item the page knows: those that give damage (damage.permanent, with what each adds over its
+// free Bronze version) and the other items of the Herbalist and Blessing of the Sea sets (no damage of their own).
+// [{ name, vnum, gain, sets: [set names] }], in game order: dragon god items, dews, potions, fish.
+export function permanentItems(damage) {
+  const list = (damage.permanent || []).map(x => ({ name: x.name, vnum: x.vnum, gain: { ...x.gain }, sets: [] }));
+  const ref = [];
+  for (const s of damage.sets) for (const n of s.items || []) {
+    ref.push(n);
+    let x = list.find(y => y.name === n);
+    if (!x) list.push(x = { name: n, vnum: (damage.itemVnums || {})[n] || 0, gain: {}, sets: [] });
+    x.sets.push(s.name);
+  }
+  const kind = x => (/dragon god/i.test(x.name) ? 0 : /dew/i.test(x.name) ? 1 : /potion/i.test(x.name) ? 2 : /fish/i.test(x.name) ? 3 : 4);
+  const at = x => { const i = ref.indexOf(x.name); return i < 0 ? ref.length : i; };
+  return list.sort((a, b) => kind(a) - kind(b) || at(a) - at(b) || a.name.localeCompare(b.name));
 }
 
 // Every step, in a fixed order (the ranking keeps this order between equal steps).

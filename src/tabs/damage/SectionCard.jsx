@@ -14,7 +14,6 @@ export function useStepLabel() {
     const a = { ...st.labelArgs };
     if (a.name) a.name = n(a.name);
     if (st.system === "passive") a.lv = PASSIVE_LEVELS[a.lv];
-    if (st.system === "guild") a.sec = t("dmg.sec." + a.sec).toLowerCase();
     return t(st.label, a);
   };
 }
@@ -42,11 +41,12 @@ export default function SectionCard({ section, r }) {
     <li key={e.step.id} className={cls}>
       <span className="dmg-what"><b>{label(e.step)}</b> <span className="dmg-gain">{t("dmg.gain", { pct: pctText(e.gain) })}</span>
         {extraText(e) && <span className="sub dmg-extra">{extraText(e)}</span>}</span>
-      <span className="dmg-cost"><Yang n={e.cost} /><span className="sub">{t("dmg.perPct", { cost: short(e.perPct) })}</span></span>
+      {/* nothing to pay in Yang that the guide knows of (Skill Master: class skills): no price to show */}
+      {e.cost > 0 ? <span className="dmg-cost"><Yang n={e.cost} /><span className="sub">{t("dmg.perPct", { cost: short(e.perPct) })}</span></span> : <span className="dmg-cost mute">–</span>}
     </li>
   );
   const [next, ...rest] = r.ranked;
-  const empty = !next && !r.free.length && !r.blocked.length && !r.later.length && !r.temporary.length;
+  const empty = !next && !r.blocked.length && !r.later.length && !r.temporary.length;
 
   return (
     <section className="card dmg-sec" aria-label={t("dmg.sec." + section)}>
@@ -54,13 +54,6 @@ export default function SectionCard({ section, r }) {
       <div className="pad">
         {next && <><h3 className="dmg-next">{t("dmg.next")}</h3><ul className="dmg-list">{entry(next, "dmg-top")}</ul></>}
         {rest.length > 0 && <><h3>{t("dmg.then")}</h3><ul className="dmg-list">{rest.slice(0, SHOWN - 1).map(e => entry(e))}</ul></>}
-        {r.free.length > 0 && <>
-          <h3>{t("dmg.free")}</h3>
-          <ul className="dmg-list">{r.free.map(st => {
-            const waits = st.gates.filter(g => !(g.need === true ? g.have === true : g.have >= g.need));
-            return <li key={st.id}><span className="dmg-what"><b>{label(st)}</b> <span className="dmg-gain">{t("dmg.gain", { pct: pctText(st.gain[section]) })}</span>{waits.length > 0 && <span className="sub dmg-extra">{t("dmg.needs", { list: waits.map(gateText).join(", ") })}</span>}</span></li>;
-          })}</ul>
-        </>}
         {r.blocked.length > 0 && <><h3>{t("dmg.blocked")}</h3><ul className="dmg-list dmg-dim">{r.blocked.slice(0, SHOWN).map(e => entry(e))}</ul></>}
         {r.later.length > 0 && <><h3>{t("dmg.later")}</h3><ul className="dmg-list dmg-dim">{r.later.slice(0, SHOWN).map(e => entry(e))}</ul></>}
         {r.temporary.length > 0 && <>

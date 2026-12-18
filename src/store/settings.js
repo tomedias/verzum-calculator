@@ -21,7 +21,7 @@ export function indexItems(list) {
 // allm is every priced material: item steps refer to materials by their position in it.
 // pity is the "fails until guaranteed" numbers, { item: { level: fails } }. None are built in: they only come from the database.
 // priceAge is when each shared price was last saved (see lib/freshness.js): built-in prices have no date.
-// Items only the Damage tab prices (rank tokens, Buffi love items, elixirs, set potions and fish): they get a row on
+// Items only the Damage tab prices (rank tokens, elixirs, permanent items): they get a row on
 // the Prices tab like the other extra items. Gaya-priced ones are paid in Gaya and need no row; crafted ones
 // (data/damageRecipes.js) give rows to what they are made of.
 export function damageItemNames(d) {
@@ -32,7 +32,6 @@ export function damageItemNames(d) {
     if (n !== "Yang" && n !== "Gaya" && !names.includes(n)) names.push(n);
   };
   d.rank.forEach(r => r.fruit.items.forEach(([n]) => add(n)));
-  d.buffi.forEach(b => { if (!b.gayaCost) add(b.name); });
   d.temporary.forEach(b => add(b.name));
   d.sets.forEach(s => (s.items || []).forEach(add));
   (d.permanent || []).forEach(x => add(x.name));
@@ -66,9 +65,9 @@ export function defaultSettings(data) {
     localCfg: false,   // true when rules were changed in this browser only
     ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount, bio, craft,
       // Damage tab: what the player has that no other tab asks for. rank: 0 none, 1 Heroic, 2 Divine;
-      // buffi per section: 1 when the player has the Gaya love item; guild skill levels 0-5; sets: { set name: true }
+      // sets and perms: { name: true } for the sets and permanent items the player has
       level: 1, petLevel: 1, rank: 0, ownSkins: data.extra.skins.map(() => false),
-      buffi: { monsters: 0, metins: 0, bosses: 0 }, guild: { monsters: 0, metins: 0, bosses: 0, dungeons: 0 }, sets: {}, perms: {} },
+      sets: {}, perms: {} },
     prices: d.prices,
     gaya: d.gaya,
     rules: d.rules,
@@ -121,16 +120,15 @@ export function mergeSettings(current, saved, data) {
     if (whole(se.level, 1, 120)) state.ext.level = se.level;
     if (whole(se.petLevel, 1, 120)) state.ext.petLevel = se.petLevel;
     if (whole(se.rank, 0, 2)) state.ext.rank = se.rank;
-    for (const [k, hi] of [["buffi", 2], ["guild", 5]]) {
-      state.ext[k] = { ...d.ext[k] };
-      if (se[k] && typeof se[k] === "object") for (const sec in d.ext[k]) if (whole(se[k][sec], 0, hi)) state.ext[k][sec] = se[k][sec];
-    }
-    // buffi used to have 2 for the full love item (now left out): it fills the same slot, so it counts as having it
-    for (const sec in state.ext.buffi) state.ext.buffi[sec] = Math.min(state.ext.buffi[sec], 1);
     state.ext.ownSkins = d.ext.ownSkins.map((v, i) => (Array.isArray(se.ownSkins) && se.ownSkins[i] === true) || v);
     for (const k of ["sets", "perms"]) {   // { name: true } for what the player has
       state.ext[k] = {};
       if (se[k] && typeof se[k] === "object") for (const name in se[k]) if (se[k][name] === true) state.ext[k][name] = true;
+    }
+    // Herbalist and Blessing of the Sea used to be ticks of their own; they are now made of their items
+    for (const set of damage.sets) if (set.items && state.ext.sets[set.name]) {
+      set.items.forEach(n => { state.ext.perms[n] = true; });
+      delete state.ext.sets[set.name];
     }
     const sc = saved.ext.craft, dc = d.ext.craft;
     state.ext.craft = dc;

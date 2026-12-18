@@ -7,7 +7,7 @@ import { icons } from "../src/data/icons.js";
 import { recipes } from "../src/data/damageRecipes.js";
 import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, sortPermanent } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
@@ -20,7 +20,8 @@ const check = (name, fn) => { try { fn(); results.push("PASS  " + name); } catch
 
 // ----- the generated data
 check("damage data has every part", () => {
-  for (const k of ["passives", "sets", "rank", "buffi", "guild", "temporary", "permanent"]) ok(k in damage, k);
+  for (const k of ["passives", "sets", "rank", "temporary", "permanent"]) ok(k in damage, k);
+  ok(!("buffi" in damage) && !("guild" in damage), "Buffi love items and guild skills are left out");
 });
 check("passive tables have 41 levels and never fall", () => {
   for (const [key, secs] of Object.entries(damage.passives)) for (const [sec, arr] of Object.entries(secs)) {
@@ -33,13 +34,6 @@ check("brave warrior gives 10% Metin at P and 2% at level 1", () => {
 });
 check("rank: Heroic 3%, Divine 5% monsters", () => {
   ok(damage.rank[0].gain.monsters === 3 && damage.rank[1].gain.monsters === 5, "rank");
-});
-check("buffi has only the 3 Gaya love items, one per section (the full ones need marriage: left out)", () => {
-  ok(damage.buffi.length === 3 && damage.buffi.every(b => b.gaya), "count " + damage.buffi.length);
-  for (const s of ["monsters", "metins", "bosses"]) ok(damage.buffi.filter(b => b.section === s).length === 1, s);
-});
-check("guild tables have 5 rising levels per section", () => {
-  for (const s of SECTIONS) { const a = damage.guild[s]; ok(a.length === 5 && a[4] >= a[0], s); }
 });
 
 // ----- steps from the systems the site already has
@@ -91,7 +85,7 @@ check("bookPassiveLines: brave from index 20 to 22 is 3 reads", () => {
   ok(b.need["Passive Skill Book (G)"] === 3, "books " + b.need["Passive Skill Book (G)"]);   // readings 1 + 2, in the Master grade (recipe pbooks[1])
 });
 
-// ----- rank, Buffi, guild and temporary buffs
+// ----- rank and temporary buffs (no Buffi love items, no guild skills: not up to the player)
 check("rank Divine adds 2% over Heroic", () => {
   const st = newSteps(damage, fresh()).find(s => s.id === "rank:1");
   near(st.gain.monsters, 2); ok(st.requires[0] === "rank:0", "req");
@@ -107,13 +101,8 @@ check("no full love items and no marriage gate anywhere", () => {
   ok(!st.some(x => x.id.endsWith(":full")), "full item step");
   ok(!st.some(x => x.gates.some(g => g.kind === "married")), "married gate");
 });
-check("owning the Gaya love item marks it done", () => {
-  const s = fresh(); s.ext.buffi.monsters = 1;
-  ok(newSteps(damage, s).find(x => x.id === "buffi:monsters:gaya").done, "done");
-});
-check("guild boss damage needs monster damage 5/5", () => {
-  const st = newSteps(damage, fresh()).find(s => s.id === "guild:bosses:1");
-  ok(st.kind === "nonYang" && st.gates.some(g => g.kind === "guild" && g.need === 5), "gate");
+check("no Buffi or guild steps", () => {
+  ok(!allSteps(extra, damage, fresh()).some(x => x.system === "buffi" || x.system === "guild" || x.kind === "nonYang"), "found");
 });
 check("temporary buffs are kind temporary", () => {
   const t = newSteps(damage, fresh()).filter(s => s.system === "temp");
@@ -172,46 +161,41 @@ check("done steps and other sections are left out", () => {
   const r = rankSection([mk("d", 1, { monsters: 1 }, { done: true }), mk("o", 1, { bosses: 1 })], "monsters", tpx);
   ok(r.ranked.length === 0, ids(r.ranked));
 });
-check("free and temporary lists", () => {
+check("temporary list", () => {
   const r = rankSection([
-    mk("g1", 0, { bosses: 1 }, { kind: "nonYang", gates: [{ kind: "guild", need: 5, have: 0 }] }),
-    mk("g2", 0, { bosses: 1 }, { kind: "nonYang", requires: ["g1"] }),
     mk("t", 2, { bosses: 5 }, { kind: "temporary", hours: 2 }),
     mk("t0", 2, { bosses: 5 }, { kind: "temporary", hours: 0 }),
   ], "bosses", tpx);
-  ok(r.free.map(s => s.id).join() === "g1", r.free.map(s => s.id).join());
   near(r.temporary[0].perPct, 40); near(r.temporary[0].perPctHour, 20); ok(r.temporary[1].perPctHour === null, "unknown hours");
 });
 check("fresh settings rank something in every section", () => {
   const s = fresh(), px = priceOf(s), steps = allSteps(extra, damage, s);
-  for (const sec of SECTIONS) { const r = rankSection(steps, sec, px); ok(r.ranked.length + r.later.length + r.blocked.length + r.free.length > 0, sec); }
+  for (const sec of SECTIONS) { const r = rankSection(steps, sec, px); ok(r.ranked.length + r.later.length + r.blocked.length > 0, sec); }
 });
 
 // ----- saved settings for what the player has
 check("new ext defaults exist", () => {
   const e = fresh().ext;
   ok(e.level === 1 && e.petLevel === 1 && e.rank === 0 && !("married" in e), "plain");
-  ok(JSON.stringify(e.buffi) === '{"monsters":0,"metins":0,"bosses":0}', "buffi");
-  ok(JSON.stringify(e.guild) === '{"monsters":0,"metins":0,"bosses":0,"dungeons":0}', "guild");
+  ok(!("buffi" in e) && !("guild" in e), "no Buffi or guild settings");
   ok(JSON.stringify(e.sets) === "{}", "sets");
 });
 check("old saved settings load with new defaults", () => {
   const data = initialData(), m = mergeSettings(fresh(), { ext: { rod: [0, 9] } }, data);
-  ok(m.ext.rank === 0 && m.ext.guild.bosses === 0 && m.ext.buffi.metins === 0 && m.ext.level === 1, "defaults");
+  ok(m.ext.rank === 0 && m.ext.level === 1 && JSON.stringify(m.ext.perms) === "{}", "defaults");
 });
 check("bad values are dropped", () => {
   const data = initialData();
-  const m = mergeSettings(fresh(), { ext: { rank: 7, level: 500, petLevel: "x", guild: { bosses: -1, metins: 9 }, buffi: { monsters: 3 }, sets: { Herbalist: "no" } } }, data);
+  const m = mergeSettings(fresh(), { ext: { rank: 7, level: 500, petLevel: "x", sets: { Herbalist: "no" } } }, data);
   ok(m.ext.rank === 0 && m.ext.level === 1 && m.ext.petLevel === 1, "plain " + JSON.stringify([m.ext.rank, m.ext.level, m.ext.petLevel]));
-  ok(m.ext.guild.bosses === 0 && m.ext.guild.metins === 0 && m.ext.buffi.monsters === 0, "nested");
   ok(!("Herbalist" in m.ext.sets), "sets");
 });
 check("good values kept", () => {
   const data = initialData();
-  const m = mergeSettings(fresh(), { ext: { rank: 2, level: 99, petLevel: 70, guild: { monsters: 5, bosses: 3 }, buffi: { bosses: 1, metins: 2 }, sets: { Herbalist: true } } }, data);
+  const m = mergeSettings(fresh(), { ext: { rank: 2, level: 99, petLevel: 70, guild: { monsters: 5 }, buffi: { bosses: 1 }, sets: { "Skill Master": true } } }, data);
   ok(m.ext.rank === 2 && m.ext.level === 99 && m.ext.petLevel === 70 && !("married" in m.ext), "plain");
-  ok(m.ext.guild.monsters === 5 && m.ext.guild.bosses === 3 && m.ext.buffi.bosses === 1 && m.ext.sets.Herbalist === true, "nested");
-  ok(m.ext.buffi.metins === 1, "an old saved full item (2) counts as having the slot (1)");
+  ok(m.ext.sets["Skill Master"] === true, "nested");
+  ok(!("guild" in m.ext) && !("buffi" in m.ext), "old Buffi and guild values are dropped");
 });
 
 // ----- the tab's text
@@ -225,7 +209,7 @@ check("every step label key exists", () => {
   for (const st of allSteps(extra, damage, fresh())) ok(en[st.label] && pt[st.label], st.label);
 });
 check("new items have Portuguese names", () => {
-  for (const n of ["Fruit of life (S)", "Fruit of life (M)", "Rank Token", ...damage.buffi.map(b => b.name), ...damage.temporary.map(b => b.name)]) ok(names[n], n);
+  for (const n of ["Fruit of life (S)", "Fruit of life (M)", "Rank Token", ...damage.temporary.map(b => b.name)]) ok(names[n], n);
 });
 check("biologist 'all done' survives a reload", () => {
   const data = initialData(), last = data.extra.biology.length;
@@ -267,11 +251,6 @@ check("new damage items get a row on the Prices tab and keep a saved price", () 
   ok(!data.xmats.includes("Love bracelet") && !data.xmats.includes("Necklace of love"), "full love items have no price row");
   for (const n of ["Rank Token", "Dragon God Elixir (5% Strength against Bosses)"]) ok(data.xmats.includes(n) && data.allm.includes(n), n);
   ok(mergeSettings(fresh(), { prices: { "Rank Token": 5000000 } }, data).prices["Rank Token"] === 5000000, "saved price kept");
-});
-check("Gaya love items cost 35 Gaya", () => {
-  ok(damage.buffi.filter(b => b.gaya).every(b => b.gayaCost === 35), "scraped");
-  const st = newSteps(damage, fresh()).find(x => x.id === "buffi:monsters:gaya");
-  ok(JSON.stringify(st.lines[0].items) === '[["Gaya",35]]', JSON.stringify(st.lines[0].items));
 });
 check("skin limit is a double price, not a level gate", () => {
   const s = fresh(), a = existingSteps(extra, damage, s).find(x => x.id === "skin:0");
@@ -340,8 +319,8 @@ check("steps pay the recipe, not a price for the item", () => {
   const st = allSteps(extra, damage, fresh());
   const dga = st.find(x => x.id === "perm:Dragon god attack");
   ok(itemsOf(dga.lines[0])["Plant Chest"] === 2500, JSON.stringify(dga.lines));
-  const herb = st.find(x => x.id === "set:2");   // Herbalist
-  ok(herb.lines.every(l => !l.items.some(([n]) => /dew|potion/.test(n))), "set pays recipes");
+  const red = st.find(x => x.id === "perm:Red dew (Permanent)");
+  ok(itemsOf(red.lines[0])["Plant Chest"] === 2160, "a set item pays its recipe");
 });
 check("price rows: Plant Chest and Gold Herb in, the crafted items out", () => {
   const d = initialData();
@@ -375,9 +354,33 @@ check("fishing points and the tear get price rows, icons and Portuguese names", 
   ok(!d.xmats.includes("Boss Fish (Permanent)"), "crafted fish has no row");
 });
 
-check("permanent items sort: every section first, then monsters, Metins, bosses; dragon god, dew, fish", () => {
-  const order = sortPermanent(damage.permanent).map(x => x.name).join(" | ");
-  ok(order === "Dragon god attack | Dragon god intelligence | Monster Fish (Permanent) | Cyan dew (Permanent) | Metin Fish (Permanent) | Grey dew (Permanent) | Boss Fish (Permanent)", order);
+check("the grid has every permanent dew, potion and fish, in game order, each with its wiki number", () => {
+  const list = permanentItems(damage);
+  const order = list.map(x => x.name.replace(" (Permanent)", "")).join(" | ");
+  ok(order === "Dragon god attack | Dragon god intelligence | Red dew | Pink dew | Yellow dew | Green dew | Blue dew | White dew | Cyan dew | Grey dew | Green potion | Purple potion | Vitality Fish | Strength Fish | Dexterity Fish | Intelligence Fish | Attack Fish | Monster Fish | Element Resistance Fish | Metin Fish | Boss Fish", order);
+  for (const x of list) ok(x.vnum > 0, "vnum " + x.name);
+  ok(list.find(x => x.name === "Boss Fish (Permanent)").gain.bosses === 8 && !Object.keys(list.find(x => x.name === "Red dew (Permanent)").gain).length, "gains");
+});
+check("Skill Master needs level 103", () => {
+  const st = existingSteps(extra, damage, fresh()).find(x => x.id === "set:0");
+  ok(st.gates.some(g => g.kind === "level" && g.need === 103), JSON.stringify(st.gates));
+});
+check("Herbalist is made of its item steps: done when all are owned, only the missing ones are paid", () => {
+  const s = fresh(), herbalist = damage.sets.find(x => x.name === "Herbalist");
+  const set = () => allSteps(extra, damage, s).find(x => x.id === "set:" + damage.sets.indexOf(herbalist));
+  ok(set().lines.length === 0, "no lines of its own");
+  for (const n of herbalist.items) ok(set().requires.includes("perm:" + n), "requires " + n);
+  herbalist.items.slice(0, 6).forEach(n => { s.ext.perms[n] = true; });
+  ok(!set().done, "not done with 6 of 8");
+  const px = n => (n === "Yang" ? 1 : { "Plant Chest": 1, "Gold Herb": 1, Gaya: 1 }[n] || 0);
+  const r = rankSection(allSteps(extra, damage, s), "monsters", px), e = r.ranked.find(x => x.step.id === set().id);
+  ok(e && e.bundle.length === 3, "bundle: the set and the 2 missing potions " + (e && e.bundle.map(b => b.id).join()));
+  herbalist.items.forEach(n => { s.ext.perms[n] = true; });
+  ok(set().done, "done with all 8");
+});
+check("an old Herbalist or Blessing of the Sea tick marks all its items as owned", () => {
+  const m = mergeSettings(fresh(), { ext: { sets: { Herbalist: true } } }, initialData());
+  for (const n of damage.sets.find(x => x.name === "Herbalist").items) ok(m.ext.perms[n] === true, n);
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;
