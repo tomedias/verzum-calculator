@@ -134,6 +134,7 @@ export default {
   "dmg.bio": "Biólogo: missão atual",
   "dmg.bioDone": "Todas feitas",
   "dmg.passives": "Habilidades passivas",
+  "dmg.perms": "Itens permanentes que tens",
   "dmg.sets": "Bónus de conjunto que tens",
   "dmg.sec.monsters": "Monstros",
   "dmg.sec.metins": "Pedras Metin",

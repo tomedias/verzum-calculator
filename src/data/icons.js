@@ -258,5 +258,11 @@ export const icons = {
   "Monster Fish (Permanent)": [15, 12, 32],
   "Element Resistance Fish (Permanent)": [16, 12, 32],
   "Metin Fish (Permanent)": [17, 12, 32],
-  "Boss Fish (Permanent)": [18, 12, 32]
+  "Boss Fish (Permanent)": [18, 12, 32],
+  "Dragon god attack": [19, 12, 32],
+  "Dragon god intelligence": [0, 13, 32],
+  "Cyan dew (Permanent)": [1, 13, 32],
+  "Grey dew (Permanent)": [2, 13, 32],
+  "Pet namer": [3, 13, 32],
+  "Mount namer": [4, 13, 32]
 };

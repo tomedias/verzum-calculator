@@ -22,6 +22,16 @@ export default {
   "Passive Master": "Mestre Passivo",
   "Herbalist": "Herbalista",
   "Blessing of the Sea": "Bênção do Mar",
+  // permanent boost items (wiki.verzum.to/pt tooltips)
+  "Dragon god attack": "Ataque do Deus Dragão",
+  "Dragon god intelligence": "Magia do Deus Dragão",
+  "Cyan dew (Permanent)": "Orvalho Ciano (Permanente)",
+  "Grey dew (Permanent)": "Orvalho Cinzento (Permanente)",
+  "Pet namer": "Nomeador de Pet",
+  "Mount namer": "Nomeador de Montada",
+  "Monster Fish (Permanent)": "Peixe dos Monstros (Permanente)",
+  "Metin Fish (Permanent)": "Peixe Metin (Permanente)",
+  "Boss Fish (Permanent)": "Peixe do Boss (Permanente)",
   // ----- armour: warrior
   "Monk plate armour": "Armadura de Monge",
   "Iron plate armour": "Armadura de Ferro",

@@ -29,6 +29,7 @@ export function damageItemNames(d) {
   d.buffi.forEach(b => { if (!b.gayaCost) add(b.name); });
   d.temporary.forEach(b => add(b.name));
   d.sets.forEach(s => (s.items || []).forEach(add));
+  (d.permanent || []).forEach(x => add(x.name));
   return names;
 }
 const allXmats = () => builtInXmats.concat(damageItemNames(damage).filter(n => !mats.includes(n) && !builtInXmats.includes(n)));
@@ -61,7 +62,7 @@ export function defaultSettings(data) {
       // Damage tab: what the player has that no other tab asks for. rank: 0 none, 1 Heroic, 2 Divine;
       // buffi per section: 1 when the player has the Gaya love item; guild skill levels 0-5; sets: { set name: true }
       level: 1, petLevel: 1, rank: 0, ownSkins: data.extra.skins.map(() => false),
-      buffi: { monsters: 0, metins: 0, bosses: 0 }, guild: { monsters: 0, metins: 0, bosses: 0, dungeons: 0 }, sets: {} },
+      buffi: { monsters: 0, metins: 0, bosses: 0 }, guild: { monsters: 0, metins: 0, bosses: 0, dungeons: 0 }, sets: {}, perms: {} },
     prices: d.prices,
     gaya: d.gaya,
     rules: d.rules,
@@ -121,8 +122,10 @@ export function mergeSettings(current, saved, data) {
     // buffi used to have 2 for the full love item (now left out): it fills the same slot, so it counts as having it
     for (const sec in state.ext.buffi) state.ext.buffi[sec] = Math.min(state.ext.buffi[sec], 1);
     state.ext.ownSkins = d.ext.ownSkins.map((v, i) => (Array.isArray(se.ownSkins) && se.ownSkins[i] === true) || v);
-    state.ext.sets = {};
-    if (se.sets && typeof se.sets === "object") for (const name in se.sets) if (se.sets[name] === true) state.ext.sets[name] = true;
+    for (const k of ["sets", "perms"]) {   // { name: true } for what the player has
+      state.ext[k] = {};
+      if (se[k] && typeof se[k] === "object") for (const name in se[k]) if (se[k][name] === true) state.ext[k][name] = true;
+    }
     const sc = saved.ext.craft, dc = d.ext.craft;
     state.ext.craft = dc;
     if (sc && typeof sc === "object") {

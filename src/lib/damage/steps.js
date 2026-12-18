@@ -177,6 +177,16 @@ export function newSteps(damage, settings) {
     });
   }
 
+  // permanent boost items, bought once: gain is what each adds over its free Bronze version (see fetch-damage.ps1)
+  const perms = E.perms || {};
+  for (const x of damage.permanent || []) {
+    out.push({
+      id: `perm:${x.name}`, system: "perm", chain: `perm:${x.name}`, label: "dmg.step.item", labelArgs: { name: x.name },
+      gain: { ...x.gain }, lines: [{ yang: 0, items: [[x.name, 1]] }], requires: [], gates: [],
+      kind: "permanent", done: !!perms[x.name],
+    });
+  }
+
   // temporary buffs: never in the permanent ranking
   damage.temporary.forEach((b, i) => {
     out.push({

@@ -18,7 +18,7 @@ const check = (name, fn) => { try { fn(); results.push("PASS  " + name); } catch
 
 // ----- the generated data
 check("damage data has every part", () => {
-  for (const k of ["passives", "sets", "rank", "buffi", "guild", "temporary"]) ok(k in damage, k);
+  for (const k of ["passives", "sets", "rank", "buffi", "guild", "temporary", "permanent"]) ok(k in damage, k);
 });
 check("passive tables have 41 levels and never fall", () => {
   for (const [key, secs] of Object.entries(damage.passives)) for (const [sec, arr] of Object.entries(secs)) {
@@ -289,6 +289,31 @@ check("owning a skin is its own setting, not the Pet tab's bill tick", () => {
 check("every priced item has an icon", () => {
   const no = initialData().allm.filter(n => !icons[n]);
   ok(no.length === 0, "no icon: " + no.join(", "));
+});
+
+// ----- permanent boost items (dragon god potions, permanent dews and fish, namers): Bronze ones are free
+const perm = name => damage.permanent.find(x => x.name === name);
+check("permanent items: only what each adds over its free Bronze version", () => {
+  ok(JSON.stringify(perm("Dragon god attack").gain) === '{"monsters":5,"metins":5,"bosses":5,"dungeons":5}', JSON.stringify(perm("Dragon god attack").gain));
+  ok(JSON.stringify(perm("Dragon god intelligence").gain) === '{"monsters":5}', JSON.stringify(perm("Dragon god intelligence").gain));
+  ok(perm("Cyan dew (Permanent)").gain.metins === 7 && perm("Grey dew (Permanent)").gain.bosses === 7, "dews");
+  ok(perm("Monster Fish (Permanent)").gain.monsters === 8 && perm("Metin Fish (Permanent)").gain.metins === 8 && perm("Boss Fish (Permanent)").gain.bosses === 8, "fish");
+  ok(perm("Pet namer").gain.bosses === 5 && perm("Mount namer").gain.metins === 5, "namers");
+});
+check("no Bronze, ring, amulet or love items among the permanent ones", () => {
+  for (const x of damage.permanent) ok(!/Bronze|ring|amulet|love|Harmony/i.test(x.name), x.name);
+});
+check("a permanent item is a one-off step, done when ticked", () => {
+  const s = fresh(), st = () => newSteps(damage, s).find(x => x.id === "perm:Pet namer");
+  ok(st() && !st().done && st().lines[0].items[0][0] === "Pet namer", "step");
+  s.ext.perms["Pet namer"] = true;
+  ok(st().done, "done");
+  const m = mergeSettings(fresh(), { ext: { perms: { "Pet namer": true, "Mount namer": "yes" } } }, initialData());
+  ok(m.ext.perms["Pet namer"] === true && !("Mount namer" in m.ext.perms), JSON.stringify(m.ext.perms));
+});
+check("permanent items get a price row, an icon and a Portuguese name", () => {
+  const d = initialData();
+  for (const x of damage.permanent) { ok(d.xmats.includes(x.name) || d.allm.includes(x.name), "price " + x.name); ok(icons[x.name], "icon " + x.name); ok(names[x.name], "pt " + x.name); }
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

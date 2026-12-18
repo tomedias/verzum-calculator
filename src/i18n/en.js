@@ -134,6 +134,7 @@ export default {
   "dmg.bio": "Biologist: current mission",
   "dmg.bioDone": "All done",
   "dmg.passives": "Passive skills",
+  "dmg.perms": "Permanent items you have",
   "dmg.sets": "Set bonuses you have",
   "dmg.sec.monsters": "Monsters",
   "dmg.sec.metins": "Metin stones",

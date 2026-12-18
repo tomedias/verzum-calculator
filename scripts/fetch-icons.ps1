@@ -2,7 +2,8 @@
 # The icons come from the Verzum wiki: every item picture there has the item's English name as its alt text.
 #
 # Run from the project folder, with the names to add and the wiki system pages to look on:
-#   powershell -ExecutionPolicy Bypass -File scripts/fetch-icons.ps1 -Names "Rank Token","Love bracelet" -Pages rank,buffi_system
+#   & .\scripts\fetch-icons.ps1 -Names "Rank Token","Love bracelet" -Pages rank,buffi_system
+# A page is a system page (rank) or any wiki path with a slash (items/item_fish).
 # Names that already have an icon, or that no page shows, are skipped (and reported).
 
 param(
@@ -23,9 +24,15 @@ if (-not $Names.Count) { 'Every name already has an icon.'; return }
 # picture address per name, from the pages' <img ... src="…" alt="name">
 $src = @{}
 foreach ($p in $Pages) {
-  $r = Invoke-WebRequest -UseBasicParsing ('https://wiki.verzum.to/en/systems/' + $p)
+  $url = if ($p -match '/') { 'https://wiki.verzum.to/en/' + $p } else { 'https://wiki.verzum.to/en/systems/' + $p }
+  $r = Invoke-WebRequest -UseBasicParsing $url
   $page = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray())
   foreach ($m in [regex]::Matches($page, '<img[^>]*\ssrc="([^"]+)"[^>]*\salt="([^"]+)"')) {
+    $alt = [System.Net.WebUtility]::HtmlDecode($m.Groups[2].Value)
+    if ($Names -contains $alt -and -not $src.ContainsKey($alt)) { $src[$alt] = $m.Groups[1].Value }
+  }
+  # item list pages: cards with the picture (empty alt) followed by the name
+  foreach ($m in [regex]::Matches($page, '<img src="([^"]+)" alt=""[^>]*></span><span class="wk-card__name">([^<]+)<')) {
     $alt = [System.Net.WebUtility]::HtmlDecode($m.Groups[2].Value)
     if ($Names -contains $alt -and -not $src.ContainsKey($alt)) { $src[$alt] = $m.Groups[1].Value }
   }

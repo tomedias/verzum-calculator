@@ -65,6 +65,10 @@ export default function HavePanel({ damage }) {
         <div className="dmg-group">
           <h3>{t("dmg.passives")}</h3>
           {X.passives4.map(p => row(n(p.name), choice("dmg-passive-" + p.key, Math.min(E[p.key][0], 40), PASSIVE_LEVELS, (e, v) => raise(e[p.key], v)), p.key))}
+          <h3>{t("dmg.perms")}</h3>
+          {(damage.permanent || []).map(x => (
+            <label className="dmg-field dmg-check" key={x.name}><input type="checkbox" id={"dmg-perm-" + x.vnum} checked={!!E.perms[x.name]} onChange={ev => update(st => { if (ev.target.checked) st.ext.perms[x.name] = true; else delete st.ext.perms[x.name]; })} /><span>{n(x.name)}</span></label>
+          ))}
           <h3>{t("dmg.sets")}</h3>
           {damage.sets.filter(s => !s.needs).map(s => (
             <label className="dmg-field dmg-check" key={s.name}><input type="checkbox" id={"dmg-set-" + s.name.replace(/\W+/g, "-")} checked={!!E.sets[s.name]} onChange={ev => update(st => { if (ev.target.checked) st.ext.sets[s.name] = true; else delete st.ext.sets[s.name]; })} /><span>{n(s.name)}</span></label>
