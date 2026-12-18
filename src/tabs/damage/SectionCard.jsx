@@ -1,5 +1,5 @@
 import { short } from "../../lib/format.js";
-import { bundleRuns } from "../../lib/damage/rank.js";
+import { bundleRuns, equipRange } from "../../lib/damage/rank.js";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
 import Yang from "../../components/Yang.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
@@ -29,10 +29,11 @@ export default function SectionCard({ section, r }) {
   const gateText = g => t("dmg.gate." + g.kind, { need: g.need });
   const extraText = e => {
     const parts = [];
-    if (e.bundle.length > 1) {
+    const range = equipRange(e), others = range ? range.rest : e.bundle.slice(1);
+    if (others.length) {
       // "Brave warrior 2 → M1", "Mount level 11": each run of levels once, the step itself left out
       const lvText = st => (st.system === "passive" ? PASSIVE_LEVELS[st.labelArgs.lv] : st.system === "equip" ? (st.labelArgs.to !== undefined ? "+" + st.labelArgs.to : label(st)) : st.labelArgs.lv);
-      const runs = bundleRuns(e.bundle.slice(1)).reverse();
+      const runs = bundleRuns(others).reverse();
       const runText = r => (r.from.system === "equip" && r.from.labelArgs.to !== undefined
         ? t("dmg.step.equip", { name: n(r.from.labelArgs.name), from: r.from.labelArgs.from, to: r.to.labelArgs.to })
         : r.count > 1 ? label(r.from) + " → " + lvText(r.to) : label(r.from));
@@ -42,9 +43,11 @@ export default function SectionCard({ section, r }) {
     if (e.step.note) parts.push(t("dmg.kills", e.step.note));
     return parts.join(" · ");
   };
+  // an equipment entry reads as its whole range ("+3 → +9"), not as its last step
+  const titleOf = e => { const r = equipRange(e); return r ? t("dmg.step.equip", { name: n(r.name), from: r.from, to: r.to }) : label(e.step); };
   const entry = (e, cls) => (
     <li key={e.step.id} className={cls}>
-      <span className="dmg-what"><b>{label(e.step)}</b> <span className="dmg-gain">{t("dmg.gain", { pct: pctText(e.gain) })}</span>
+      <span className="dmg-what"><b>{titleOf(e)}</b> <span className="dmg-gain">{t("dmg.gain", { pct: pctText(e.gain) })}</span>
         {extraText(e) && <span className="sub dmg-extra">{extraText(e)}</span>}</span>
       {/* nothing to pay in Yang that the guide knows of (Skill Master: class skills): no price to show */}
       {e.cost > 0 ? <span className="dmg-cost"><Yang n={e.cost} /><span className="sub">{t("dmg.perPct", { cost: short(e.perPct) })}</span></span> : <span className="dmg-cost mute">–</span>}

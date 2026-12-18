@@ -91,11 +91,18 @@ a{color:var(--gold)}
 @media (max-width:620px){.dmg-group-wide{grid-column:auto}}
 .dmg-equip-body{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:flex-start}
 .dmg-slots{position:relative;flex:0 0 auto;width:min(329px,100%);aspect-ratio:274/330;background-size:100% 100%;background-repeat:no-repeat;border:1px solid var(--line2);border-radius:4px;image-rendering:auto}
-.dmg-slot{position:absolute;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:0;border:2px solid transparent;border-radius:7px;background:transparent;cursor:pointer}
-.dmg-slot:hover{border-color:rgba(217,171,92,.6)}
-.dmg-slot.on{border-color:var(--gold-hi);box-shadow:0 0 8px rgba(242,220,164,.45)}
-.dmg-slot.filled{background:rgba(10,7,6,.82)}
-.dmg-slot-lv{position:absolute;right:3px;bottom:2px;font-size:11px;font-weight:700;color:var(--gold-hi);text-shadow:0 1px 2px #000}
+.dmg-slot{position:absolute;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:0;border:0;background:transparent;cursor:pointer}
+/* the dark inside of a filled slot and the gold "selected" ring follow the game's octagonal frame, set inside it so
+   the bronze edge stays visible */
+.dmg-slot::before,.dmg-slot::after{content:"";position:absolute;inset:4px;clip-path:polygon(22% 0,78% 0,100% 22%,100% 78%,78% 100%,22% 100%,0 78%,0 22%);pointer-events:none}
+.dmg-slot.tall::before,.dmg-slot.tall::after{clip-path:polygon(22% 0,78% 0,100% 9%,100% 91%,78% 100%,22% 100%,0 91%,0 9%)}
+.dmg-slot.filled::before{background:#0b0807}
+.dmg-slot::after{inset:1px;background:transparent}
+.dmg-slot:hover::after{background:rgba(217,171,92,.18)}
+.dmg-slot.on::after{background:rgba(242,220,164,.22);box-shadow:none}
+.dmg-slot .ico{position:relative;z-index:1}
+.dmg-slot.tall .ico{width:100%;height:100%}   /* the double-size armour picture, centred in its tall slot */
+.dmg-slot-lv{position:absolute;z-index:1;right:7px;bottom:5px;font-size:11px;font-weight:700;color:var(--gold-hi);text-shadow:0 1px 2px #000}
 .dmg-slot-edit{flex:1 1 200px;min-width:0}
 .dmg-slot-edit h3{font-size:15px;color:var(--gold);margin:0 0 6px}
 .dmg-slot-edit .sel{max-width:240px}

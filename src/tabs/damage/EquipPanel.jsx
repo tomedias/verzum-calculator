@@ -8,12 +8,13 @@ import { useT, useName } from "../../i18n/index.jsx";
 import windowArt from "../../assets/equip-window.png";
 
 // The game's equipment window (a screenshot, with the costume, talisman, pouch, ring, gloves and emblem squares
-// painted out; the weapon is shown but not used). Down the body: helmet, armour (chest and body), belt, shoes. Each slot's square on it, in pixels of the 274 × 330 picture.
+// painted out; the weapon is shown but not used). Down the body: helmet, armour (chest and body), belt, shoes.
+// The boxes are the frames' measured edges (dark inner corner to bright outer edge). Each slot's square on it, in pixels of the 274 × 330 picture.
 const ART = { w: 274, h: 330 };
 const PLACE = {
-  helmet: [74, 9, 56, 56], armour: [74, 66, 56, 111], belt: [74, 192, 56, 56], shoes: [74, 259, 56, 56],
-  shield: [139, 66, 56, 55], bracelet: [139, 122, 56, 56],
-  earrings: [207, 66, 56, 55], necklace: [207, 122, 56, 56],
+  helmet: [75, 9, 56, 56], armour: [75, 65, 56, 112], belt: [75, 191, 56, 56], shoes: [75, 259, 56, 56],
+  shield: [136, 65, 57, 56], bracelet: [136, 121, 57, 56],
+  earrings: [208, 65, 56, 56], necklace: [208, 121, 56, 56],
 };
 const placeStyle = ([x, y, w, h]) => ({
   left: (x / ART.w) * 100 + "%", top: (y / ART.h) * 100 + "%", width: (w / ART.w) * 100 + "%", height: (h / ART.h) * 100 + "%",
@@ -49,10 +50,10 @@ export default function EquipPanel() {
           {EQUIP_SLOTS.map(({ slot: k }) => {
             const v = equip[k], it = byName[v.item];
             return (
-              <button type="button" key={k} id={"dmg-slot-" + k} className={"dmg-slot" + (k === open ? " on" : "") + (it ? " filled" : "")} style={placeStyle(PLACE[k])}
+              <button type="button" key={k} id={"dmg-slot-" + k} className={"dmg-slot" + (k === "armour" ? " tall" : "") + (k === open ? " on" : "") + (it ? " filled" : "")} style={placeStyle(PLACE[k])}
                 aria-pressed={k === open} aria-label={t("dmg.slot." + k) + ": " + (it ? n(it.n) + " +" + v.lv : t("dmg.none"))} onClick={() => setOpen(k)}>
                 {/* an empty slot shows the game's own outline; a filled one the item's icon and level */}
-                {it && <><Icon name={it.n} size={k === "armour" ? 48 : 40} level={v.lv} /><span className="dmg-slot-lv">+{v.lv}</span></>}
+                {it && <><Icon name={it.n} size={k === "armour" ? 128 : 40} level={v.lv} /><span className="dmg-slot-lv">+{v.lv}</span></>}
               </button>
             );
           })}

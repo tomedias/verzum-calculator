@@ -41,6 +41,17 @@ export function bundleRuns(bundle) {
   return [...runs.values()];
 }
 
+// An equipment entry as one range of its own item: "Soul crystal necklace +3 → +9" rather than its last step
+// ("+8 → +9") with the earlier levels listed as included. rest: the bundle's other steps (an earlier item and its
+// transmutation), to list as included. null for anything that is not an equipment upgrade.
+export function equipRange(entry) {
+  const st = entry.step;
+  if (st.system !== "equip" || st.labelArgs.to === undefined) return null;
+  const same = entry.bundle.filter(s => s.system === "equip" && s.labelArgs.to !== undefined && s.labelArgs.name === st.labelArgs.name);
+  const from = Math.min(...same.map(s => s.labelArgs.from));
+  return { name: st.labelArgs.name, from, to: st.labelArgs.to, rest: entry.bundle.filter(s => !same.includes(s)) };
+}
+
 // rankSection(steps, section, px):
 //   ranked: permanent steps that can be done now, cheapest Yang per 1% first; a step whose prerequisites are not
 //     done yet comes as a bundle with them (each counted once), costed and gained together.

@@ -10,7 +10,7 @@ import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
-import { stepCost, rankSection, bundleRuns } from "../src/lib/damage/rank.js";
+import { stepCost, rankSection, bundleRuns, equipRange } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
 
 const fresh = () => defaultSettings(initialData());
@@ -489,6 +489,22 @@ check("the class is saved and checked", () => {
   ok(fresh().ext.cls === -1, "default none");
   ok(mergeSettings(fresh(), { ext: { cls: 2 } }, data).ext.cls === 2, "kept");
   ok(mergeSettings(fresh(), { ext: { cls: 9 } }, data).ext.cls === -1, "bad");
+});
+
+check("an equipment entry is titled by its whole range: necklace +3 → +9, not +8 → +9", () => {
+  const s = fresh(); s.ext.equip.necklace = { item: "Soul crystal necklace", lv: 3 };
+  const st = equipmentSteps(initialData(), damage, s), by = id => st.find(x => x.id === id);
+  const target = st.filter(x => x.id.startsWith("eq:necklace:0:") && !x.id.endsWith(":evo")).pop();
+  const bundle = [target]; for (let x = target; x.requires[0]; ) { x = by(x.requires[0]); bundle.push(x); }
+  const r = equipRange({ step: target, bundle });
+  ok(r && r.name === "Soul crystal necklace" && r.from === 3 && r.to === target.labelArgs.to, JSON.stringify(r));
+  ok(r.rest.length === 0, "nothing else to list");
+  const tr = st.find(x => x.id === "eq:necklace:0:evo");
+  if (tr) {
+    const nxt = st.find(x => x.requires[0] === tr.id), b2 = [nxt, tr].concat(bundle);
+    const r2 = equipRange({ step: nxt, bundle: b2 });
+    ok(r2.name !== "Soul crystal necklace" && r2.from === 0 && r2.rest.length === bundle.length + 1, JSON.stringify({ n: r2.name, f: r2.from, rest: r2.rest.length }));
+  }
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;
