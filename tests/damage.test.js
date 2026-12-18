@@ -3,6 +3,7 @@ import { damage } from "../src/data/damage.js";
 import { extra } from "../src/data/defaults.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
+import { stepCost, rankSection } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData } from "../src/store/settings.js";
 
 const fresh = () => defaultSettings(initialData());
@@ -117,6 +118,68 @@ check("allSteps has unique ids and every requires exists", () => {
   const st = allSteps(extra, damage, withNew(fresh())), ids = new Set(st.map(s => s.id));
   ok(ids.size === st.length, "unique");
   for (const s of st) for (const r of s.requires) ok(ids.has(r), s.id + " needs unknown " + r);
+});
+
+// ----- ranking per section
+// a made-up price list: A costs 100 a piece, B has no price
+const tpx = n => (n === "Yang" ? 1 : ({ A: 100, B: 0 })[n] ?? 0);
+const mk = (id, a, gain, o = {}) => ({ id, system: "x", label: "x", gain, lines: a ? [{ yang: 0, items: [["A", a]] }] : [], requires: [], gates: [], kind: "permanent", done: false, ...o });
+const ids = list => list.map(e => e.step.id).join();
+check("stepCost adds the lines and lists unpriced items", () => {
+  near(stepCost(mk("a", 3, {}), tpx).total, 300);
+  const c = stepCost(mk("b", 0, {}, { lines: [{ yang: 50, items: [["B", 2]] }] }), tpx);
+  near(c.total, 50); ok(c.missing.join() === "B", c.missing.join());
+});
+check("cheapest per 1% comes first", () => {
+  const r = rankSection([mk("y", 1.5, { monsters: 1 }), mk("x", 3, { monsters: 3 })], "monsters", tpx);
+  ok(ids(r.ranked) === "x,y", ids(r.ranked)); near(r.ranked[0].perPct, 100);
+});
+check("a step behind an undone prerequisite is costed as a bundle", () => {
+  const r = rankSection([mk("p", 10, {}), mk("s", 1, { monsters: 2 }, { requires: ["p"] })], "monsters", tpx);
+  ok(r.ranked.length === 1 && r.ranked[0].bundle.map(s => s.id).join() === "s,p", "bundle"); near(r.ranked[0].perPct, 550);
+});
+check("a done prerequisite is not paid again", () => {
+  const r = rankSection([mk("p", 10, {}, { done: true }), mk("s", 1, { monsters: 2 }, { requires: ["p"] })], "monsters", tpx);
+  near(r.ranked[0].perPct, 50);
+});
+check("shared prerequisite counted once", () => {
+  const r = rankSection([mk("p", 10, {}), mk("q", 1, {}, { requires: ["p"] }), mk("s", 1, { monsters: 1 }, { requires: ["q", "p"] })], "monsters", tpx);
+  ok(r.ranked[0].bundle.map(s => s.id).join() === "s,q,p", r.ranked[0].bundle.map(s => s.id).join()); near(r.ranked[0].cost, 1200);
+});
+check("unpriced step is not ranked, name listed", () => {
+  const r = rankSection([mk("u", 0, { monsters: 5 }, { lines: [{ yang: 0, items: [["B", 1]] }] })], "monsters", tpx);
+  ok(r.ranked.length === 0 && r.missing.join() === "B", r.missing.join());
+});
+check("level-locked goes to later, marriage to blocked", () => {
+  const r = rankSection([
+    mk("l", 1, { monsters: 1 }, { gates: [{ kind: "level", need: 90, have: 50 }] }),
+    mk("m", 1, { monsters: 1 }, { gates: [{ kind: "married", need: true, have: false }] }),
+    mk("ok", 1, { monsters: 1 }, { gates: [{ kind: "level", need: 30, have: 50 }] }),
+  ], "monsters", tpx);
+  ok(ids(r.later) === "l" && ids(r.blocked) === "m" && ids(r.ranked) === "ok", ids(r.later) + "/" + ids(r.blocked) + "/" + ids(r.ranked));
+  ok(r.blocked[0].waitsOn[0].kind === "married", "waitsOn");
+});
+check("ties keep data order", () => {
+  const r = rankSection([mk("b", 1, { monsters: 1 }), mk("a", 2, { monsters: 2 }), mk("c", 1, { monsters: 1 })], "monsters", tpx);
+  ok(ids(r.ranked) === "b,a,c", ids(r.ranked));
+});
+check("done steps and other sections are left out", () => {
+  const r = rankSection([mk("d", 1, { monsters: 1 }, { done: true }), mk("o", 1, { bosses: 1 })], "monsters", tpx);
+  ok(r.ranked.length === 0, ids(r.ranked));
+});
+check("free and temporary lists", () => {
+  const r = rankSection([
+    mk("g1", 0, { bosses: 1 }, { kind: "nonYang", gates: [{ kind: "guild", need: 5, have: 0 }] }),
+    mk("g2", 0, { bosses: 1 }, { kind: "nonYang", requires: ["g1"] }),
+    mk("t", 2, { bosses: 5 }, { kind: "temporary", hours: 2 }),
+    mk("t0", 2, { bosses: 5 }, { kind: "temporary", hours: 0 }),
+  ], "bosses", tpx);
+  ok(r.free.map(s => s.id).join() === "g1", r.free.map(s => s.id).join());
+  near(r.temporary[0].perPct, 40); near(r.temporary[0].perPctHour, 20); ok(r.temporary[1].perPctHour === null, "unknown hours");
+});
+check("fresh settings rank something in every section", () => {
+  const s = withNew(fresh()), px = priceOf(s), steps = allSteps(extra, damage, s);
+  for (const sec of SECTIONS) { const r = rankSection(steps, sec, px); ok(r.ranked.length + r.later.length + r.blocked.length + r.free.length > 0, sec); }
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

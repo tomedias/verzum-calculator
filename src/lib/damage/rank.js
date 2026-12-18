@@ -1,0 +1,79 @@
+// Ranks the Damage tab's steps (lib/damage/steps.js) for one section by Yang per 1%. Pure functions.
+
+import { lineCost } from "../bills.js";
+
+// What a step costs at the current prices, and the items in it that have no price (they would make it look free).
+export function stepCost(step, px) {
+  let total = 0;
+  const missing = [];
+  for (const l of step.lines) {
+    total += (l.mult === undefined ? 1 : l.mult) * lineCost(l, px);
+    for (const [n] of l.items) if (n !== "Yang" && !(px(n) > 0) && !missing.includes(n)) missing.push(n);
+  }
+  return { total, missing };
+}
+
+const gateMet = g => (g.need === true ? g.have === true : g.have >= g.need);
+
+// rankSection(steps, section, px):
+//   ranked: permanent steps that can be done now, cheapest Yang per 1% first; a step whose prerequisites are not
+//     done yet comes as a bundle with them (each counted once), costed and gained together.
+//   blocked: the same, but something that is not Yang is missing (pet level, marriage, guild…): waitsOn says what.
+//   later: needs a higher character level.
+//   free: guild skills and other steps not paid in Yang, whose previous level is done.
+//   temporary: buffs, with Yang per 1% and per 1% per hour (null when the duration is unknown).
+//   missing: names of items without a price; steps that need them are left out until they have one.
+export function rankSection(steps, section, px) {
+  const byId = new Map(steps.map(s => [s.id, s]));
+  const costs = new Map();
+  const costOf = s => { if (!costs.has(s.id)) costs.set(s.id, stepCost(s, px)); return costs.get(s.id); };
+  const missing = new Set();
+  const out = { ranked: [], blocked: [], later: [], free: [], temporary: [], missing: [] };
+
+  const bundleOf = step => {
+    const seen = new Set(), list = [];
+    const visit = s => {
+      if (!s || seen.has(s.id) || s.done) return;
+      seen.add(s.id); list.push(s);
+      for (const r of s.requires) visit(byId.get(r));
+    };
+    visit(step);
+    return list;
+  };
+
+  for (const step of steps) {
+    if (step.done || !(step.gain[section] > 0)) continue;
+    if (step.kind === "temporary") {
+      const c = costOf(step);
+      if (c.missing.length) { c.missing.forEach(n => missing.add(n)); continue; }
+      const perPct = c.total / step.gain[section];
+      out.temporary.push({ step, cost: c.total, perPct, perPctHour: step.hours > 0 ? perPct / step.hours : null });
+      continue;
+    }
+    if (step.kind === "nonYang") {
+      if (step.requires.every(r => { const p = byId.get(r); return !p || p.done; })) out.free.push(step);
+      continue;
+    }
+    const bundle = bundleOf(step);
+    let cost = 0, gain = 0, unpriced = false;
+    const waitsOn = [];
+    for (const s of bundle) {
+      const c = costOf(s);
+      if (c.missing.length) { unpriced = true; c.missing.forEach(n => missing.add(n)); }
+      if (s.kind === "permanent") cost += c.total;
+      gain += s.gain[section] || 0;
+      for (const g of s.gates) if (!gateMet(g)) waitsOn.push(g);
+    }
+    if (unpriced) continue;
+    const entry = { step, bundle, cost, gain, perPct: cost / gain, waitsOn };
+    if (waitsOn.some(g => g.kind !== "level")) out.blocked.push(entry);
+    else if (waitsOn.length) out.later.push(entry);
+    else out.ranked.push(entry);
+  }
+  // Array.prototype.sort is stable: equal Yang per 1% keeps the order of `steps`
+  out.ranked.sort((a, b) => a.perPct - b.perPct);
+  out.blocked.sort((a, b) => a.perPct - b.perPct);
+  out.later.sort((a, b) => a.perPct - b.perPct);
+  out.missing = [...missing].sort();
+  return out;
+}
