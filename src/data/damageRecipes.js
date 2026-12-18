@@ -1,10 +1,15 @@
-// How the permanent dews, potions and dragon god items are made at the shop, from the game (not on the wiki).
+// How the permanent dews, potions, fish and dragon god items are made at the shop, from the game (not on the wiki).
 // Kept by hand. The Damage tab pays these instead of a price for the item itself. "Gaya" is priced with the Gaya price.
 //
 // A permanent dew needs 30 days of the normal dew: one normal dew lasts 20 minutes, so 30 days are 2,160 of them.
 // A normal dew costs 1 Plant Chest (5 for Cyan and Grey dew).
 
 const DEWS_30_DAYS = 30 * 24 * 3;   // 20-minute dews in 30 days
+// A permanent fish needs 15 days of the normal fish: one fish lasts 10 minutes and costs fishing points
+// (2 small, 3 medium or 5 large, by fish), plus 500 Plant Chests and a Sea Goddess's Tear.
+const FISH_15_DAYS = 15 * 24 * 6;   // 10-minute fish in 15 days
+const fish = (size, per) => ({ yang: 0, items: [["Fishing Point (" + size + ")", FISH_15_DAYS * per], ["Plant Chest", 500], ["Sea Goddess's Tear", 1]] });
+const smallFish = fish("Small", 2), mediumFish = fish("Medium", 3), largeFish = fish("Large", 5);
 
 const make = (yang, chests) => ({ yang, items: [["Plant Chest", chests], ["Gold Herb", 1], ["Gaya", 50]] });
 
@@ -30,4 +35,13 @@ export const recipes = {
   "Dragon god intelligence": dragonGod,
   "Critical strike": dragonGod,
   "Piercing strike": dragonGod,
+  "Vitality Fish (Permanent)": smallFish,
+  "Strength Fish (Permanent)": smallFish,
+  "Dexterity Fish (Permanent)": smallFish,
+  "Intelligence Fish (Permanent)": smallFish,
+  "Attack Fish (Permanent)": mediumFish,
+  "Monster Fish (Permanent)": mediumFish,
+  "Element Resistance Fish (Permanent)": mediumFish,
+  "Metin Fish (Permanent)": largeFish,
+  "Boss Fish (Permanent)": largeFish,
 };

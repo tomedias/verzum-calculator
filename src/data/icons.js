@@ -266,5 +266,9 @@ export const icons = {
   "Pet namer": [3, 13, 32],
   "Mount namer": [4, 13, 32],
   "Plant Chest": [5, 13, 32],
-  "Gold Herb": [6, 13, 32]
+  "Gold Herb": [6, 13, 32],
+  "Fishing Point (Small)": [7, 13, 32],
+  "Fishing Point (Medium)": [8, 13, 32],
+  "Fishing Point (Large)": [9, 13, 32],
+  "Sea Goddess's Tear": [10, 13, 32]
 };

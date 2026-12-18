@@ -7,7 +7,7 @@ import { icons } from "../src/data/icons.js";
 import { recipes } from "../src/data/damageRecipes.js";
 import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, sortPermanent } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
@@ -265,7 +265,7 @@ check("bundleRuns joins levels of the same thing into a range", () => {
 check("new damage items get a row on the Prices tab and keep a saved price", () => {
   const data = initialData();
   ok(!data.xmats.includes("Love bracelet") && !data.xmats.includes("Necklace of love"), "full love items have no price row");
-  for (const n of ["Rank Token", "Dragon God Elixir (5% Strength against Bosses)", "Boss Fish (Permanent)"]) ok(data.xmats.includes(n) && data.allm.includes(n), n);
+  for (const n of ["Rank Token", "Dragon God Elixir (5% Strength against Bosses)"]) ok(data.xmats.includes(n) && data.allm.includes(n), n);
   ok(mergeSettings(fresh(), { prices: { "Rank Token": 5000000 } }, data).prices["Rank Token"] === 5000000, "saved price kept");
 });
 check("Gaya love items cost 35 Gaya", () => {
@@ -293,25 +293,25 @@ check("every priced item has an icon", () => {
   ok(no.length === 0, "no icon: " + no.join(", "));
 });
 
-// ----- permanent boost items (dragon god potions, permanent dews and fish, namers): Bronze ones are free
+// ----- permanent boost items (dragon god potions, permanent dews and fish): Bronze ones are free
 const perm = name => damage.permanent.find(x => x.name === name);
 check("permanent items: only what each adds over its free Bronze version", () => {
   ok(JSON.stringify(perm("Dragon god attack").gain) === '{"monsters":5,"metins":5,"bosses":5,"dungeons":5}', JSON.stringify(perm("Dragon god attack").gain));
   ok(JSON.stringify(perm("Dragon god intelligence").gain) === '{"monsters":5}', JSON.stringify(perm("Dragon god intelligence").gain));
   ok(perm("Cyan dew (Permanent)").gain.metins === 7 && perm("Grey dew (Permanent)").gain.bosses === 7, "dews");
   ok(perm("Monster Fish (Permanent)").gain.monsters === 8 && perm("Metin Fish (Permanent)").gain.metins === 8 && perm("Boss Fish (Permanent)").gain.bosses === 8, "fish");
-  ok(perm("Pet namer").gain.bosses === 5 && perm("Mount namer").gain.metins === 5, "namers");
+  ok(!perm("Pet namer") && !perm("Mount namer"), "namers are left out");
 });
 check("no Bronze, ring, amulet or love items among the permanent ones", () => {
   for (const x of damage.permanent) ok(!/Bronze|ring|amulet|love|Harmony/i.test(x.name), x.name);
 });
 check("a permanent item is a one-off step, done when ticked", () => {
-  const s = fresh(), st = () => newSteps(damage, s).find(x => x.id === "perm:Pet namer");
-  ok(st() && !st().done && st().lines[0].items[0][0] === "Pet namer", "step");
-  s.ext.perms["Pet namer"] = true;
+  const s = fresh(), st = () => newSteps(damage, s).find(x => x.id === "perm:Boss Fish (Permanent)");
+  ok(st() && !st().done, "step");
+  s.ext.perms["Boss Fish (Permanent)"] = true;
   ok(st().done, "done");
-  const m = mergeSettings(fresh(), { ext: { perms: { "Pet namer": true, "Mount namer": "yes" } } }, initialData());
-  ok(m.ext.perms["Pet namer"] === true && !("Mount namer" in m.ext.perms), JSON.stringify(m.ext.perms));
+  const m = mergeSettings(fresh(), { ext: { perms: { "Boss Fish (Permanent)": true, "Metin Fish (Permanent)": "yes" } } }, initialData());
+  ok(m.ext.perms["Boss Fish (Permanent)"] === true && !("Metin Fish (Permanent)" in m.ext.perms), JSON.stringify(m.ext.perms));
 });
 check("permanent items get a price row, an icon and a Portuguese name", () => {
   const d = initialData();
@@ -354,6 +354,30 @@ check("a shared price saved earlier for a crafted item does not bring its row ba
   const data = initialData(), r = applyShared(fresh(), data, [{ name: "Red dew (Permanent)", price: 12500000000 }, { name: "Plant Chest", price: 100000 }], [], [], [], []);
   ok(!r.data.xmats.includes("Red dew (Permanent)"), "row");
   ok(r.settings.prices["Plant Chest"] === 100000, "other prices still apply");
+});
+
+// ----- permanent fish: 15 days of the normal fish (10 minutes each), fishing points per fish, 500 chests, 1 tear
+check("permanent fish recipes: 2,160 fish of points, 500 Plant Chests and a Sea Goddess's Tear", () => {
+  const FISH = 15 * 24 * 6;
+  const want = { Small: ["Vitality", "Strength", "Dexterity", "Intelligence"], Medium: ["Attack", "Monster", "Element Resistance"], Large: ["Metin", "Boss"] };
+  const per = { Small: 2, Medium: 3, Large: 5 };
+  for (const [size, list] of Object.entries(want)) for (const f of list) {
+    const r = recipes[f + " Fish (Permanent)"], it = itemsOf(r);
+    ok(it["Fishing Point (" + size + ")"] === FISH * per[size], f + " points " + JSON.stringify(r));
+    ok(it["Plant Chest"] === 500 && it["Sea Goddess's Tear"] === 1 && !(r.yang > 0) && !it.Gaya, f + " rest");
+  }
+});
+check("fishing points and the tear get price rows, icons and Portuguese names", () => {
+  const d = initialData();
+  for (const n of ["Fishing Point (Small)", "Fishing Point (Medium)", "Fishing Point (Large)", "Sea Goddess's Tear"]) {
+    ok(d.xmats.includes(n), "row " + n); ok(icons[n], "icon " + n); ok(names[n], "pt " + n);
+  }
+  ok(!d.xmats.includes("Boss Fish (Permanent)"), "crafted fish has no row");
+});
+
+check("permanent items sort: every section first, then monsters, Metins, bosses; dragon god, dew, fish", () => {
+  const order = sortPermanent(damage.permanent).map(x => x.name).join(" | ");
+  ok(order === "Dragon god attack | Dragon god intelligence | Monster Fish (Permanent) | Cyan dew (Permanent) | Metin Fish (Permanent) | Grey dew (Permanent) | Boss Fish (Permanent)", order);
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

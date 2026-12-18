@@ -2,7 +2,8 @@ import { useApp } from "../../store/useApp.js";
 import LevelSelect from "../../components/LevelSelect.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
-import { sectionOf } from "../../lib/damage/steps.js";
+import { sectionOf, sortPermanent, SECTIONS } from "../../lib/damage/steps.js";
+import Icon from "../../components/Icon.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
 
 const SKILL_LEVELS = k => [k].concat(Array.from({ length: 10 }, (_, i) => String(i + 1)));
@@ -66,9 +67,23 @@ export default function HavePanel({ damage }) {
           <h3>{t("dmg.passives")}</h3>
           {X.passives4.map(p => row(n(p.name), choice("dmg-passive-" + p.key, Math.min(E[p.key][0], 40), PASSIVE_LEVELS, (e, v) => raise(e[p.key], v)), p.key))}
           <h3>{t("dmg.perms")}</h3>
-          {(damage.permanent || []).map(x => (
-            <label className="dmg-field dmg-check" key={x.name}><input type="checkbox" id={"dmg-perm-" + x.vnum} checked={!!E.perms[x.name]} onChange={ev => update(st => { if (ev.target.checked) st.ext.perms[x.name] = true; else delete st.ext.perms[x.name]; })} /><span>{n(x.name)}</span></label>
-          ))}
+          {/* one icon per item: click to say you have it (✓) or not (✗); hovering shows the wiki tooltip */}
+          <div className="dmg-perms" role="group" aria-label={t("dmg.perms")}>
+            {sortPermanent(damage.permanent || []).map(x => {
+              const have = !!E.perms[x.name], secs = Object.keys(x.gain);
+              const pct = x.gain[secs[0]];
+              const where = secs.length === SECTIONS.length ? t("dmg.allSections") : secs.map(s => t("dmg.sec." + s)).join(", ");
+              return (
+                <button type="button" key={x.name} id={"dmg-perm-" + x.vnum} className={"dmg-perm" + (have ? " have" : "")} aria-pressed={have}
+                  aria-label={n(x.name) + ": " + (have ? t("dmg.haveIt") : t("dmg.notYet"))}
+                  onClick={() => update(st => { if (have) delete st.ext.perms[x.name]; else st.ext.perms[x.name] = true; })}>
+                  <Icon name={x.name} size={36} vnum={x.vnum} />
+                  <span className="dmg-mark" aria-hidden="true">{have ? "✓" : "✗"}</span>
+                  <span className="dmg-perm-gain">+{pct}% {where}</span>
+                </button>
+              );
+            })}
+          </div>
           <h3>{t("dmg.sets")}</h3>
           {damage.sets.filter(s => !s.needs).map(s => (
             <label className="dmg-field dmg-check" key={s.name}><input type="checkbox" id={"dmg-set-" + s.name.replace(/\W+/g, "-")} checked={!!E.sets[s.name]} onChange={ev => update(st => { if (ev.target.checked) st.ext.sets[s.name] = true; else delete st.ext.sets[s.name]; })} /><span>{n(s.name)}</span></label>

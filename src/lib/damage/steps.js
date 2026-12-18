@@ -202,5 +202,13 @@ export function newSteps(damage, settings) {
   return out;
 }
 
+// The permanent items in a sensible order for the page: those that help everywhere first, then by section
+// (monsters, Metin stones, bosses, dungeons), and within a section dragon god items, then dews, then fish.
+export function sortPermanent(list) {
+  const secRank = x => { const k = Object.keys(x.gain); return k.length === SECTIONS.length ? -1 : Math.min(...k.map(s => SECTIONS.indexOf(s))); };
+  const kindRank = x => (/dragon god/i.test(x.name) ? 0 : /dew/i.test(x.name) ? 1 : /fish/i.test(x.name) ? 2 : 3);
+  return list.slice().sort((a, b) => secRank(a) - secRank(b) || kindRank(a) - kindRank(b) || a.name.localeCompare(b.name));
+}
+
 // Every step, in a fixed order (the ranking keeps this order between equal steps).
 export const allSteps = (extra, damage, settings) => existingSteps(extra, damage, settings).concat(newSteps(damage, settings));

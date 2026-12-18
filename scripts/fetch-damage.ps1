@@ -170,7 +170,7 @@ foreach ($m in [regex]::Matches($mb, 'Dragon God Elixir \(5% Strength against (M
   $temporary += [ordered]@{ name = $name; section = (Get-Section $name.Replace('Metins', 'Metin stones')); pct = 5; hours = $hours }
 }
 
-# ----- permanent boost items (item pages): dragon god potions, permanent dews and fish, pet and mount namers.
+# ----- permanent boost items (item pages): dragon god potions, permanent dews and fish (the namers are left out).
 # Read from each item's wiki tooltip. Only permanent ones; the Bronze versions are free for every character, so an
 # item counts what it adds over its Bronze version. "Magic/melee attack" helps everywhere: it counts in all four.
 # Rings and amulets are not marked permanent; the love items are covered by the Buffi part.
@@ -199,7 +199,7 @@ $bronze = @{}
 foreach ($c in $cards | Where-Object { $_.name -match '\(Bronze\)$' }) { $bronze[($c.name -replace '\s*\(Bronze\)$', '')] = Get-ItemGain (Get-Tip $c.vnum) }
 $permanent = @()
 foreach ($c in $cards) {
-  if ($c.name -match '(?i)\(Bronze\)|ring|amulet|love|harmony') { continue }
+  if ($c.name -match '(?i)\(Bronze\)|ring|amulet|love|harmony|namer') { continue }
   $tip = Get-Tip $c.vnum
   if (-not ($c.name -match '\(Permanent\)' -or $tip.summary -match '(?i)permanent')) { continue }
   $g = Get-ItemGain $tip

@@ -25,6 +25,10 @@ export default {
   // permanent boost items (wiki.verzum.to/pt tooltips)
   "Plant Chest": "Cofre de Plantas",
   "Gold Herb": "Planta Dourada",
+  "Fishing Point (Small)": "Pontos de Pesca (Pequeno)",
+  "Fishing Point (Medium)": "Pontos de Pesca (Médio)",
+  "Fishing Point (Large)": "Pontos de Pesca (Grande)",
+  "Sea Goddess's Tear": "Lágrima da Deusa do Mar",
   "Dragon god attack": "Ataque do Deus Dragão",
   "Dragon god intelligence": "Magia do Deus Dragão",
   "Cyan dew (Permanent)": "Orvalho Ciano (Permanente)",
