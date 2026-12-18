@@ -264,5 +264,7 @@ export const icons = {
   "Cyan dew (Permanent)": [1, 13, 32],
   "Grey dew (Permanent)": [2, 13, 32],
   "Pet namer": [3, 13, 32],
-  "Mount namer": [4, 13, 32]
+  "Mount namer": [4, 13, 32],
+  "Plant Chest": [5, 13, 32],
+  "Gold Herb": [6, 13, 32]
 };

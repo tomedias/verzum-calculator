@@ -9,6 +9,10 @@
 
 import { bookPassiveLines, priceOf } from "../bills.js";
 import { missionPlan } from "../biology.js";
+import { recipes } from "../../data/damageRecipes.js";
+
+// What one of an item costs: its crafting recipe when there is one (data/damageRecipes.js), else the item itself.
+const itemLine = name => (recipes[name] ? { ...recipes[name] } : { yang: 0, items: [[name, 1]] });
 
 export const SECTIONS = ["monsters", "metins", "bosses", "dungeons"];
 
@@ -125,7 +129,7 @@ export function existingSteps(extra, damage, settings) {
     const byLevels = Object.keys(needs).length > 0;
     out.push({
       id: `set:${i}`, system: "set", chain: `set:${i}`, label: "dmg.step.set", labelArgs: { name: s.name },
-      gain: { ...s.gain }, lines: (s.items || []).map(n => ({ yang: 0, items: [[n, 1]] })),
+      gain: { ...s.gain }, lines: (s.items || []).map(itemLine),
       requires: Object.entries(needs).map(([k, L]) => `passive:${k}:${L}`),
       gates: s.needsText ? [{ kind: "text", need: s.needsText, have: false }] : [],
       kind: "permanent",
@@ -182,7 +186,7 @@ export function newSteps(damage, settings) {
   for (const x of damage.permanent || []) {
     out.push({
       id: `perm:${x.name}`, system: "perm", chain: `perm:${x.name}`, label: "dmg.step.item", labelArgs: { name: x.name },
-      gain: { ...x.gain }, lines: [{ yang: 0, items: [[x.name, 1]] }], requires: [], gates: [],
+      gain: { ...x.gain }, lines: [itemLine(x.name)], requires: [], gates: [],
       kind: "permanent", done: !!perms[x.name],
     });
   }

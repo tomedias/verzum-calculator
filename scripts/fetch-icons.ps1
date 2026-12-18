@@ -38,6 +38,16 @@ foreach ($p in $Pages) {
   }
 }
 
+# names no page showed: ask the wiki's search for an item with exactly that name
+foreach ($n in $Names | Where-Object { -not $src.ContainsKey($_) }) {
+  try {
+    $r = Invoke-WebRequest -UseBasicParsing ('https://wiki.verzum.to/api/wiki/search?lang=en&q=' + [uri]::EscapeDataString($n))
+    $j = [Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray()) | ConvertFrom-Json
+    $hit = @($j.groups | ForEach-Object { $_.items }) | Where-Object { $_.name -eq $n -and $_.icon } | Select-Object -First 1
+    if ($hit) { $src[$n] = $hit.icon }
+  } catch { }
+}
+
 # the next free cell: one past the highest [column, row] in icons.js
 $last = -1
 foreach ($m in [regex]::Matches($iconsText, '\[(\d+), (\d+), \d+\]')) { $i = [int]$m.Groups[2].Value * $COLS + [int]$m.Groups[1].Value; if ($i -gt $last) { $last = $i } }

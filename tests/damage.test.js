@@ -4,6 +4,8 @@ import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 import names from "../src/i18n/names.pt.js";
 import { icons } from "../src/data/icons.js";
+import { recipes } from "../src/data/damageRecipes.js";
+import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
@@ -263,7 +265,7 @@ check("bundleRuns joins levels of the same thing into a range", () => {
 check("new damage items get a row on the Prices tab and keep a saved price", () => {
   const data = initialData();
   ok(!data.xmats.includes("Love bracelet") && !data.xmats.includes("Necklace of love"), "full love items have no price row");
-  for (const n of ["Rank Token", "Dragon God Elixir (5% Strength against Bosses)", "Red dew (Permanent)", "Boss Fish (Permanent)"]) ok(data.xmats.includes(n) && data.allm.includes(n), n);
+  for (const n of ["Rank Token", "Dragon God Elixir (5% Strength against Bosses)", "Boss Fish (Permanent)"]) ok(data.xmats.includes(n) && data.allm.includes(n), n);
   ok(mergeSettings(fresh(), { prices: { "Rank Token": 5000000 } }, data).prices["Rank Token"] === 5000000, "saved price kept");
 });
 check("Gaya love items cost 35 Gaya", () => {
@@ -313,7 +315,45 @@ check("a permanent item is a one-off step, done when ticked", () => {
 });
 check("permanent items get a price row, an icon and a Portuguese name", () => {
   const d = initialData();
-  for (const x of damage.permanent) { ok(d.xmats.includes(x.name) || d.allm.includes(x.name), "price " + x.name); ok(icons[x.name], "icon " + x.name); ok(names[x.name], "pt " + x.name); }
+  for (const x of damage.permanent) { if (!recipes[x.name]) ok(d.xmats.includes(x.name) || d.allm.includes(x.name), "price " + x.name); ok(icons[x.name], "icon " + x.name); ok(names[x.name], "pt " + x.name); }
+});
+
+// ----- crafting recipes (from the owner's game screenshots) instead of prices for the dews and potions
+const itemsOf = line => Object.fromEntries(line.items);
+check("dragon god potions: 2,500 Plant Chests, 1 Gold Herb, 150kk and 50 Gaya", () => {
+  for (const n of ["Dragon god attack", "Dragon god intelligence"]) {
+    const r = recipes[n], it = itemsOf(r);
+    ok(r.yang === 150000000 && it["Plant Chest"] === 2500 && it["Gold Herb"] === 1 && it.Gaya === 50, n + " " + JSON.stringify(r));
+  }
+});
+check("cyan and grey dew: 30 days at 5 chests per 20 minutes, 500kk", () => {
+  for (const n of ["Cyan dew (Permanent)", "Grey dew (Permanent)"]) {
+    const r = recipes[n], it = itemsOf(r);
+    ok(r.yang === 500000000 && it["Plant Chest"] === 30 * 24 * 3 * 5 && it["Gold Herb"] === 1 && it.Gaya === 50, n);
+  }
+});
+check("the six other dews: 30 days at 1 chest per 20 minutes; green and purple potion 1,500 chests", () => {
+  for (const c of ["Red", "Pink", "Yellow", "Green", "Blue", "White"]) ok(itemsOf(recipes[c + " dew (Permanent)"])["Plant Chest"] === 2160, c);
+  for (const c of ["Green", "Purple"]) ok(itemsOf(recipes[c + " potion (Permanent)"])["Plant Chest"] === 1500, c);
+});
+check("steps pay the recipe, not a price for the item", () => {
+  const st = allSteps(extra, damage, fresh());
+  const dga = st.find(x => x.id === "perm:Dragon god attack");
+  ok(itemsOf(dga.lines[0])["Plant Chest"] === 2500, JSON.stringify(dga.lines));
+  const herb = st.find(x => x.id === "set:2");   // Herbalist
+  ok(herb.lines.every(l => !l.items.some(([n]) => /dew|potion/.test(n))), "set pays recipes");
+});
+check("price rows: Plant Chest and Gold Herb in, the crafted items out", () => {
+  const d = initialData();
+  ok(d.xmats.includes("Plant Chest") && d.xmats.includes("Gold Herb"), "materials");
+  for (const n of Object.keys(recipes)) ok(!d.xmats.includes(n), "crafted " + n);
+  for (const n of ["Plant Chest", "Gold Herb"]) { ok(icons[n], "icon " + n); ok(names[n], "pt " + n); }
+});
+
+check("a shared price saved earlier for a crafted item does not bring its row back", () => {
+  const data = initialData(), r = applyShared(fresh(), data, [{ name: "Red dew (Permanent)", price: 12500000000 }, { name: "Plant Chest", price: 100000 }], [], [], [], []);
+  ok(!r.data.xmats.includes("Red dew (Permanent)"), "row");
+  ok(r.settings.prices["Plant Chest"] === 100000, "other prices still apply");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

@@ -23,6 +23,8 @@ export default {
   "Herbalist": "Herbalista",
   "Blessing of the Sea": "Bênção do Mar",
   // permanent boost items (wiki.verzum.to/pt tooltips)
+  "Plant Chest": "Cofre de Plantas",
+  "Gold Herb": "Planta Dourada",
   "Dragon god attack": "Ataque do Deus Dragão",
   "Dragon god intelligence": "Magia do Deus Dragão",
   "Cyan dew (Permanent)": "Orvalho Ciano (Permanente)",

@@ -3,6 +3,7 @@ import { items as builtInItems } from "../data/items.js";
 import { mats, xmats as builtInXmats, defaults as builtIn, extra as builtInExtra } from "../data/defaults.js";
 import { FRESHNESS } from "../lib/freshness.js";
 import { damage } from "../data/damage.js";
+import { recipes } from "../data/damageRecipes.js";
 
 export const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -21,10 +22,15 @@ export function indexItems(list) {
 // pity is the "fails until guaranteed" numbers, { item: { level: fails } }. None are built in: they only come from the database.
 // priceAge is when each shared price was last saved (see lib/freshness.js): built-in prices have no date.
 // Items only the Damage tab prices (rank tokens, Buffi love items, elixirs, set potions and fish): they get a row on
-// the Prices tab like the other extra items. Gaya-priced ones are paid in Gaya and need no row.
+// the Prices tab like the other extra items. Gaya-priced ones are paid in Gaya and need no row; crafted ones
+// (data/damageRecipes.js) give rows to what they are made of.
 export function damageItemNames(d) {
   const names = [];
-  const add = n => { if (n !== "Yang" && n !== "Gaya" && !names.includes(n)) names.push(n); };
+  // a crafted item needs a row for what its recipe uses, not for itself
+  const add = n => {
+    if (recipes[n]) { recipes[n].items.forEach(([m]) => add(m)); return; }
+    if (n !== "Yang" && n !== "Gaya" && !names.includes(n)) names.push(n);
+  };
   d.rank.forEach(r => r.fruit.items.forEach(([n]) => add(n)));
   d.buffi.forEach(b => { if (!b.gayaCost) add(b.name); });
   d.temporary.forEach(b => add(b.name));

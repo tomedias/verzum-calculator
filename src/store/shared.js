@@ -3,6 +3,7 @@ import { clone, indexItems } from "./settings.js";
 import { pityFromRows } from "../lib/pity.js";
 import { priceAgeFrom, freshnessFrom } from "../lib/freshness.js";
 import { defaults as builtIn } from "../data/defaults.js";
+import { recipes } from "../data/damageRecipes.js";
 
 export const GAYA_ROW = "Gaya (price of 1 Gaya)";
 
@@ -28,6 +29,7 @@ export function applyShared(settings, data, priceRows, settingRows, itemRows, pi
   for (const r of priceRows) {
     const v = +r.price || 0;
     if (r.name === GAYA_ROW) { if (!("Gaya" in s.over)) s.gaya = v; continue; }
+    if (recipes[r.name]) continue;   // crafted (data/damageRecipes.js): priced by its recipe, so no row of its own
     if (!allm.includes(r.name)) { xmats.push(r.name); allm.push(r.name); }
     if (!(r.name in s.over)) s.prices[r.name] = v;
   }
