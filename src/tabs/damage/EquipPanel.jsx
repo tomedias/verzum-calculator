@@ -5,12 +5,19 @@ import { EQUIP_SLOTS, CLASSES, canWear } from "../../lib/damage/steps.js";
 import { damage } from "../../data/damage.js";
 import { useT, useName } from "../../i18n/index.jsx";
 
-// Where each slot sits, like the game's equipment window: helmet on top, the armour tall on the left, shield and
-// earrings, bracelet and necklace beside it, the belt below them and the shoes at the bottom.
+import windowArt from "../../assets/equip-window.png";
+
+// The game's equipment window (a screenshot, with the costume, talisman, pouch, ring, gloves and emblem squares
+// painted out; the weapon is shown but not used). Down the body: helmet, armour (chest and body), belt, shoes. Each slot's square on it, in pixels of the 274 × 330 picture.
+const ART = { w: 274, h: 330 };
 const PLACE = {
-  helmet: "1 / 1", armour: "2 / 1 / 4 / 2", shield: "2 / 2", earrings: "2 / 3",
-  bracelet: "3 / 2", necklace: "3 / 3", belt: "4 / 3", shoes: "5 / 1",
+  helmet: [74, 9, 56, 56], armour: [74, 66, 56, 111], belt: [74, 192, 56, 56], shoes: [74, 259, 56, 56],
+  shield: [139, 66, 56, 55], bracelet: [139, 122, 56, 56],
+  earrings: [207, 66, 56, 55], necklace: [207, 122, 56, 56],
 };
+const placeStyle = ([x, y, w, h]) => ({
+  left: (x / ART.w) * 100 + "%", top: (y / ART.h) * 100 + "%", width: (w / ART.w) * 100 + "%", height: (h / ART.h) * 100 + "%",
+});
 
 // "Equipment you have": click a slot, then pick the item in it and its level. The Damage sections then rank its
 // upgrades (+0→+3, +3→+6, +6→+9, transmutation) with the rest; nothing here is ever suggested to buy.
@@ -38,13 +45,14 @@ export default function EquipPanel() {
     <section className="card dmg-equip" aria-label={t("dmg.equip")}>
       <h2>{t("dmg.equip")}</h2>
       <div className="pad dmg-equip-body">
-        <div className="dmg-slots" role="group" aria-label={t("dmg.equip")}>
+        <div className="dmg-slots" role="group" aria-label={t("dmg.equip")} style={{ backgroundImage: `url(${windowArt})` }}>
           {EQUIP_SLOTS.map(({ slot: k }) => {
             const v = equip[k], it = byName[v.item];
             return (
-              <button type="button" key={k} id={"dmg-slot-" + k} className={"dmg-slot" + (k === open ? " on" : "") + (it ? "" : " empty")} style={{ gridArea: PLACE[k] }}
+              <button type="button" key={k} id={"dmg-slot-" + k} className={"dmg-slot" + (k === open ? " on" : "") + (it ? " filled" : "")} style={placeStyle(PLACE[k])}
                 aria-pressed={k === open} aria-label={t("dmg.slot." + k) + ": " + (it ? n(it.n) + " +" + v.lv : t("dmg.none"))} onClick={() => setOpen(k)}>
-                {it ? <><Icon name={it.n} size={k === "armour" ? 56 : 40} level={v.lv} /><span className="dmg-slot-lv">+{v.lv}</span></> : <span className="dmg-slot-name">{t("dmg.slot." + k)}</span>}
+                {/* an empty slot shows the game's own outline; a filled one the item's icon and level */}
+                {it && <><Icon name={it.n} size={k === "armour" ? 48 : 40} level={v.lv} /><span className="dmg-slot-lv">+{v.lv}</span></>}
               </button>
             );
           })}
