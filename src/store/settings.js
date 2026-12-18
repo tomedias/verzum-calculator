@@ -66,7 +66,7 @@ export function defaultSettings(data) {
     ext: { rod: [0, 9], pick: [0, 9], fish: [0, 0], mine: [0, 0], lead: [0, 0], brave: [0, 0], dragon: [0, 0], champ: [0, 0], pchance: [0.5, 0.5], chance: 0.5, evo: [false, false, false], skills, skins, mount, bio, craft,
       // Damage tab: what the player has that no other tab asks for. rank: 0 none, 1 Heroic, 2 Divine;
       // sets and perms: { name: true } for the sets and permanent items the player has
-      level: 1, petLevel: 1, rank: 0, ownSkins: data.extra.skins.map(() => false),
+      level: 1, petLevel: 1, rank: 0, atkSpeed: 0, crit: 0, ownSkins: data.extra.skins.map(() => false),
       sets: {}, perms: {} },
     prices: d.prices,
     gaya: d.gaya,
@@ -120,6 +120,8 @@ export function mergeSettings(current, saved, data) {
     if (whole(se.level, 1, 120)) state.ext.level = se.level;
     if (whole(se.petLevel, 1, 120)) state.ext.petLevel = se.petLevel;
     if (whole(se.rank, 0, 2)) state.ext.rank = se.rank;
+    if (whole(se.atkSpeed, 0, 1000)) state.ext.atkSpeed = se.atkSpeed;   // for the bonus conversion
+    if (whole(se.crit, 0, 1000)) state.ext.crit = se.crit;
     state.ext.ownSkins = d.ext.ownSkins.map((v, i) => (Array.isArray(se.ownSkins) && se.ownSkins[i] === true) || v);
     for (const k of ["sets", "perms"]) {   // { name: true } for what the player has
       state.ext[k] = {};

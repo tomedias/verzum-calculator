@@ -7,7 +7,7 @@ import { icons } from "../src/data/icons.js";
 import { recipes } from "../src/data/damageRecipes.js";
 import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, bonusConversion } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
@@ -381,6 +381,22 @@ check("Herbalist is made of its item steps: done when all are owned, only the mi
 check("an old Herbalist or Blessing of the Sea tick marks all its items as owned", () => {
   const m = mergeSettings(fresh(), { ext: { sets: { Herbalist: true } } }, initialData());
   for (const n of damage.sets.find(x => x.name === "Herbalist").items) ok(m.ext.perms[n] === true, n);
+});
+
+// ----- bonus conversion (against monsters): attack speed above 170 and critical chance above 100%
+check("bonus conversion: +2 attack value per attack speed above 170, +1% crit damage per 5% crit above 100%", () => {
+  ok(JSON.stringify(bonusConversion(220, 130)) === '{"attack":100,"critDamage":6}', JSON.stringify(bonusConversion(220, 130)));
+  ok(JSON.stringify(bonusConversion(150, 80)) === '{"attack":0,"critDamage":0}', "below the caps");
+  ok(bonusConversion(171, 104).critDamage === 0 && bonusConversion(171, 104).attack === 2, "partial 5% gives nothing");
+});
+check("attack speed and critical chance are saved and checked", () => {
+  const e = fresh().ext;
+  ok(e.atkSpeed === 0 && e.crit === 0, "defaults");
+  const data = initialData();
+  const m = mergeSettings(fresh(), { ext: { atkSpeed: 220, crit: 130 } }, data);
+  ok(m.ext.atkSpeed === 220 && m.ext.crit === 130, "kept");
+  const b = mergeSettings(fresh(), { ext: { atkSpeed: -5, crit: "x" } }, data);
+  ok(b.ext.atkSpeed === 0 && b.ext.crit === 0, "bad dropped");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

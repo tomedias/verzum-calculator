@@ -196,5 +196,11 @@ export function permanentItems(damage) {
   return list.sort((a, b) => kind(a) - kind(b) || at(a) - at(b) || a.name.localeCompare(b.name));
 }
 
+// Bonus conversion (passive skills page; against monsters only): every 1 attack speed above 170 gives +2 attack
+// value, every full 5% critical chance above 100% gives +1% critical damage.
+export function bonusConversion(atkSpeed, crit) {
+  return { attack: Math.max(0, (+atkSpeed || 0) - 170) * 2, critDamage: Math.floor(Math.max(0, (+crit || 0) - 100) / 5) };
+}
+
 // Every step, in a fixed order (the ranking keeps this order between equal steps).
 export const allSteps = (extra, damage, settings) => existingSteps(extra, damage, settings).concat(newSteps(damage, settings));
