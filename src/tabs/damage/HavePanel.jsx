@@ -4,6 +4,7 @@ import CommitInput from "../../components/CommitInput.jsx";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
 import { sectionOf, permanentItems, SECTIONS } from "../../lib/damage/steps.js";
 import Icon from "../../components/Icon.jsx";
+import EquipPanel from "./EquipPanel.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
 
 const SKILL_LEVELS = k => [k].concat(Array.from({ length: 10 }, (_, i) => String(i + 1)));
@@ -27,10 +28,11 @@ export default function HavePanel({ damage }) {
     <section className="card dmg-have" aria-label={t("dmg.have")}>
       <h2>{t("dmg.have")}</h2>
       <div className="pad dmg-grid">
-        <div className="dmg-group">
+        <div className="dmg-group dmg-group-wide">
           {row(t("dmg.level"), <CommitInput id="dmg-level" type="number" min="1" max="120" value={E.level} onCommit={whole(1, 120, (e, v) => { e.level = v; })} />)}
           {row(t("dmg.petLevel"), <CommitInput id="dmg-pet-level" type="number" min="1" max="120" value={E.petLevel} onCommit={whole(1, 120, (e, v) => { e.petLevel = v; })} />)}
           {row(t("dmg.rank"), choice("dmg-rank", E.rank, [t("dmg.rank0"), t("dmg.rank1"), t("dmg.rank2")], (e, v) => { e.rank = v; }))}
+          <EquipPanel />
         </div>
 
         <div className="dmg-group">

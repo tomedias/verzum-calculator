@@ -5,7 +5,6 @@ import { SECTIONS, allSteps } from "../../lib/damage/steps.js";
 import { rankSection } from "../../lib/damage/rank.js";
 import { damage } from "../../data/damage.js";
 import HavePanel from "./HavePanel.jsx";
-import EquipPanel from "./EquipPanel.jsx";
 import SectionCard from "./SectionCard.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
 
@@ -28,7 +27,6 @@ export default function Damage() {
     <>
       <h2 style={{ fontSize: 28 }}>{t("dmg.title")}</h2>
       <p className="mute" style={{ maxWidth: "95ch" }}>{t("dmg.intro")}</p>
-      <EquipPanel />
       <HavePanel damage={damage} />
       <div className="dmg-sections">
         {SECTIONS.map(sec => <SectionCard key={sec} section={sec} r={ranked[sec]} />)}

@@ -19,7 +19,7 @@ const placeStyle = ([x, y, w, h]) => ({
   left: (x / ART.w) * 100 + "%", top: (y / ART.h) * 100 + "%", width: (w / ART.w) * 100 + "%", height: (h / ART.h) * 100 + "%",
 });
 
-// "Equipment you have": click a slot, then pick the item in it and its level. The Damage sections then rank its
+// "Equipment you have" (inside the "What you have" card, under the rank): click a slot, then pick the item in it and its level. The Damage sections then rank its
 // upgrades (+0→+3, +3→+6, +6→+9, transmutation) with the rest; nothing here is ever suggested to buy.
 export default function EquipPanel() {
   const t = useT();
@@ -42,9 +42,9 @@ export default function EquipPanel() {
   const set = v => update(s => { s.ext.equip[open] = v; });
 
   return (
-    <section className="card dmg-equip" aria-label={t("dmg.equip")}>
-      <h2>{t("dmg.equip")}</h2>
-      <div className="pad dmg-equip-body">
+    <div className="dmg-equip" role="group" aria-label={t("dmg.equip")}>
+      <h3>{t("dmg.equip")}</h3>
+      <div className="dmg-equip-body">
         <div className="dmg-slots" role="group" aria-label={t("dmg.equip")} style={{ backgroundImage: `url(${windowArt})` }}>
           {EQUIP_SLOTS.map(({ slot: k }) => {
             const v = equip[k], it = byName[v.item];
@@ -81,6 +81,6 @@ export default function EquipPanel() {
           <p className="sub dmg-extra">{t("dmg.equipHelp")} {t("dmg.socketsHelp")}</p>
         </div>
       </div>
-    </section>
+    </div>
   );
 }

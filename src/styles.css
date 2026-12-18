@@ -86,15 +86,17 @@ a{color:var(--gold)}
 .budget tr.b-sure td{background:rgba(120,170,90,.12)}
 .budget tr.b-even td{background:rgba(217,171,92,.12)}
 .budget-note{font-size:13px;margin:0;padding-top:8px;padding-bottom:12px}
-.dmg-equip{margin:12px 0 0}
+.dmg-equip{margin:10px 0 0}
+.dmg-group-wide{grid-column:span 2}
+@media (max-width:620px){.dmg-group-wide{grid-column:auto}}
 .dmg-equip-body{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:flex-start}
-.dmg-slots{position:relative;flex:0 0 auto;width:329px;aspect-ratio:274/330;background-size:100% 100%;background-repeat:no-repeat;border:1px solid var(--line2);border-radius:4px;image-rendering:auto}
+.dmg-slots{position:relative;flex:0 0 auto;width:min(329px,100%);aspect-ratio:274/330;background-size:100% 100%;background-repeat:no-repeat;border:1px solid var(--line2);border-radius:4px;image-rendering:auto}
 .dmg-slot{position:absolute;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:0;border:2px solid transparent;border-radius:7px;background:transparent;cursor:pointer}
 .dmg-slot:hover{border-color:rgba(217,171,92,.6)}
 .dmg-slot.on{border-color:var(--gold-hi);box-shadow:0 0 8px rgba(242,220,164,.45)}
 .dmg-slot.filled{background:rgba(10,7,6,.82)}
 .dmg-slot-lv{position:absolute;right:3px;bottom:2px;font-size:11px;font-weight:700;color:var(--gold-hi);text-shadow:0 1px 2px #000}
-.dmg-slot-edit{flex:1 1 260px;min-width:0}
+.dmg-slot-edit{flex:1 1 200px;min-width:0}
 .dmg-slot-edit h3{font-size:15px;color:var(--gold);margin:0 0 6px}
 .dmg-slot-edit .sel{max-width:240px}
 .dmg-have{margin:12px 0 16px}
