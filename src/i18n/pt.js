@@ -5,6 +5,8 @@ export default {
   "app.title": "Calculadora de melhorias",
   "app.fanTool": "Ferramenta não oficial de fãs",
   "app.sections": "Secções",
+  "app.install": "Instalar aplicação",
+  "app.installHint": "Instalar a calculadora como aplicação neste computador: janela própria e um ícone no menu Iniciar e na barra de tarefas.",
   "app.language": "Idioma",
   "app.footer": "Ferramenta não oficial feita por fãs, sem ligação ao Verzum. Os dados e ícones dos itens vêm da wiki do Verzum; o nome e o logótipo Verzum pertencem aos seus donos. Este site © 2026 Tomé Dias, todos os direitos reservados.",
   "tab.calculator": "Calculadora",

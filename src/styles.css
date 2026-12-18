@@ -257,6 +257,7 @@ td input[type=checkbox]{accent-color:var(--gold-deep);width:16px;height:16px}
 .top .lang{margin-left:auto;padding-bottom:10px;flex-wrap:nowrap}
 .top .topright{margin-left:auto;padding-bottom:10px;display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;justify-content:flex-end}
 .top .topright .lang{margin:0;padding:0}
+.top .install{border-color:var(--gold-deep);color:var(--gold)}
 .top .acct{position:relative;display:flex;align-items:center;gap:8px;font-size:14px}
 .top .acct .who{max-width:26ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acct-pop{position:absolute;right:0;top:calc(100% - 4px);z-index:20;display:grid;gap:6px;width:250px;padding:12px;background:var(--panel);border:1px solid var(--line2);border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.45)}

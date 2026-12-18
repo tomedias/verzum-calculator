@@ -5,6 +5,8 @@ export default {
   "app.fanTool": "Unofficial fan tool",
   "app.sections": "Sections",
   "app.language": "Language",
+  "app.install": "Install app",
+  "app.installHint": "Install the calculator as an app on this computer: its own window and an icon in the Start menu and taskbar.",
   "app.footer": "Unofficial fan-made tool, not affiliated with Verzum. Item data and icons come from the Verzum wiki; the Verzum name and logo belong to their owners. This site © 2026 Tomé Dias, all rights reserved.",
   "tab.calculator": "Calculator",
   "tab.unlucky": "Bad luck",

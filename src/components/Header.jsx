@@ -2,6 +2,7 @@ import logo from "../assets/logo.svg";
 import { useT, LANGUAGES } from "../i18n/index.jsx";
 import { useApp } from "../store/useApp.js";
 import Account from "./Account.jsx";
+import InstallButton from "./InstallButton.jsx";
 
 export const TABS = ["calculator", "unlucky", "pet", "mount", "biology", "craft", "passives", "damage", "prices", "scrolls", "admin"];
 
@@ -21,6 +22,7 @@ export default function Header({ tab }) {
         ))}
       </nav>
       <div className="topright">
+        <InstallButton />
         <Account />
         <div className="chips lang" role="group" aria-label={t("app.language")}>
           {Object.entries(LANGUAGES).map(([code, name]) => (

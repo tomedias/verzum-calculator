@@ -8,3 +8,8 @@ createRoot(document.getElementById("root")).render(
     <App />
   </StrictMode>
 );
+
+// Lets Chrome and Edge install the site as an app (public/sw.js). Only in the published build, so the local test page keeps its own worker.
+if (import.meta.env?.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
