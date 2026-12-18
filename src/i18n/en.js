@@ -279,7 +279,7 @@ export default {
   "prices.intro": "The price of one piece, in Yang. You can type shorthand: <b>250k</b> is 250,000, <b>7.5kk</b> is 7,500,000 and <b>1.2kkk</b> is 1,200,000,000. Prices are used straight away on the Calculator tab.",
   "prices.gaya": "Gaya (1 Gaya)",
   "prices.alchemyTitle": "Alchemy (perfect dragon stones on the market)",
-  "prices.alchemyIntro": "What a perfect stone of each kind, class and clarity costs to buy. The Damage tab uses these for buying a better stone.",
+  "prices.alchemyIntro": "What a perfect mythic stone of each kind costs to buy, from flawless up. The Damage tab uses these for buying a better stone.",
   "prices.extraTitle": "Pet, passives and tools",
   "prices.extraIntro": "Extra items used by the Pet and Passives tabs and by the fishing pole and pickaxe. A Blessing scroll uses the price set under Scrolls and rules.",
   "prices.bad": "Use a number like 14kk",

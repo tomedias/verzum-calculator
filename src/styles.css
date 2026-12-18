@@ -107,7 +107,7 @@ a{color:var(--gold)}
 .dmg-alch-box{width:min(520px,100%);overflow:auto}
 /* the alchemy squares: square frames with small cut corners, about 3 px thick; the stone fills the inside */
 .dmg-stone::before,.dmg-stone::after{inset:3px;clip-path:polygon(14% 0,86% 0,100% 14%,100% 86%,86% 100%,14% 100%,0 86%,0 14%)}
-.dmg-stone .ico{width:100%;height:100%}
+.dmg-stone .ico{width:100%;height:100%;pointer-events:none}   /* the square's own tooltip shows, not the icon's */
 .dmg-alch-box .dmg-circle{width:min(440px,100%);margin:0 auto 10px}
 .dmg-gem.on::after{background:rgba(160,255,200,.28);box-shadow:none}
 .dmg-gem.on{filter:drop-shadow(0 0 8px rgba(120,255,180,.85))}

@@ -278,7 +278,7 @@ export default {
   "prices.intro": "O preço de uma unidade, em Yang. Podes escrever de forma abreviada: <b>250k</b> são 250 000, <b>7.5kk</b> são 7 500 000 e <b>1.2kkk</b> são 1 200 000 000. Os preços são usados de imediato no separador Calculadora.",
   "prices.gaya": "Gaya (1 Gaya)",
   "prices.alchemyTitle": "Alquimia (pedras do dragão perfeitas no mercado)",
-  "prices.alchemyIntro": "Quanto custa comprar uma pedra perfeita de cada tipo, classe e clareza. A aba Dano usa estes preços para comprar uma pedra melhor.",
+  "prices.alchemyIntro": "Quanto custa comprar uma pedra mítica perfeita de cada tipo, de impecável para cima. A aba Dano usa estes preços para comprar uma pedra melhor.",
   "prices.extraTitle": "Mascote, passivas e ferramentas",
   "prices.extraIntro": "Itens extra usados nos separadores Mascote e Passivas, pela cana de pesca e pela picareta. O Pergaminho da Bênção usa o preço definido em Pergaminhos e regras.",
   "prices.bad": "Usa um número como 14kk",

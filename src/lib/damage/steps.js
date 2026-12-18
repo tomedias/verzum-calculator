@@ -274,7 +274,10 @@ const GRADES = [null, ["Legendary", "matt"], ["Mythic", "matt"], ["Mythic", "cle
 export const STONES = [["diamond", 110000], ["ruby", 120000], ["jade", 130000], ["sapphire", 140000], ["garnet", 150000], ["onyx", 160000]]
   .map(([key, base]) => ({ key, base, vnum: g => base + (g === 1 ? 4000 : 5000 + (g - 2) * 100) }));
 export const alchemyItem = (key, g) => `${GRADES[g][0]} dragon ${key} (${GRADES[g][1]})`;
-const SET_MYTHIC = 2;
+// the highest level a stone of that grade reaches (wiki: +4 up to mythic flawless, +5 brilliant, +6 excellent)
+export const stoneTopLevel = g => [0, 4, 4, 4, 4, 5, 6][g] || 0;
+const SET_MYTHIC = 2;   // the set needs every stone mythic (any clarity)
+export const BUY_FROM = 4;   // only mythic flawless, brilliant and excellent are priced and bought
 
 export function alchemySteps(damage, settings) {
   const A = ext(settings).alchemy || {}, data = damage.alchemy || {}, out = [];
@@ -288,7 +291,7 @@ export function alchemySteps(damage, settings) {
   };
   const diff = (a, b) => { const g = {}; for (const s of new Set(Object.keys(a).concat(Object.keys(b)))) { const d = (a[s] || 0) - (b[s] || 0); if (d) g[s] = d; } return g; };
   for (const st of STONES) {
-    for (let g = grade(st.key) + 1; g <= 6; g++) {
+    for (let g = Math.max(grade(st.key) + 1, BUY_FROM); g <= 6; g++) {
       out.push({
         id: `alch:${st.key}:${g}`, system: "alch", chain: `alch:${st.key}`, label: "dmg.step.alch", labelArgs: { name: alchemyItem(st.key, g) },
         gain: diff(bonus(st.key, g, setOn), bonus(st.key, grade(st.key), setOn)), lines: [{ yang: 0, items: [[alchemyItem(st.key, g), 1]] }],
@@ -297,12 +300,12 @@ export function alchemySteps(damage, settings) {
     }
   }
   if (!setOn) {
-    // the set: 20% on each stone's bonus once every stone is mythic (a mythic matt bought for those below)
+    // the set: 20% on each stone's bonus once every stone is mythic (a mythic flawless bought for those below)
     const gain = {};
-    for (const st of STONES) for (const [sec, v] of Object.entries(bonus(st.key, Math.max(grade(st.key), SET_MYTHIC), false))) if (extra(v)) gain[sec] = (gain[sec] || 0) + extra(v);
+    for (const st of STONES) for (const [sec, v] of Object.entries(bonus(st.key, grade(st.key) >= SET_MYTHIC ? grade(st.key) : BUY_FROM, false))) if (extra(v)) gain[sec] = (gain[sec] || 0) + extra(v);
     out.push({
       id: "alch:set", system: "alch", chain: "alch:set", label: "dmg.step.alchSet", labelArgs: {},
-      gain, lines: [], requires: STONES.filter(st => grade(st.key) < SET_MYTHIC).map(st => `alch:${st.key}:${SET_MYTHIC}`),
+      gain, lines: [], requires: STONES.filter(st => grade(st.key) < SET_MYTHIC).map(st => `alch:${st.key}:${BUY_FROM}`),
       gates: [], kind: "permanent", done: false,
     });
   }

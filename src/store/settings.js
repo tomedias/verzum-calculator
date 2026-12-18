@@ -24,7 +24,7 @@ export function indexItems(list) {
 // Items only the Damage tab prices (rank tokens, elixirs, permanent items): they get a row on
 // the Prices tab like the other extra items. Gaya-priced ones are paid in Gaya and need no row; crafted ones
 // (data/damageRecipes.js) give rows to what they are made of.
-const ALCHEMY_GRADES = [["Legendary", "matt"], ["Mythic", "matt"], ["Mythic", "clear"], ["Mythic", "flawless"], ["Mythic", "brilliant"], ["Mythic", "excellent"]];
+const ALCHEMY_GRADES = [["Mythic", "flawless"], ["Mythic", "brilliant"], ["Mythic", "excellent"]];   // the ones bought (lib/damage/steps.js BUY_FROM)
 export function damageItemNames(d) {
   const names = [];
   // a crafted item needs a row for what its recipe uses, not for itself

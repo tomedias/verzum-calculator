@@ -8,7 +8,7 @@ import { recipes } from "../src/data/damageRecipes.js";
 import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps, stoneTopLevel } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
@@ -573,22 +573,27 @@ check("stone names by grade: 1 legendary matt … 6 mythic excellent", () => {
   ok(alchemyItem("garnet", 6) === "Mythic dragon garnet (excellent)", alchemyItem("garnet", 6));
   ok(STONES.find(x => x.key === "jade").vnum(6) === 135400 && STONES.find(x => x.key === "jade").vnum(1) === 134000, "vnums");
 });
-check("every stone and grade gets a price row, an icon and a Portuguese name", () => {
+check("only flawless, brilliant and excellent stones get a price row; each with an icon and a Portuguese name", () => {
   const d = initialData();
-  for (const st of STONES) for (let g = 1; g <= 6; g++) { const n = alchemyItem(st.key, g); ok(d.xmats.includes(n), "row " + n); ok(icons[n], "icon " + n); ok(names[n], "pt " + n); }
+  for (const st of STONES) for (let g = 1; g <= 6; g++) {
+    const n = alchemyItem(st.key, g);
+    ok(d.xmats.includes(n) === (g >= 4), (g >= 4 ? "row " : "no row ") + n);
+    ok(icons[n], "icon " + n); ok(names[n], "pt " + n);
+  }
 });
 const alc = o => { const s = fresh(); Object.assign(s.ext.alchemy, o); return s; };
 check("buying a better stone: jade mythic matt → excellent adds 10 - 4 = 6% dungeons, priced as the stone", () => {
   const st = alchemySteps(damage, alc({ jade: 2 })), a = st.find(x => x.id === "alch:jade:6");
   ok(a && a.gain.dungeons === 6 && a.requires.length === 0, JSON.stringify(a && a.gain));
   ok(a.lines[0].items[0][0] === "Mythic dragon jade (excellent)" && a.lines[0].items[0][1] === 1, JSON.stringify(a.lines));
-  ok(!st.some(x => x.id === "alch:jade:2" || x.id === "alch:jade:1"), "nothing at or below what you have");
+  ok(!st.some(x => /^alch:jade:[123]$/.test(x.id)), "nothing below flawless is bought");
+  ok(st.some(x => x.id === "alch:jade:4") && st.some(x => x.id === "alch:jade:5"), "flawless and brilliant are");
 });
-check("set bonus: all six mythic adds 20% rounded down to each bonus, and needs the missing mythic stones", () => {
+check("set bonus: all six mythic adds 20% rounded down to each bonus, buying a mythic flawless for those below mythic", () => {
   const s = alc({ diamond: 1, ruby: 2, jade: 6, sapphire: 6, garnet: 6, onyx: 2 });
   const set = alchemySteps(damage, s).find(x => x.id === "alch:set");
   ok(set && JSON.stringify(set.gain) === '{"dungeons":2,"metins":2,"bosses":2}', JSON.stringify(set && set.gain));
-  ok(set.requires.join() === "alch:diamond:2", set.requires.join());
+  ok(set.requires.join() === "alch:diamond:4", set.requires.join());
 });
 check("with the set active a stone upgrade counts the 20% too", () => {
   const st = alchemySteps(damage, alc({ diamond: 2, ruby: 2, jade: 5, sapphire: 2, garnet: 2, onyx: 2 }));
@@ -600,6 +605,10 @@ check("alchemy is saved and checked", () => {
   ok(STONES.every(x => e[x.key] === 0), "defaults");
   const m = mergeSettings(fresh(), { ext: { alchemy: { jade: 6, ruby: 9, onyx: "x" } } }, initialData()).ext.alchemy;
   ok(m.jade === 6 && m.ruby === 0 && m.onyx === 0, JSON.stringify(m));
+});
+
+check("a stone's top level by clarity: +4 up to flawless, +5 brilliant, +6 excellent", () => {
+  ok([1, 2, 3, 4, 5, 6].map(stoneTopLevel).join() === "4,4,4,4,5,6", [1, 2, 3, 4, 5, 6].map(stoneTopLevel).join());
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

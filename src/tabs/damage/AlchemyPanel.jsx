@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useApp } from "../../store/useApp.js";
 import Icon from "../../components/Icon.jsx";
-import { STONES, alchemyItem } from "../../lib/damage/steps.js";
+import { STONES, alchemyItem, stoneTopLevel } from "../../lib/damage/steps.js";
+import { damage } from "../../data/damage.js";
 import { useT, useName } from "../../i18n/index.jsx";
 import circleArt from "../../assets/alchemy-circle.png";
 
@@ -25,16 +26,22 @@ export default function AlchemyPanel() {
   const { update } = useApp.getState();
   const [open, setOpen] = useState("jade");
   const grades = [0, 1, 2, 3, 4, 5, 6];
+  // the stone's own tooltip: the wiki only has +0 stones, so its name at the top level and the damage bonus it gives
+  const tip = (key, g) => {
+    const b = (damage.alchemy && damage.alchemy[key]) || {};
+    const lines = Object.entries(b).map(([sec, v]) => "+" + v[g - 1] + "% " + t("dmg.sec." + sec));
+    return [n(alchemyItem(key, g)) + " +" + stoneTopLevel(g)].concat(lines).join("\n");
+  };
 
   return (
     <div className="dmg-alch">
       <div className="dmg-circle" role="group" aria-label={t("dmg.alchemy")} style={{ backgroundImage: `url(${circleArt})` }}>
-        {STONES.map(({ key, vnum }) => {
+        {STONES.map(({ key }) => {
           const g = A[key];
           return (
             <button type="button" key={key} id={"dmg-stone-" + key} className={"dmg-slot dmg-stone" + (key === open ? " on" : "") + (g ? " filled" : "")} style={placeStyle(PLACE[key])}
-              aria-pressed={key === open} aria-label={t("dmg.stone." + key) + ": " + t("dmg.grade" + g)} onClick={() => setOpen(key)}>
-              {g > 0 && <Icon name={alchemyItem(key, g)} size={44} vnum={vnum(g)} />}
+              aria-pressed={key === open} aria-label={t("dmg.stone." + key) + ": " + t("dmg.grade" + g)} title={g > 0 ? tip(key, g) : t("dmg.stone." + key)} onClick={() => setOpen(key)}>
+              {g > 0 && <Icon name={alchemyItem(key, g)} size={44} tip={false} />}
             </button>
           );
         })}
@@ -44,7 +51,7 @@ export default function AlchemyPanel() {
           {grades.map(g => <option key={g} value={g}>{t("dmg.grade" + g)}</option>)}
         </select>
       </label>
-      <p className="sub dmg-extra">{t("dmg.alchemyHelp")} {A[open] > 0 && n(alchemyItem(open, A[open]))}</p>
+      <p className="sub dmg-extra">{t("dmg.alchemyHelp")} {A[open] > 0 && n(alchemyItem(open, A[open])) + " +" + stoneTopLevel(A[open])}</p>
     </div>
   );
 }
