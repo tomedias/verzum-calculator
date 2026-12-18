@@ -10,6 +10,9 @@ createRoot(document.getElementById("root")).render(
 );
 
 // Lets Chrome and Edge install the site as an app (public/sw.js). Only in the published build, so the local test page keeps its own worker.
-if (import.meta.env?.PROD && "serviceWorker" in navigator) {
+// The plain import.meta.env.PROD form is needed: Vite swaps it for true when building. The local test page has no import.meta.env, hence the try.
+let published = false;
+try { published = import.meta.env.PROD; } catch { /* local test page */ }
+if (published && "serviceWorker" in navigator) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
