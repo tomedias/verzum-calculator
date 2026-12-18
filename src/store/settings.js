@@ -24,6 +24,7 @@ export function indexItems(list) {
 // Items only the Damage tab prices (rank tokens, elixirs, permanent items): they get a row on
 // the Prices tab like the other extra items. Gaya-priced ones are paid in Gaya and need no row; crafted ones
 // (data/damageRecipes.js) give rows to what they are made of.
+const ALCHEMY_GRADES = [["Legendary", "matt"], ["Mythic", "matt"], ["Mythic", "clear"], ["Mythic", "flawless"], ["Mythic", "brilliant"], ["Mythic", "excellent"]];
 export function damageItemNames(d) {
   const names = [];
   // a crafted item needs a row for what its recipe uses, not for itself
@@ -35,6 +36,8 @@ export function damageItemNames(d) {
   d.temporary.forEach(b => add(b.name));
   d.sets.forEach(s => (s.items || []).forEach(add));
   (d.permanent || []).forEach(x => add(x.name));
+  // perfect dragon stones, bought on the market (their own section on the Prices tab)
+  for (const key of Object.keys(d.alchemy || {})) for (const [cls, clarity] of ALCHEMY_GRADES) add(`${cls} dragon ${key} (${clarity})`);
   return names;
 }
 const allXmats = () => builtInXmats.concat(damageItemNames(damage).filter(n => !mats.includes(n) && !builtInXmats.includes(n)));
@@ -69,6 +72,7 @@ export function defaultSettings(data) {
       level: 1, petLevel: 1, rank: 0, cls: -1, ownSkins: data.extra.skins.map(() => false),
       sets: {}, perms: {},
       // equipment the player has, per slot (see EQUIP_SLOTS in lib/damage/steps.js): item name ("" for none) and level
+      alchemy: { diamond: 0, ruby: 0, jade: 0, sapphire: 0, garnet: 0, onyx: 0 },   // dragon stone grade 0-6 (see lib/damage/steps.js)
       equip: Object.fromEntries(["helmet", "armour", "shield", "earrings", "bracelet", "necklace", "belt", "shoes"].map(k => [k, { item: "", lv: 0 }])) },
     prices: d.prices,
     gaya: d.gaya,
@@ -128,6 +132,8 @@ export function mergeSettings(current, saved, data) {
       state.ext[k] = {};
       if (se[k] && typeof se[k] === "object") for (const name in se[k]) if (se[k][name] === true) state.ext[k][name] = true;
     }
+    state.ext.alchemy = { ...d.ext.alchemy };
+    if (se.alchemy && typeof se.alchemy === "object") for (const k in d.ext.alchemy) if (whole(se.alchemy[k], 0, 6)) state.ext.alchemy[k] = se.alchemy[k];
     // equipment: an item of the slot's kind and a level it has; anything else empties the slot
     const slotCat = { helmet: "Helmet", armour: "Armour", shield: "Shield", earrings: "Earrings", bracelet: "Bracelet", necklace: "Necklace", belt: "Belts", shoes: "Shoes" };
     state.ext.equip = clone(d.ext.equip);

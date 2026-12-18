@@ -266,7 +266,50 @@ export function equipmentSteps(world, damage, settings) {
   return out;
 }
 
+// ----- dragon stone alchemy: each stone counts at the top level of its class and clarity with all its bonuses (the
+// wiki's tables). Grades: 0 none or below legendary (no bonus), 1 legendary matt, 2-6 mythic matt, clear, flawless,
+// brilliant, excellent. A better stone is bought at its market price; with all six mythic, every bonus gains 20%,
+// rounded down (the set bonus).
+const GRADES = [null, ["Legendary", "matt"], ["Mythic", "matt"], ["Mythic", "clear"], ["Mythic", "flawless"], ["Mythic", "brilliant"], ["Mythic", "excellent"]];
+export const STONES = [["diamond", 110000], ["ruby", 120000], ["jade", 130000], ["sapphire", 140000], ["garnet", 150000], ["onyx", 160000]]
+  .map(([key, base]) => ({ key, base, vnum: g => base + (g === 1 ? 4000 : 5000 + (g - 2) * 100) }));
+export const alchemyItem = (key, g) => `${GRADES[g][0]} dragon ${key} (${GRADES[g][1]})`;
+const SET_MYTHIC = 2;
+
+export function alchemySteps(damage, settings) {
+  const A = ext(settings).alchemy || {}, data = damage.alchemy || {}, out = [];
+  const grade = key => A[key] || 0;
+  const setOn = STONES.every(st => grade(st.key) >= SET_MYTHIC);
+  const extra = v => Math.floor(v * 0.2);
+  const bonus = (key, g, set) => {
+    const o = {};
+    for (const sec in data[key] || {}) { const v = g >= 1 ? data[key][sec][g - 1] : 0; if (v) o[sec] = v + (set ? extra(v) : 0); }
+    return o;
+  };
+  const diff = (a, b) => { const g = {}; for (const s of new Set(Object.keys(a).concat(Object.keys(b)))) { const d = (a[s] || 0) - (b[s] || 0); if (d) g[s] = d; } return g; };
+  for (const st of STONES) {
+    for (let g = grade(st.key) + 1; g <= 6; g++) {
+      out.push({
+        id: `alch:${st.key}:${g}`, system: "alch", chain: `alch:${st.key}`, label: "dmg.step.alch", labelArgs: { name: alchemyItem(st.key, g) },
+        gain: diff(bonus(st.key, g, setOn), bonus(st.key, grade(st.key), setOn)), lines: [{ yang: 0, items: [[alchemyItem(st.key, g), 1]] }],
+        requires: [], gates: [], kind: "permanent", done: false,
+      });
+    }
+  }
+  if (!setOn) {
+    // the set: 20% on each stone's bonus once every stone is mythic (a mythic matt bought for those below)
+    const gain = {};
+    for (const st of STONES) for (const [sec, v] of Object.entries(bonus(st.key, Math.max(grade(st.key), SET_MYTHIC), false))) if (extra(v)) gain[sec] = (gain[sec] || 0) + extra(v);
+    out.push({
+      id: "alch:set", system: "alch", chain: "alch:set", label: "dmg.step.alchSet", labelArgs: {},
+      gain, lines: [], requires: STONES.filter(st => grade(st.key) < SET_MYTHIC).map(st => `alch:${st.key}:${SET_MYTHIC}`),
+      gates: [], kind: "permanent", done: false,
+    });
+  }
+  return out;
+}
+
 // Every step, in a fixed order (the ranking keeps this order between equal steps). world (the page's data) is needed
 // for the equipment steps; without it they are left out.
 export const allSteps = (extra, damage, settings, world) =>
-  existingSteps(extra, damage, settings).concat(newSteps(damage, settings), equipmentSteps(world, damage, settings));
+  existingSteps(extra, damage, settings).concat(newSteps(damage, settings), alchemySteps(damage, settings), equipmentSteps(world, damage, settings));

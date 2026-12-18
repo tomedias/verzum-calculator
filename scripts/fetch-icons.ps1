@@ -8,6 +8,7 @@
 
 param(
   [Parameter(Mandatory = $true)][string[]]$Names,
+  [hashtable]$Vnums = @{},   # name = wiki item number, for items no page or search shows by that name
   [string[]]$Pages = @('passive_skills', 'rank', 'buffi_system', 'mission_board', 'gaya_system')
 )
 $ErrorActionPreference = 'Stop'
@@ -38,6 +39,7 @@ foreach ($p in $Pages) {
   }
 }
 
+foreach ($n in $Vnums.Keys) { if ($Names -contains $n -and -not $src.ContainsKey($n)) { $src[$n] = 'https://images.verzum.to/item/' + $Vnums[$n] + '.png' } }
 # names no page showed: ask the wiki's search for an item with exactly that name
 foreach ($n in $Names | Where-Object { -not $src.ContainsKey($_) }) {
   try {

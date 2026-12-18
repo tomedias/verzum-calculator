@@ -8,7 +8,7 @@ import { recipes } from "../src/data/damageRecipes.js";
 import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
@@ -21,7 +21,7 @@ const check = (name, fn) => { try { fn(); results.push("PASS  " + name); } catch
 
 // ----- the generated data
 check("damage data has every part", () => {
-  for (const k of ["passives", "sets", "rank", "temporary", "permanent", "equipment"]) ok(k in damage, k);
+  for (const k of ["passives", "sets", "rank", "temporary", "permanent", "equipment", "alchemy"]) ok(k in damage, k);
   ok(!("buffi" in damage) && !("guild" in damage), "Buffi love items and guild skills are left out");
 });
 check("passive tables have 41 levels and never fall", () => {
@@ -561,6 +561,45 @@ check("an old shared price for an elixir does not bring its row back", () => {
   const r = applyShared(fresh(), initialData(), [{ name: "Dragon God Elixir (5% Strength against Bosses)", price: 1000000 }, { name: "Plant Chest", price: 100000 }], [], [], [], []);
   ok(!r.data.xmats.some(n => /Dragon God Elixir/.test(n)), "row");
   ok(r.settings.prices["Plant Chest"] === 100000, "other prices still apply");
+});
+
+// ----- alchemy: each stone at the top level of its class and clarity, all bonuses; bought at market price
+check("alchemy data: jade dungeons, sapphire Metins, garnet bosses: 3 / 4 / 5 / 6 / 8 / 10", () => {
+  for (const [st, sec] of [["jade", "dungeons"], ["sapphire", "metins"], ["garnet", "bosses"]]) ok(JSON.stringify(damage.alchemy[st][sec]) === "[3,4,5,6,8,10]", st + " " + JSON.stringify(damage.alchemy[st]));
+  ok(STONES.map(x => x.key).join() === "diamond,ruby,jade,sapphire,garnet,onyx", STONES.map(x => x.key).join());
+});
+check("stone names by grade: 1 legendary matt … 6 mythic excellent", () => {
+  ok(alchemyItem("jade", 1) === "Legendary dragon jade (matt)", alchemyItem("jade", 1));
+  ok(alchemyItem("garnet", 6) === "Mythic dragon garnet (excellent)", alchemyItem("garnet", 6));
+  ok(STONES.find(x => x.key === "jade").vnum(6) === 135400 && STONES.find(x => x.key === "jade").vnum(1) === 134000, "vnums");
+});
+check("every stone and grade gets a price row, an icon and a Portuguese name", () => {
+  const d = initialData();
+  for (const st of STONES) for (let g = 1; g <= 6; g++) { const n = alchemyItem(st.key, g); ok(d.xmats.includes(n), "row " + n); ok(icons[n], "icon " + n); ok(names[n], "pt " + n); }
+});
+const alc = o => { const s = fresh(); Object.assign(s.ext.alchemy, o); return s; };
+check("buying a better stone: jade mythic matt → excellent adds 10 - 4 = 6% dungeons, priced as the stone", () => {
+  const st = alchemySteps(damage, alc({ jade: 2 })), a = st.find(x => x.id === "alch:jade:6");
+  ok(a && a.gain.dungeons === 6 && a.requires.length === 0, JSON.stringify(a && a.gain));
+  ok(a.lines[0].items[0][0] === "Mythic dragon jade (excellent)" && a.lines[0].items[0][1] === 1, JSON.stringify(a.lines));
+  ok(!st.some(x => x.id === "alch:jade:2" || x.id === "alch:jade:1"), "nothing at or below what you have");
+});
+check("set bonus: all six mythic adds 20% rounded down to each bonus, and needs the missing mythic stones", () => {
+  const s = alc({ diamond: 1, ruby: 2, jade: 6, sapphire: 6, garnet: 6, onyx: 2 });
+  const set = alchemySteps(damage, s).find(x => x.id === "alch:set");
+  ok(set && JSON.stringify(set.gain) === '{"dungeons":2,"metins":2,"bosses":2}', JSON.stringify(set && set.gain));
+  ok(set.requires.join() === "alch:diamond:2", set.requires.join());
+});
+check("with the set active a stone upgrade counts the 20% too", () => {
+  const st = alchemySteps(damage, alc({ diamond: 2, ruby: 2, jade: 5, sapphire: 2, garnet: 2, onyx: 2 }));
+  ok(!st.some(x => x.id === "alch:set"), "set already active");
+  ok(st.find(x => x.id === "alch:jade:6").gain.dungeons === (10 + 2) - (8 + 1), JSON.stringify(st.find(x => x.id === "alch:jade:6").gain));
+});
+check("alchemy is saved and checked", () => {
+  const e = fresh().ext.alchemy;
+  ok(STONES.every(x => e[x.key] === 0), "defaults");
+  const m = mergeSettings(fresh(), { ext: { alchemy: { jade: 6, ruby: 9, onyx: "x" } } }, initialData()).ext.alchemy;
+  ok(m.jade === 6 && m.ruby === 0 && m.onyx === 0, JSON.stringify(m));
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

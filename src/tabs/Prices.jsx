@@ -65,13 +65,16 @@ export default function Prices() {
   const n = useName();
   const prices = useApp(s => s.settings.prices);
   const gaya = useApp(s => s.settings.gaya);
-  const xmats = useApp(s => s.data.xmats);
+  const allX = useApp(s => s.data.xmats);
+  // the perfect dragon stones get a section of their own (the Damage tab buys them on the market)
+  const isStone = m => /^(Legendary|Mythic) dragon \w+ \(\w+\)$/.test(m);
+  const xmats = allX.filter(m => !isStone(m)), stones = allX.filter(isStone);
   return (
     <>
       <h2 style={{ fontSize: 28 }}>{t("prices.title")}</h2>
       <p className="intro mute"><Rich text={t("prices.intro")} /></p>
       <PriceActions />
-      <PricesAgeSummary names={["Gaya", ...mats, ...xmats]} />
+      <PricesAgeSummary names={["Gaya", ...mats, ...allX]} />
       <div className="pgrid" id="price-grid">
         <PriceRow id="price-gaya" name="Gaya" label={t("prices.gaya")} value={gaya} />
         {mats.map((m, i) => <PriceRow key={m} id={"price-" + i} name={m} label={n(m)} value={prices[m]} />)}
@@ -81,6 +84,13 @@ export default function Prices() {
       <div className="pgrid" id="price-grid-x">
         {xmats.map((m, i) => <PriceRow key={m} id={"price-x" + i} name={m} label={n(m)} value={prices[m]} />)}
       </div>
+      {stones.length > 0 && <>
+        <h2 style={{ fontSize: 22, marginTop: 22 }}>{t("prices.alchemyTitle")}</h2>
+        <p className="intro mute">{t("prices.alchemyIntro")}</p>
+        <div className="pgrid" id="price-grid-alchemy">
+          {stones.map((m, i) => <PriceRow key={m} id={"price-a" + i} name={m} label={n(m)} value={prices[m]} />)}
+        </div>
+      </>}
     </>
   );
 }

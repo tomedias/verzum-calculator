@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../store/useApp.js";
 import Icon from "../../components/Icon.jsx";
 import { EQUIP_SLOTS, CLASSES, canWear } from "../../lib/damage/steps.js";
@@ -6,9 +6,10 @@ import { damage } from "../../data/damage.js";
 import { useT, useName } from "../../i18n/index.jsx";
 
 import windowArt from "../../assets/equip-window.png";
+import AlchemyPanel from "./AlchemyPanel.jsx";
 
-// The game's equipment window (a screenshot, with the costume, talisman, pouch, ring, gloves and emblem squares
-// painted out; the weapon is shown but not used). Down the body: helmet, armour (chest and body), belt, shoes.
+// The game's equipment window (a screenshot, with the costume, pouch, ring, gloves and emblem squares painted out;
+// the green gem opens the alchemy; the weapon is shown but not used). Down the body: helmet, armour (chest and body), belt, shoes.
 // The boxes are the frames' measured edges (dark inner corner to bright outer edge). Each slot's square on it, in pixels of the 274 × 330 picture.
 const ART = { w: 274, h: 330 };
 const PLACE = {
@@ -16,6 +17,7 @@ const PLACE = {
   shield: [136, 65, 57, 56], bracelet: [136, 121, 57, 56],
   earrings: [208, 65, 56, 56], necklace: [208, 121, 56, 56],
 };
+const GEM = [136, 191, 57, 56];   // the green gem: opens the alchemy page
 const placeStyle = ([x, y, w, h]) => ({
   left: (x / ART.w) * 100 + "%", top: (y / ART.h) * 100 + "%", width: (w / ART.w) * 100 + "%", height: (h / ART.h) * 100 + "%",
 });
@@ -31,16 +33,26 @@ export default function EquipPanel() {
   const byName = useApp(s => s.data.byName);
   const { update } = useApp.getState();
   const [open, setOpen] = useState("earrings");
+  // the alchemy opens in an overlay over the page; the green gem stays lit while it is open
+  const [alchOpen, setAlchOpen] = useState(false);
+  const gemRef = useRef(null), closeRef = useRef(null);
+  useEffect(() => {
+    if (!alchOpen) return;
+    closeRef.current && closeRef.current.focus();
+    const onKey = e => { if (e.key === "Escape") setAlchOpen(false); };
+    addEventListener("keydown", onKey);
+    return () => { removeEventListener("keydown", onKey); gemRef.current && gemRef.current.focus(); };
+  }, [alchOpen]);
 
-  const slot = EQUIP_SLOTS.find(x => x.slot === open);
-  const cur = equip[open], item = byName[cur.item];
+  const slot = EQUIP_SLOTS.find(x => x.slot === open) || EQUIP_SLOTS[0];
+  const cur = equip[slot.slot], item = byName[cur.item];
   const choices = items.filter(it => it.cat === slot.cat && canWear(damage, it.n, cls));
   // a new class empties the slots holding items it cannot wear
   const setClass = c => update(s => {
     s.ext.cls = c;
     for (const { slot: k } of EQUIP_SLOTS) if (s.ext.equip[k].item && !canWear(damage, s.ext.equip[k].item, c)) s.ext.equip[k] = { item: "", lv: 0 };
   });
-  const set = v => update(s => { s.ext.equip[open] = v; });
+  const set = v => update(s => { s.ext.equip[slot.slot] = v; });
 
   return (
     <div className="dmg-equip" role="group" aria-label={t("dmg.equip")}>
@@ -57,6 +69,8 @@ export default function EquipPanel() {
               </button>
             );
           })}
+          <button type="button" ref={gemRef} id="dmg-slot-alchemy" className={"dmg-slot dmg-gem" + (alchOpen ? " on" : "")} style={placeStyle(GEM)}
+            aria-haspopup="dialog" aria-expanded={alchOpen} aria-label={t("dmg.alchemy")} title={t("dmg.alchemy")} onClick={() => setAlchOpen(true)} />
         </div>
         <div className="dmg-slot-edit">
           <label className="dmg-field"><span>{t("dmg.cls")}</span>
@@ -82,6 +96,14 @@ export default function EquipPanel() {
           <p className="sub dmg-extra">{t("dmg.equipHelp")} {t("dmg.socketsHelp")}</p>
         </div>
       </div>
+      {alchOpen && (
+        <div className="adm-modal" onClick={e => { if (e.target === e.currentTarget) setAlchOpen(false); }}>
+          <div className="adm-modal-box dmg-alch-box" role="dialog" aria-modal="true" aria-labelledby="dmg-alch-title">
+            <header><h2 id="dmg-alch-title">{t("dmg.alchemy")}</h2><button type="button" ref={closeRef} className="adm-x" aria-label={t("dmg.close")} onClick={() => setAlchOpen(false)}>×</button></header>
+            <div className="pad"><AlchemyPanel /></div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
