@@ -621,6 +621,18 @@ check("a monster-strength step counts only in the Monsters section", () => {
   ok(rankSection(steps, "monsters", tpx).ranked.find(e => e.step.id === "m").gain === 2, "monsters section");
 });
 
+// ----- the next item in a chain needs its wear level: at level 85 an Embersoul necklace (level 95) waits
+check("transmuting into an item above your level waits for that level, with everything after it", () => {
+  const d = initialData(), s = fresh(); s.ext.level = 85; s.ext.equip.necklace = { item: "Soul crystal necklace", lv: 9 };
+  const st = equipmentSteps(d, damage, s), tr = st.find(x => x.id === "eq:necklace:0:evo");
+  ok(tr && tr.gates.some(g => g.kind === "level" && g.need === 95 && g.have === 85), JSON.stringify(tr && tr.gates));
+  const r = rankSection(st, "bosses", priceOf(s));
+  ok(!r.ranked.concat(r.over).some(e => e.step.id.startsWith("eq:necklace")), "not suggested now");
+  ok(r.later.some(e => e.step.id.startsWith("eq:necklace")), "shown as later");
+  s.ext.level = 95;
+  ok(!equipmentSteps(d, damage, s).find(x => x.id === "eq:necklace:0:evo").gates.length, "no gate at 95");
+});
+
 const failed = results.filter(r => r.startsWith("FAIL")).length;
 const summary = (results.length - failed) + " passed, " + failed + " failed";
 document.title = failed ? "FAILED: " + summary : "OK: " + summary;

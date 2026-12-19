@@ -221,7 +221,7 @@ export function canWear(damage, name, cls) {
 // player's scroll picks, the shared guarantee numbers and any chance bonus; its gain is the change in the item's
 // section bonus (data/damage.js equipment, one map per level).
 export function equipmentSteps(world, damage, settings) {
-  const E = ext(settings), out = [], eq = damage.equipment || {};
+  const E = ext(settings), out = [], eq = damage.equipment || {}, level = E.level || 1;
   if (!world || !world.byName || !E.equip) return out;
   const cfg = { prices: settings.prices, gaya: settings.gaya, recipes: settings.recipes, rules: settings.rules, thr: settings.thr, own: settings.own, bonus: bonusOf(settings.boost) };
   const planFor = it => ({ picks: (settings.plans && settings.plans[it.n] && settings.plans[it.n].picks) || {}, pity: effectivePity(world.pity && world.pity[it.n], {}) });
@@ -259,7 +259,9 @@ export function equipmentSteps(world, damage, settings) {
       const next = chain[ci + 1];
       if (next) {
         const r = computeChain([it, next], world.allm, cfg, { item: it.n, frm: it.mx, to: 0, evo: 1 }, planFor);
-        push({ id: `eq:${slot}:${ci}:evo`, label: "dmg.step.transmute", labelArgs: { name: it.n, next: next.n, lv: ci * 100 + 99 }, gain: diff(bonusAt(next.n, 0), bonusAt(it.n, it.mx)), lines: [lineOf(r)] });
+        // the next item has its own wear level: below it the transmutation (and all after it) waits
+        const gates = next.lv > level ? [levelGate(next.lv, level)] : [];
+        push({ id: `eq:${slot}:${ci}:evo`, label: "dmg.step.transmute", labelArgs: { name: it.n, next: next.n, lv: ci * 100 + 99 }, gain: diff(bonusAt(next.n, 0), bonusAt(it.n, it.mx)), lines: [lineOf(r)], gates });
       }
     });
   }
