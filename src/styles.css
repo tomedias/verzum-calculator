@@ -2,7 +2,7 @@
 
 /* One visual world, taken from the game: wine-black ground, parchment text, antique gold for anything that counts money.
    Layout: item rail on the left, working area on the right; the totals ledger is the one loud element. */
-:root{color-scheme:dark;--bg:#0c0505;--panel:#170a09;--panel2:#221010;--well:#100606;--ink:#efe2d2;--mute:#b7a08f;--line:rgba(227,185,138,.16);--line2:rgba(227,185,138,.42);--gold:#e3b98a;--gold-hi:#f2dca4;--gold-deep:#c5996c;--bordo:#8e3437;--wine:#2a0c0c;--good:#b9d39a;--warn:#f0a85a;--warn-bg:rgba(240,168,90,.16);--bad:#ea9595;--bad-bg:rgba(234,149,149,.16);--disp:"Alegreya",Georgia,"Times New Roman",serif;--body:"Barlow Semi Condensed","Segoe UI",system-ui,sans-serif}
+:root{color-scheme:dark;--bg:#0c0505;--panel:#170a09;--glass:rgba(20,6,6,.5);--panel2:#221010;--well:#100606;--ink:#efe2d2;--mute:#b7a08f;--line:rgba(227,185,138,.16);--line2:rgba(227,185,138,.42);--gold:#e3b98a;--gold-hi:#f2dca4;--gold-deep:#c5996c;--bordo:#8e3437;--wine:#2a0c0c;--good:#b9d39a;--warn:#f0a85a;--warn-bg:rgba(240,168,90,.16);--bad:#ea9595;--bad-bg:rgba(234,149,149,.16);--disp:"Alegreya",Georgia,"Times New Roman",serif;--body:"Barlow Semi Condensed","Segoe UI",system-ui,sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0}
 /* the burning background (components/Atmosphere.jsx), behind everything: glow, embers, darkened edge, grain */
@@ -44,7 +44,7 @@ a{color:var(--gold)}
 .view.on{display:block}
 .calc{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:860px){.calc{grid-template-columns:1fr}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:3px}
+.card{background:var(--glass);-webkit-backdrop-filter:blur(11px) saturate(1.15);backdrop-filter:blur(11px) saturate(1.15);border:1px solid var(--line);border-radius:3px}
 .card>h2{font-size:20px;padding:12px 14px 0}
 .pad{padding:12px 14px}
 /* picker */
@@ -209,7 +209,7 @@ tr.seghead td{background:var(--well);border-top:2px solid var(--line2);padding-t
 .miss{color:var(--bad);font-weight:600}
 
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:8px 16px}
-.prow{display:grid;grid-template-columns:36px 1fr 120px;gap:8px;align-items:center;padding:6px 10px;background:var(--panel);border:1px solid var(--line);border-radius:3px}
+.prow{display:grid;grid-template-columns:36px 1fr 120px;gap:8px;align-items:center;padding:6px 10px;background:var(--glass);-webkit-backdrop-filter:blur(11px) saturate(1.15);backdrop-filter:blur(11px) saturate(1.15);border:1px solid var(--line);border-radius:3px}
 .prow input,.fld{width:100%;padding:6px 8px;border:1px solid var(--line2);border-radius:3px;background:var(--well);text-align:right}
 .prow .full{grid-column:2/4;font-size:13px;color:var(--mute);text-align:right;margin-top:-4px}
 .spark{grid-column:2/4;justify-self:end;display:inline-flex;align-items:center;gap:8px;margin-top:-4px;padding:1px 4px;border:0;border-radius:3px;background:none;color:var(--gold);font-size:12.5px;cursor:pointer}
@@ -289,7 +289,7 @@ td input[type=checkbox]{accent-color:var(--gold-deep);width:16px;height:16px}
 .acct-pop label{font-size:13px;color:var(--mute)}
 .acct-pop .btn{margin-top:4px}
 .acct-note{font-size:13px}
-.price-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px;padding:10px 14px;background:var(--panel);border:1px solid var(--line2);border-radius:4px;font-size:14px}
+.price-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 14px;padding:10px 14px;background:var(--glass);-webkit-backdrop-filter:blur(11px) saturate(1.15);backdrop-filter:blur(11px) saturate(1.15);border:1px solid var(--line2);border-radius:4px;font-size:14px}
 
 /* Admin tab */
 .adm{--chg:#f2c66d}
@@ -320,7 +320,7 @@ td input[type=checkbox]{accent-color:var(--gold-deep);width:16px;height:16px}
 @keyframes admIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .adm-sec-title{font-size:26px;margin-bottom:12px}
 .adm-cards{display:grid;gap:14px}
-.adm-card{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:14px 16px}
+.adm-card{background:var(--glass);-webkit-backdrop-filter:blur(11px) saturate(1.15);backdrop-filter:blur(11px) saturate(1.15);border:1px solid var(--line);border-radius:4px;padding:14px 16px}
 .adm-card>header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
 .adm-card>header h3{font-size:20px;margin-right:auto}
 .adm-card h4{font:500 16px var(--disp);color:var(--gold);margin:16px 0 8px}
