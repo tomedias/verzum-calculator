@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useApp } from "../store/useApp.js";
-import { hitDamage, WEAPONS, dps } from "../lib/hit.js";
+import { hitDamage, WEAPONS, dps, rateFor, hitRate } from "../lib/hit.js";
 import { full } from "../lib/format.js";
 import CommitInput from "../components/CommitInput.jsx";
 import { useT } from "../i18n/index.jsx";
@@ -17,7 +17,8 @@ export default function Hit() {
   const { update } = useApp.getState();
   const r = useMemo(() => hitDamage(H), [H]);
   const rateKey = H.cls + ":" + H.weapon, measured = H.rates[rateKey];
-  const speed = dps(r.expected, measured, H.atkSpeed);
+  const using = rateFor(H), builtIn = !measured && using;
+  const speed = dps(r.expected, using, H.atkSpeed);
   // a measurement is saved for this class and weapon, at the attack speed it was taken with
   const setMeasure = (k, text) => {
     const v = +text;
@@ -112,7 +113,9 @@ export default function Hit() {
             <label className="hit-field"><span>{t("hit.seconds")}</span>
               <span className="hit-in"><CommitInput id="hit-seconds" type="number" step="any" value={measured ? measured.seconds : 10} onCommit={text => setMeasure("seconds", text)} /></span>
             </label>
-            {measured && <p className="sub hit-note">{t("hit.measuredAt", { speed: measured.atkSpeed })}</p>}
+            {measured && <p className="sub hit-note">{t("hit.measuredAt", { speed: measured.atkSpeed })}{" "}
+              <button type="button" className="linkbtn" onClick={() => update(s => { delete s.ext.hit.rates[rateKey]; })}>{t("hit.useBuiltIn")}</button></p>}
+            {builtIn && <p className="sub hit-note">{t("hit.builtIn", { rate: Math.round(hitRate(using, using.atkSpeed) * 100) / 100, speed: using.atkSpeed })}</p>}
             {speed ? <>
               <div className="hit-big"><span className="mute">{t("hit.dps")}</span><b>{fmt(speed.dps)}</b></div>
               <p className="sub hit-note">{t("hit.dpsLine", { rate: Math.round(speed.rate * 100) / 100, plus: fmt(speed.dpsPlus10) })}</p>

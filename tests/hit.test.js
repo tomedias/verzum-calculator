@@ -1,5 +1,5 @@
 // Checks for the Hit damage page's formula (lib/hit.js). No test library: see index.html for how to run them.
-import { hitDamage, HIT_DEFAULTS, WEAPONS, hitRate, dps } from "../src/lib/hit.js";
+import { hitDamage, HIT_DEFAULTS, WEAPONS, hitRate, dps, BASE_RATES, rateFor } from "../src/lib/hit.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
 import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
@@ -104,6 +104,20 @@ check("class, weapon, attack speed and measurements are saved and checked", () =
   ok(Object.keys(m.rates).join() === "shaman:fan", Object.keys(m.rates).join());
   const w = mergeSettings(fresh, { ext: { hit: { cls: "sura", weapon: "bell" } } }, data).ext.hit;
   ok(w.cls === "sura" && w.weapon === "oneHand", "a weapon the class cannot use falls back");
+});
+
+check("built-in rates measured in game: two-handed 3.18, single-handed 3.31 hits per second at 170% attack speed", () => {
+  near(hitRate(BASE_RATES.twoHand, 170), 3.18); near(hitRate(BASE_RATES.oneHand, 170), 3.31);
+  for (const w of ["dagger", "bell", "fan"]) near(hitRate(BASE_RATES[w], 170), 3.31);
+  ok(!BASE_RATES.bow, "no rate known for the bow");
+});
+check("your own count replaces the built-in rate for that class and weapon", () => {
+  const own = { hits: 30, seconds: 10, atkSpeed: 150 };
+  ok(rateFor({ cls: "warrior", weapon: "twoHand", rates: {} }) === BASE_RATES.twoHand, "built-in");
+  ok(rateFor({ cls: "warrior", weapon: "twoHand", rates: { "warrior:twoHand": own } }) === own, "own");
+  ok(rateFor({ cls: "shaman", weapon: "bell", rates: { "warrior:twoHand": own } }) === BASE_RATES.bell, "other weapon keeps built-in");
+  ok(rateFor({ cls: "ninja", weapon: "bow", rates: {} }) === null, "bow has none");
+  near(dps(38000, rateFor({ cls: "warrior", weapon: "twoHand", rates: {} }), 170).dps, 38000 * 3.18);
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

@@ -25,6 +25,16 @@ export const HIT_DEFAULTS = {
 // The weapons each class uses (the hit rate is measured for each class and weapon: no published numbers exist).
 export const WEAPONS = { warrior: ["oneHand", "twoHand"], ninja: ["dagger", "bow", "oneHand"], sura: ["oneHand"], shaman: ["bell", "fan"] };
 
+// Hit rates measured in game (same for every class): hits per second at 170% attack speed.
+// Two-handed 3.18; single-handed weapons (sword, daggers, bell, fan) 3.31. No rate known for the bow.
+const ONE_HAND = { hits: 3.31, seconds: 1, atkSpeed: 170 };
+export const BASE_RATES = { oneHand: ONE_HAND, dagger: ONE_HAND, bell: ONE_HAND, fan: ONE_HAND, twoHand: { hits: 3.18, seconds: 1, atkSpeed: 170 } };
+
+// The rate to use: your own count for this class and weapon, else the built-in one, else null.
+export function rateFor(h) {
+  return (h.rates && h.rates[h.cls + ":" + h.weapon]) || BASE_RATES[h.weapon] || null;
+}
+
 // Hits per second at an attack speed, from a measurement { hits, seconds, atkSpeed }: attack speed speeds up the
 // attack animation, so the rate grows in step with it. null when nothing usable was measured.
 export function hitRate(m, atkSpeed) {
