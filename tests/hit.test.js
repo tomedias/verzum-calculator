@@ -1,0 +1,88 @@
+// Checks for the Hit damage page's formula (lib/hit.js). No test library: see index.html for how to run them.
+import { hitDamage, HIT_DEFAULTS } from "../src/lib/hit.js";
+import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
+import en from "../src/i18n/en.js";
+import pt from "../src/i18n/pt.js";
+
+const results = [];
+const ok = (cond, what) => { if (!cond) throw new Error(what); };
+const near = (got, want, tol, what) => { if (!(Math.abs(got - want) <= (tol ?? 1e-6))) throw new Error((what ? what + ": " : "") + "got " + got + ", wanted " + want); };
+const check = (name, fn) => { try { fn(); results.push("PASS  " + name); } catch (e) { results.push("FAIL  " + name + ": " + e.message); } };
+
+// a flat 1000 attack, nothing else
+const base = o => ({ ...HIT_DEFAULTS, atkMin: 1000, atkMax: 1000, ...o });
+
+check("no bonuses: a normal hit is the attack; a critical hit doubles it", () => {
+  const r = hitDamage(base());
+  near(r.normal.avg, 1000); near(r.crit.avg, 2000); near(r.pierce.avg, 1000); near(r.expected, 1000);
+});
+check("monsters and bosses multiply against a boss: 1000 × 1.1 × 1.2", () => {
+  near(hitDamage(base({ monsters: 10, bosses: 20, target: "boss" })).normal.avg, 1320);
+});
+check("with groups added instead: 1000 × 1.3", () => {
+  near(hitDamage(base({ monsters: 10, bosses: 20, target: "boss", stack: "add" })).normal.avg, 1300);
+});
+check("monster strength can be switched off against bosses and Metins", () => {
+  near(hitDamage(base({ monsters: 10, bosses: 20, target: "boss", monstersOnAll: false })).normal.avg, 1200);
+});
+check("boss strength does not count on a Metin; Metin strength does", () => {
+  near(hitDamage(base({ bosses: 20, metins: 10, target: "metin" })).normal.avg, 1100);
+});
+check("dungeon strength only inside a dungeon", () => {
+  near(hitDamage(base({ dungeons: 10 })).normal.avg, 1000);
+  near(hitDamage(base({ dungeons: 10, inDungeon: true })).normal.avg, 1100);
+});
+check("defence comes off after the bonuses; a piercing hit ignores it", () => {
+  const r = hitDamage(base({ bosses: 20, target: "boss", monstersOnAll: false, defence: 300 }));
+  near(r.normal.avg, 900); near(r.pierce.avg, 1200);
+});
+check("extra attack value is added before magic/melee attack, which multiplies the attack", () => {
+  near(hitDamage(base({ extraAtk: 100, mmAttack: 10 })).normal.avg, 1210);
+});
+check("race bonus and element (own + all elements - target's resistance) multiply", () => {
+  near(hitDamage(base({ race: 10 })).normal.avg, 1100);
+  near(hitDamage(base({ element: 10, allElements: 5, elementRes: 5 })).normal.avg, 1100);
+});
+check("average damage minus the target's resistance; skill damage for skills instead", () => {
+  near(hitDamage(base({ avgDamage: 10, avgRes: 5 })).normal.avg, 1050);
+  near(hitDamage(base({ avgDamage: 10, skillDamage: 20, skillRes: 5, mode: "skill" })).normal.avg, 1150);
+});
+check("critical attack bonus raises critical hits: × 2 × 1.2", () => {
+  near(hitDamage(base({ critBonus: 20 })).crit.avg, 2400);
+});
+check("expected hit weighs the four kinds by the chances (resistances lower them)", () => {
+  const r = hitDamage(base({ critChance: 50, pierceChance: 20, critRes: 10, defence: 200 }));
+  const c = 0.4, p = 0.2;
+  near(r.expected, (1 - c) * (1 - p) * 800 + c * (1 - p) * 1600 + (1 - c) * p * 1000 + c * p * 2000, 1e-6);
+});
+check("a range of attack gives a range of hits", () => {
+  const r = hitDamage(base({ atkMin: 900, atkMax: 1100 }));
+  near(r.normal.min, 900); near(r.normal.max, 1100); near(r.normal.avg, 1000);
+});
+check("a hit is never below 1", () => {
+  near(hitDamage(base({ defence: 5000 })).normal.min, 1);
+});
+check("the breakdown lists each step", () => {
+  const r = hitDamage(base({ monsters: 10, bosses: 20, target: "boss", defence: 100 }));
+  ok(r.steps.length >= 4 && r.steps.every(s => s.key && typeof s.value === "number"), JSON.stringify(r.steps));
+});
+check("hit text exists in both languages", () => {
+  const keys = Object.keys(en).filter(k => k.startsWith("hit.")).concat(["tab.hit"]);
+  ok(keys.length > 20, "only " + keys.length);
+  for (const k of keys) ok(pt[k], "pt " + k);
+});
+
+check("the page's values are saved and checked", () => {
+  const data = initialData(), fresh = defaultSettings(data);
+  ok(JSON.stringify(fresh.ext.hit) === JSON.stringify(HIT_DEFAULTS), "defaults");
+  const m = mergeSettings(fresh, { ext: { hit: { atkMin: 1500, bosses: 25, inDungeon: true, target: "metin", stack: "add", defence: "x", mode: "fly", critChance: -5 } } }, data).ext.hit;
+  ok(m.atkMin === 1500 && m.bosses === 25 && m.inDungeon === true && m.target === "metin" && m.stack === "add", "kept " + JSON.stringify(m));
+  ok(m.defence === 0 && m.mode === "normal" && m.critChance === 0, "bad dropped " + JSON.stringify(m));
+});
+
+const failed = results.filter(r => r.startsWith("FAIL")).length;
+const summary = (results.length - failed) + " passed, " + failed + " failed";
+document.title = failed ? "FAILED: " + summary : "OK: " + summary;
+const out = document.getElementById("out");
+out.textContent = results.join("\n") + "\n\n" + summary;
+if (failed) out.className = "fail";

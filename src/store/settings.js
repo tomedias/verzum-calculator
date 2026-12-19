@@ -4,6 +4,7 @@ import { mats, xmats as builtInXmats, defaults as builtIn, extra as builtInExtra
 import { FRESHNESS } from "../lib/freshness.js";
 import { damage } from "../data/damage.js";
 import { recipes } from "../data/damageRecipes.js";
+import { HIT_DEFAULTS } from "../lib/hit.js";
 
 export const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -71,6 +72,7 @@ export function defaultSettings(data) {
       // sets and perms: { name: true } for the sets and permanent items the player has
       level: 1, petLevel: 1, rank: 0, cls: -1, ownSkins: data.extra.skins.map(() => false),
       sets: {}, perms: {},
+      hit: { ...HIT_DEFAULTS },   // the Hit damage page's values (lib/hit.js)
       // equipment the player has, per slot (see EQUIP_SLOTS in lib/damage/steps.js): item name ("" for none) and level
       alchemy: { diamond: 0, ruby: 0, jade: 0, sapphire: 0, garnet: 0, onyx: 0 },   // dragon stone grade 0-6 (see lib/damage/steps.js)
       equip: Object.fromEntries(["helmet", "armour", "shield", "earrings", "bracelet", "necklace", "belt", "shoes"].map(k => [k, { item: "", lv: 0 }])) },
@@ -131,6 +133,17 @@ export function mergeSettings(current, saved, data) {
     for (const k of ["sets", "perms"]) {   // { name: true } for what the player has
       state.ext[k] = {};
       if (se[k] && typeof se[k] === "object") for (const name in se[k]) if (se[k][name] === true) state.ext[k][name] = true;
+    }
+    // Hit damage page: numbers (not below 0 except resistances, which can be negative), switches, and the choices
+    state.ext.hit = { ...HIT_DEFAULTS };
+    if (se.hit && typeof se.hit === "object") {
+      const choices = { mode: ["normal", "skill"], target: ["monster", "boss", "metin"], stack: ["multiply", "add"] };
+      for (const k in HIT_DEFAULTS) {
+        const v = se.hit[k], def = HIT_DEFAULTS[k];
+        if (typeof def === "number" && typeof v === "number" && isFinite(v) && (v >= 0 || /Res$/.test(k))) state.ext.hit[k] = v;
+        else if (typeof def === "boolean" && typeof v === "boolean") state.ext.hit[k] = v;
+        else if (choices[k] && choices[k].includes(v)) state.ext.hit[k] = v;
+      }
     }
     state.ext.alchemy = { ...d.ext.alchemy };
     if (se.alchemy && typeof se.alchemy === "object") for (const k in d.ext.alchemy) if (whole(se.alchemy[k], 0, 6)) state.ext.alchemy[k] = se.alchemy[k];

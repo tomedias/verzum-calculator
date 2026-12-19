@@ -4,7 +4,7 @@ import { useApp } from "../store/useApp.js";
 import Account from "./Account.jsx";
 import InstallButton from "./InstallButton.jsx";
 
-export const TABS = ["calculator", "unlucky", "pet", "mount", "biology", "craft", "passives", "damage", "prices", "scrolls", "admin"];
+export const TABS = ["calculator", "unlucky", "pet", "mount", "biology", "craft", "passives", "damage", "hit", "prices", "scrolls", "admin"];
 
 export default function Header({ tab }) {
   const t = useT();
