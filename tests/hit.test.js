@@ -1,5 +1,5 @@
 // Checks for the Hit damage page's formula (lib/hit.js). No test library: see index.html for how to run them.
-import { hitDamage, HIT_DEFAULTS } from "../src/lib/hit.js";
+import { hitDamage, HIT_DEFAULTS, WEAPONS, hitRate, dps } from "../src/lib/hit.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
 import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
@@ -19,8 +19,8 @@ check("no bonuses: a normal hit is the attack; a critical hit doubles it", () =>
 check("monsters and bosses multiply against a boss: 1000 × 1.1 × 1.2", () => {
   near(hitDamage(base({ monsters: 10, bosses: 20, target: "boss" })).normal.avg, 1320);
 });
-check("with groups added instead: 1000 × 1.3", () => {
-  near(hitDamage(base({ monsters: 10, bosses: 20, target: "boss", stack: "add" })).normal.avg, 1300);
+check("bonus groups always multiply (confirmed in game): an old 'add' setting changes nothing", () => {
+  near(hitDamage(base({ monsters: 10, bosses: 20, target: "boss", stack: "add" })).normal.avg, 1320);
 });
 check("monster strength always counts against bosses and Metins (confirmed in game)", () => {
   near(hitDamage(base({ monsters: 10, metins: 20, target: "metin" })).normal.avg, 1320);
@@ -77,8 +77,33 @@ check("the page's values are saved and checked", () => {
   const data = initialData(), fresh = defaultSettings(data);
   ok(JSON.stringify(fresh.ext.hit) === JSON.stringify(HIT_DEFAULTS), "defaults");
   const m = mergeSettings(fresh, { ext: { hit: { atkMin: 1500, bosses: 25, inDungeon: true, target: "metin", stack: "add", defence: "x", mode: "fly", critChance: -5 } } }, data).ext.hit;
-  ok(m.atkMin === 1500 && m.bosses === 25 && m.inDungeon === true && m.target === "metin" && m.stack === "add", "kept " + JSON.stringify(m));
+  ok(m.atkMin === 1500 && m.bosses === 25 && m.inDungeon === true && m.target === "metin" && !("stack" in m), "kept " + JSON.stringify(m));
   ok(m.defence === 0 && m.mode === "normal" && m.critChance === 0, "bad dropped " + JSON.stringify(m));
+});
+
+// ----- DPS: hits per second measured once per class and weapon, scaled by attack speed
+check("weapons by class", () => {
+  ok(WEAPONS.warrior.join() === "oneHand,twoHand" && WEAPONS.ninja.join() === "dagger,bow,oneHand" && WEAPONS.sura.join() === "oneHand" && WEAPONS.shaman.join() === "bell,fan", JSON.stringify(WEAPONS));
+});
+check("a measurement gives the hit rate, scaled by attack speed", () => {
+  const m = { hits: 12, seconds: 10, atkSpeed: 100 };
+  near(hitRate(m, 100), 1.2); near(hitRate(m, 150), 1.8);
+  near(hitRate({ hits: 15, seconds: 10, atkSpeed: 150 }, 100), 1);
+  ok(hitRate(null, 100) === null && hitRate({ hits: 0, seconds: 10, atkSpeed: 100 }, 100) === null, "no measurement");
+});
+check("DPS is the average hit times hits per second, with +10% attack speed for comparison", () => {
+  const r = dps(5000, { hits: 12, seconds: 10, atkSpeed: 100 }, 120);
+  near(r.rate, 1.44); near(r.dps, 7200); near(r.dpsPlus10, 5000 * 1.2 * 1.3);
+  ok(dps(5000, null, 120) === null, "nothing measured");
+});
+check("class, weapon, attack speed and measurements are saved and checked", () => {
+  const data = initialData(), fresh = defaultSettings(data);
+  ok(fresh.ext.hit.cls === "warrior" && fresh.ext.hit.weapon === "oneHand" && fresh.ext.hit.atkSpeed === 100 && JSON.stringify(fresh.ext.hit.rates) === "{}", "defaults");
+  const m = mergeSettings(fresh, { ext: { hit: { cls: "shaman", weapon: "fan", atkSpeed: 140, rates: { "shaman:fan": { hits: 14, seconds: 10, atkSpeed: 140 }, "bad:key": { hits: 1, seconds: 1, atkSpeed: 100 }, "ninja:dagger": { hits: -1, seconds: 10, atkSpeed: 100 } } } } }, data).ext.hit;
+  ok(m.cls === "shaman" && m.weapon === "fan" && m.atkSpeed === 140, "kept");
+  ok(Object.keys(m.rates).join() === "shaman:fan", Object.keys(m.rates).join());
+  const w = mergeSettings(fresh, { ext: { hit: { cls: "sura", weapon: "bell" } } }, data).ext.hit;
+  ok(w.cls === "sura" && w.weapon === "oneHand", "a weapon the class cannot use falls back");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

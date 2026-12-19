@@ -18,8 +18,26 @@ export const HIT_DEFAULTS = {
   avgDamage: 0, skillDamage: 0, mode: "normal",
   target: "boss", inDungeon: false,
   defence: 0, elementRes: 0, avgRes: 0, skillRes: 0, critRes: 0, pierceRes: 0,
-  stack: "multiply",
+  // DPS: class, weapon, attack speed (%), and hit counts measured per "class:weapon"
+  cls: "warrior", weapon: "oneHand", atkSpeed: 100, rates: {},
 };
+
+// The weapons each class uses (the hit rate is measured for each class and weapon: no published numbers exist).
+export const WEAPONS = { warrior: ["oneHand", "twoHand"], ninja: ["dagger", "bow", "oneHand"], sura: ["oneHand"], shaman: ["bell", "fan"] };
+
+// Hits per second at an attack speed, from a measurement { hits, seconds, atkSpeed }: attack speed speeds up the
+// attack animation, so the rate grows in step with it. null when nothing usable was measured.
+export function hitRate(m, atkSpeed) {
+  if (!m || !(m.hits > 0) || !(m.seconds > 0) || !(m.atkSpeed > 0)) return null;
+  return (m.hits / m.seconds) * (atkSpeed / m.atkSpeed);
+}
+
+// DPS from the average hit: { rate, dps, dpsPlus10 (the same with 10 more attack speed) }, or null.
+export function dps(avgHit, m, atkSpeed) {
+  const rate = hitRate(m, atkSpeed);
+  if (rate === null) return null;
+  return { rate, dps: avgHit * rate, dpsPlus10: avgHit * hitRate(m, atkSpeed + 10) };
+}
 
 const clamp01 = v => Math.min(1, Math.max(0, v));
 
@@ -39,9 +57,8 @@ function targetBonuses(o) {
 export function hitDamage(input) {
   const o = { ...HIT_DEFAULTS, ...input };
   const bonuses = targetBonuses(o);
-  const factor = o.stack === "add"
-    ? 1 + bonuses.reduce((s, [, v]) => s + v, 0) / 100
-    : bonuses.reduce((f, [, v]) => f * (1 + v / 100), 1);
+  // each bonus group multiplies (confirmed in game with a +20% boss test)
+  const factor = bonuses.reduce((f, [, v]) => f * (1 + v / 100), 1);
   const dmgPct = o.mode === "skill" ? o.skillDamage - o.skillRes : o.avgDamage - o.avgRes;
   const critMult = 2 * (1 + o.critBonus / 100);
 
@@ -66,8 +83,7 @@ export function hitDamage(input) {
   steps.push({ key: "attack", value: v });
   if (o.extraAtk) steps.push({ key: "extraAtk", value: (v += o.extraAtk), pct: null, add: o.extraAtk });
   if (o.mmAttack) steps.push({ key: "mmAttack", value: (v *= 1 + o.mmAttack / 100), pct: o.mmAttack });
-  if (o.stack === "add" && bonuses.length) steps.push({ key: "together", value: (v *= factor), pct: (factor - 1) * 100 });
-  else for (const [k, b] of bonuses) steps.push({ key: k, value: (v *= 1 + b / 100), pct: b });
+  for (const [k, b] of bonuses) steps.push({ key: k, value: (v *= 1 + b / 100), pct: b });
   if (o.defence) steps.push({ key: "defence", value: (v = Math.max(1, v - o.defence)), add: -o.defence });
   if (dmgPct) steps.push({ key: o.mode === "skill" ? "skillDamage" : "avgDamage", value: (v *= 1 + dmgPct / 100), pct: dmgPct });
   return { normal, crit, pierce, critPierce, expected, chances: { crit: c, pierce: p }, steps };

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useApp } from "../store/useApp.js";
-import { hitDamage } from "../lib/hit.js";
+import { hitDamage, WEAPONS, dps } from "../lib/hit.js";
 import { full } from "../lib/format.js";
 import CommitInput from "../components/CommitInput.jsx";
 import { useT } from "../i18n/index.jsx";
@@ -16,6 +16,14 @@ export default function Hit() {
   const H = useApp(s => s.settings.ext.hit);
   const { update } = useApp.getState();
   const r = useMemo(() => hitDamage(H), [H]);
+  const rateKey = H.cls + ":" + H.weapon, measured = H.rates[rateKey];
+  const speed = dps(r.expected, measured, H.atkSpeed);
+  // a measurement is saved for this class and weapon, at the attack speed it was taken with
+  const setMeasure = (k, text) => {
+    const v = +text;
+    if (!(v > 0)) return;
+    update(s => { const h = s.ext.hit, m = h.rates[rateKey] || { hits: 0, seconds: 10, atkSpeed: h.atkSpeed }; h.rates[rateKey] = { ...m, [k]: v, atkSpeed: h.atkSpeed }; });
+  };
   const set = (k, v) => update(s => { s.ext.hit[k] = v; });
 
   // a number box; resistances may be negative
@@ -79,9 +87,36 @@ export default function Hit() {
             {num("defence")}{num("elementRes", "%")}
             {H.mode === "skill" ? num("skillRes", "%") : num("avgRes", "%")}
             {num("critRes", "%")}{num("pierceRes", "%")}
-            <h3>{t("hit.unknownHead")}</h3>
-            <p className="sub hit-note">{t("hit.unknownHelp")}</p>
-            {choice("stack", ["multiply", "add"])}
+          </div>
+        </section>
+
+        <section className="card" aria-label={t("hit.dpsHead")}>
+          <h2>{t("hit.dpsHead")}</h2>
+          <div className="pad">
+            <label className="hit-field"><span>{t("hit.cls")}</span>
+              <select className="sel" id="hit-cls" value={H.cls} onChange={ev => update(s => { const c = ev.target.value; s.ext.hit.cls = c; if (!WEAPONS[c].includes(s.ext.hit.weapon)) s.ext.hit.weapon = WEAPONS[c][0]; })}>
+                {Object.keys(WEAPONS).map(c => <option key={c} value={c}>{t("hit.cls." + c)}</option>)}
+              </select>
+            </label>
+            <label className="hit-field"><span>{t("hit.weapon")}</span>
+              <select className="sel" id="hit-weapon" value={H.weapon} onChange={ev => set("weapon", ev.target.value)}>
+                {WEAPONS[H.cls].map(w => <option key={w} value={w}>{t("hit.weapon." + w)}</option>)}
+              </select>
+            </label>
+            {num("atkSpeed", "%")}
+            <h3>{t("hit.measureHead")}</h3>
+            <p className="sub hit-note">{t("hit.measureHelp")}</p>
+            <label className="hit-field"><span>{t("hit.hits")}</span>
+              <span className="hit-in"><CommitInput id="hit-hits" type="number" step="1" value={measured ? measured.hits : ""} onCommit={text => setMeasure("hits", text)} /></span>
+            </label>
+            <label className="hit-field"><span>{t("hit.seconds")}</span>
+              <span className="hit-in"><CommitInput id="hit-seconds" type="number" step="any" value={measured ? measured.seconds : 10} onCommit={text => setMeasure("seconds", text)} /></span>
+            </label>
+            {measured && <p className="sub hit-note">{t("hit.measuredAt", { speed: measured.atkSpeed })}</p>}
+            {speed ? <>
+              <div className="hit-big"><span className="mute">{t("hit.dps")}</span><b>{fmt(speed.dps)}</b></div>
+              <p className="sub hit-note">{t("hit.dpsLine", { rate: Math.round(speed.rate * 100) / 100, plus: fmt(speed.dpsPlus10) })}</p>
+            </> : <p className="mute">{t("hit.dpsNone")}</p>}
           </div>
         </section>
 
