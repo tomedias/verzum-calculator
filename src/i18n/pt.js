@@ -205,7 +205,7 @@ export default {
   "hit.step.skillDamage": "Dano de habilidade",
   "hit.step.crit": "Golpe crítico (× {x})",
   "dmg.title": "O que fazer a seguir para mais dano",
-  "dmg.intro": "Preenche o que já tens. Cada secção mostra o que fazer a seguir, do mais barato em Yang por 1% para cima, com os preços da aba Preços. Cada bónus conta na sua secção; a força contra monstros conta também contra bosses e Pedras Metin, porque também funciona neles.",
+  "dmg.intro": "Preenche o que já tens. Cada secção mostra o que fazer a seguir, do mais barato em Yang por 1% para cima, com os preços da aba Preços. As quatro secções são separadas: um bónus só conta na sua.",
   "dmg.have": "O que já tens",
   "dmg.level": "Nível da personagem",
   "dmg.petLevel": "Nível do pet",

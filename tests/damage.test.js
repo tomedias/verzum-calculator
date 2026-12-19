@@ -611,15 +611,14 @@ check("a stone's top level by clarity: +4 up to flawless, +5 brilliant, +6 excel
   ok([1, 2, 3, 4, 5, 6].map(stoneTopLevel).join() === "4,4,4,4,5,6", [1, 2, 3, 4, 5, 6].map(stoneTopLevel).join());
 });
 
-// ----- monster strength also works on bosses and Metin stones (confirmed in game); dungeons stay on their own
-check("a monster-strength step counts in the Boss and Metin sections too, not in Dungeons", () => {
+// ----- each section counts only its own bonus: monster strength stays in the Monsters section (the user's choice)
+check("a monster-strength step counts only in the Monsters section", () => {
   const steps = [mk("m", 1, { monsters: 2 }), mk("b", 1, { monsters: 1, bosses: 1 })];
   const boss = rankSection(steps, "bosses", tpx), metin = rankSection(steps, "metins", tpx), dun = rankSection(steps, "dungeons", tpx);
-  ok(boss.ranked.find(e => e.step.id === "m").gain === 2, "boss gain of a monster step");
-  ok(boss.ranked.find(e => e.step.id === "b").gain === 2, "monsters + bosses add up");
-  ok(metin.ranked.find(e => e.step.id === "m").gain === 2, "metin");
-  ok(dun.ranked.length === 0, "dungeons " + dun.ranked.length);
-  ok(rankSection(steps, "monsters", tpx).ranked.find(e => e.step.id === "b").gain === 1, "monsters section unchanged");
+  ok(!boss.ranked.some(e => e.step.id === "m"), "no monster step in bosses");
+  ok(boss.ranked.find(e => e.step.id === "b").gain === 1, "only the boss part counts");
+  ok(metin.ranked.length === 0 && dun.ranked.length === 0, "metins " + metin.ranked.length + ", dungeons " + dun.ranked.length);
+  ok(rankSection(steps, "monsters", tpx).ranked.find(e => e.step.id === "m").gain === 2, "monsters section");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

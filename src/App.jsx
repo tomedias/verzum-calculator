@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useApp } from "./store/useApp.js";
 import Header, { TABS } from "./components/Header.jsx";
+import Atmosphere from "./components/Atmosphere.jsx";
 import DbBar from "./components/DbBar.jsx";
 import WikiTip from "./components/WikiTip.jsx";
 import Calculator from "./tabs/calculator/Calculator.jsx";
@@ -40,6 +41,7 @@ export default function App() {
   const View = VIEWS[tab];
   return (
     <>
+      <Atmosphere />
       <Header tab={tab} />
       <DbBar />
       <main className="view on" id={"view-" + tab}>

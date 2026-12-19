@@ -205,7 +205,7 @@ export default {
   "hit.step.skillDamage": "Skill damage",
   "hit.step.crit": "Critical hit (× {x})",
   "dmg.title": "What to do next for more damage",
-  "dmg.intro": "Fill in what you already have. Each section then shows what to do next, cheapest Yang per 1% first, using the prices on the Prices tab. Each bonus counts in its own section; monster strength also counts against bosses and Metin stones, since it works on them too.",
+  "dmg.intro": "Fill in what you already have. Each section then shows what to do next, cheapest Yang per 1% first, using the prices on the Prices tab. The four sections are separate: a bonus only counts in its own.",
   "dmg.have": "What you have",
   "dmg.level": "Character level",
   "dmg.petLevel": "Pet level",
