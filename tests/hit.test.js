@@ -22,8 +22,9 @@ check("monsters and bosses multiply against a boss: 1000 × 1.1 × 1.2", () => {
 check("with groups added instead: 1000 × 1.3", () => {
   near(hitDamage(base({ monsters: 10, bosses: 20, target: "boss", stack: "add" })).normal.avg, 1300);
 });
-check("monster strength can be switched off against bosses and Metins", () => {
-  near(hitDamage(base({ monsters: 10, bosses: 20, target: "boss", monstersOnAll: false })).normal.avg, 1200);
+check("monster strength always counts against bosses and Metins (confirmed in game)", () => {
+  near(hitDamage(base({ monsters: 10, metins: 20, target: "metin" })).normal.avg, 1320);
+  ok(!("monstersOnAll" in HIT_DEFAULTS), "no switch any more");
 });
 check("boss strength does not count on a Metin; Metin strength does", () => {
   near(hitDamage(base({ bosses: 20, metins: 10, target: "metin" })).normal.avg, 1100);
@@ -33,7 +34,7 @@ check("dungeon strength only inside a dungeon", () => {
   near(hitDamage(base({ dungeons: 10, inDungeon: true })).normal.avg, 1100);
 });
 check("defence comes off after the bonuses; a piercing hit ignores it", () => {
-  const r = hitDamage(base({ bosses: 20, target: "boss", monstersOnAll: false, defence: 300 }));
+  const r = hitDamage(base({ bosses: 20, target: "boss", defence: 300 }));
   near(r.normal.avg, 900); near(r.pierce.avg, 1200);
 });
 check("extra attack value is added before magic/melee attack, which multiplies the attack", () => {

@@ -73,6 +73,11 @@ export function levelRange(entry) {
   return { from: Math.min(...same.map(s => s.labelArgs.lv)) - 1, to: st.labelArgs.lv, rest: entry.bundle.filter(s => !same.includes(s)) };
 }
 
+// What a step adds in a section. Monster strength also works on bosses and Metin stones (confirmed in game), so it
+// counts in those two sections as well; dungeons stay on their own.
+const ALSO_MONSTERS = new Set(["bosses", "metins"]);
+export const gainIn = (step, section) => (step.gain[section] || 0) + (ALSO_MONSTERS.has(section) ? step.gain.monsters || 0 : 0);
+
 // rankSection(steps, section, px):
 //   ranked: permanent steps that can be done now, cheapest Yang per 1% first; a step whose prerequisites are not
 //     done yet comes as a bundle with them (each counted once), costed and gained together.
@@ -101,11 +106,11 @@ export function rankSection(steps, section, px, budget = 0) {
   };
 
   for (const step of steps) {
-    if (step.done || !(step.gain[section] > 0)) continue;
+    if (step.done || !(gainIn(step, section) > 0)) continue;
     if (step.kind === "temporary") {
       const c = costOf(step);
       if (c.missing.length) { c.missing.forEach(n => missing.add(n)); continue; }
-      const perPct = c.total / step.gain[section];
+      const perPct = c.total / gainIn(step, section);
       out.temporary.push({ step, cost: c.total, perPct, perPctHour: step.hours > 0 ? perPct / step.hours : null });
       continue;
     }
@@ -116,7 +121,7 @@ export function rankSection(steps, section, px, budget = 0) {
       const c = costOf(s);
       if (c.missing.length) { unpriced = true; c.missing.forEach(n => missing.add(n)); }
       if (s.kind === "permanent") cost += c.total;
-      gain += s.gain[section] || 0;
+      gain += gainIn(s, section);
       for (const g of s.gates) if (!gateMet(g)) addGate(waitsOn, g);
     }
     if (unpriced) continue;

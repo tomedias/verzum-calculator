@@ -1,5 +1,5 @@
 import { short } from "../../lib/format.js";
-import { bundleRuns, equipRange, levelRange } from "../../lib/damage/rank.js";
+import { bundleRuns, equipRange, levelRange, gainIn } from "../../lib/damage/rank.js";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
 import Yang from "../../components/Yang.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
@@ -78,7 +78,7 @@ export default function SectionCard({ section, r }) {
         {r.temporary.length > 0 && <>
           <h3>{t("dmg.temporary")}</h3>
           <ul className="dmg-list">{r.temporary.map(x => (
-            <li key={x.step.id}><span className="dmg-what"><b>{label(x.step)}</b> <span className="dmg-gain">{t("dmg.gain", { pct: pctText(x.step.gain[section]) })}</span></span>
+            <li key={x.step.id}><span className="dmg-what"><b>{label(x.step)}</b> <span className="dmg-gain">{t("dmg.gain", { pct: pctText(gainIn(x.step, section)) })}</span></span>
               <span className="dmg-cost"><Yang n={x.cost} /><span className="sub">{x.perPctHour === null ? t("dmg.perPct", { cost: short(x.perPct) }) : t("dmg.perHour", { cost: short(x.perPctHour) })}</span></span></li>
           ))}</ul>
         </>}

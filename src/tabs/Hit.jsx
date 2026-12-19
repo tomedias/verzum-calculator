@@ -81,7 +81,6 @@ export default function Hit() {
             {num("critRes", "%")}{num("pierceRes", "%")}
             <h3>{t("hit.unknownHead")}</h3>
             <p className="sub hit-note">{t("hit.unknownHelp")}</p>
-            {check("monstersOnAll")}
             {choice("stack", ["multiply", "add"])}
           </div>
         </section>

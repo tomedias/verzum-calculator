@@ -1,6 +1,6 @@
 // The Hit damage page: an estimate of one hit on a target, following the original Metin2 order of the calculation.
-// Verzum may differ (its boss, Metin and dungeon bonuses are its own), so two switches cover what is not known:
-// whether monster strength also counts against bosses and Metins, and whether the bonus groups multiply or add up.
+// Verzum may differ (its boss, Metin and dungeon bonuses are its own). Monster strength also works on bosses and Metin
+// stones (confirmed in game); a switch covers what is not known: whether the bonus groups multiply or add up.
 // Pure functions, no React and no DOM.
 //
 // 1. attack: the character window's range, plus any extra attack value to try, × (1 + magic/melee attack)
@@ -18,7 +18,7 @@ export const HIT_DEFAULTS = {
   avgDamage: 0, skillDamage: 0, mode: "normal",
   target: "boss", inDungeon: false,
   defence: 0, elementRes: 0, avgRes: 0, skillRes: 0, critRes: 0, pierceRes: 0,
-  monstersOnAll: true, stack: "multiply",
+  stack: "multiply",
 };
 
 const clamp01 = v => Math.min(1, Math.max(0, v));
@@ -26,7 +26,7 @@ const clamp01 = v => Math.min(1, Math.max(0, v));
 // The bonuses that apply to this target, as [key, percent] (key names the step in the breakdown).
 function targetBonuses(o) {
   const list = [["race", o.race]];
-  if (o.target === "monster" || o.monstersOnAll) list.push(["monsters", o.monsters]);
+  list.push(["monsters", o.monsters]);   // monster strength works on bosses and Metin stones too (confirmed in game)
   if (o.target === "boss") list.push(["bosses", o.bosses]);
   if (o.target === "metin") list.push(["metins", o.metins]);
   if (o.inDungeon) list.push(["dungeons", o.dungeons]);
