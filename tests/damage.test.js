@@ -710,6 +710,22 @@ check("stats and the sort choice are saved and checked", () => {
   ok(mergeSettings(d, { ext: { sortBy: "fast" } }, data).ext.sortBy === "bonus", "bad sort");
 });
 
+// ----- a chain's next level that is still the best thing to do joins the entry (M3 → M8, not M3 → M5 then M5 → M8)
+check("consecutive best steps of one chain are joined into one entry, up to where something else wins", () => {
+  const steps = [
+    mk("p1", 1, { monsters: 1 }, { chain: "p" }),
+    mk("p2", 1.1, { monsters: 1 }, { chain: "p", requires: ["p1"] }),
+    mk("p3", 3, { monsters: 1 }, { chain: "p", requires: ["p2"] }),
+    mk("q", 2, { monsters: 1 }, { chain: "q" }),
+  ];
+  const r = rankSection(steps, "monsters", tpx);
+  ok(r.ranked.map(e => e.step.id).join() === "p2,q", r.ranked.map(e => e.step.id).join());
+  near(r.ranked[0].cost, 210); near(r.ranked[0].gain, 2);
+  // once p1 and p2 are done, q comes before p3
+  steps[0].done = steps[1].done = true;
+  ok(rankSection(steps, "monsters", tpx).ranked.map(e => e.step.id).join() === "q,p3", "after");
+});
+
 const failed = results.filter(r => r.startsWith("FAIL")).length;
 const summary = (results.length - failed) + " passed, " + failed + " failed";
 document.title = failed ? "FAILED: " + summary : "OK: " + summary;

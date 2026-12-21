@@ -26,6 +26,49 @@ const firstPerChain = list => {
   return list.filter(e => { const k = e.step.chain || e.step.id; if (seen.has(k)) return false; seen.add(k); return true; });
 };
 
+// The ranked list as a plan: pick the best next thing (cheapest Yang per 1% for what it adds over what that chain
+// has already been taken to), then the best after that, and so on. When a chain's next level is picked straight
+// after its last one, the two join into one entry (Dragon God's Warrior M3 → M8 rather than M3 → M5, then M5 → M8);
+// once something else comes between, that chain is done showing. entries: every entry, each level of each chain.
+function planOrder(entries) {
+  const chains = new Map();
+  for (const e of entries) {
+    const k = e.step.chain || e.step.id;
+    if (!chains.has(k)) chains.set(k, []);
+    chains.get(k).push(e);
+  }
+  const base = new Map([...chains.keys()].map(k => [k, { cost: 0, gain: 0 }]));
+  // a chain's best next entry over what it has been taken to: { e, per } or null
+  const nextOf = k => {
+    const b = base.get(k);
+    let best = null;
+    for (const e of chains.get(k)) {
+      if (e.gain <= b.gain + 1e-9) continue;
+      const per = Math.max(0, e.cost - b.cost) / (e.gain - b.gain);
+      if (!best || per < best.per - 1e-9 || (Math.abs(per - best.per) <= 1e-9 && e.gain > best.e.gain)) best = { e, per };
+    }
+    return best;
+  };
+  const shown = new Map(), order = [];
+  let last = null;
+  const open = new Set();   // chains whose shown entry can still grow (picked last)
+  for (;;) {
+    let pick = null;
+    for (const k of chains.keys()) {
+      const n = nextOf(k);
+      if (n && (!pick || n.per < pick.per - 1e-9)) pick = { k, ...n };
+    }
+    if (!pick) break;
+    base.set(pick.k, { cost: pick.e.cost, gain: pick.e.gain });
+    if (!shown.has(pick.k)) { shown.set(pick.k, pick.e); order.push(pick.k); }
+    else if (last === pick.k && open.has(pick.k)) shown.set(pick.k, pick.e);
+    if (last !== null && last !== pick.k) open.delete(last);
+    if (!shown.has(pick.k) || shown.get(pick.k) === pick.e) open.add(pick.k);
+    last = pick.k;
+  }
+  return order.map(k => shown.get(k));
+}
+
 // A bundle as runs: the levels of one chain joined, in the order the chains first appear.
 // Returns [{ from: step, to: step, count }]; from and to are the lowest and highest level in the bundle.
 export function bundleRuns(bundle) {
@@ -159,7 +202,8 @@ export function rankSection(steps, section, px, budget = 0, opts = {}) {
   }
   // Array.prototype.sort is stable: equal Yang per 1% keeps the order of `steps`
   if (budget > 0) { out.over = out.ranked.filter(e => e.cost > budget); out.ranked = out.ranked.filter(e => e.cost <= budget); }
-  for (const k of ["ranked", "over", "blocked", "later"]) out[k] = firstPerChain(out[k].sort((a, b) => a.perPct - b.perPct));
+  out.ranked = planOrder(out.ranked);
+  for (const k of ["over", "blocked", "later"]) out[k] = firstPerChain(out[k].sort((a, b) => a.perPct - b.perPct));
   out.missing = [...missing].sort();
   return out;
 }
