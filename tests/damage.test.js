@@ -10,7 +10,7 @@ import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps, stoneTopLevel } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
-import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS } from "../src/lib/damage/rank.js";
+import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, statAttack, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
 
 const fresh = () => defaultSettings(initialData());
@@ -414,7 +414,7 @@ check("equipment data only has the eight slots' items, each level a section map"
   const byName = initialData().byName;
   for (const [n, lv] of Object.entries(damage.equipment)) {
     ok(byName[n] && cats.has(byName[n].cat), "slot of " + n);
-    for (const g of lv) for (const k of Object.keys(g)) ok(SECTIONS.includes(k) || k === "mm" || k === "avg", n + " " + k);
+    for (const g of lv) for (const k of Object.keys(g)) ok(SECTIONS.includes(k) || ["mm", "avg", "str", "int", "dex", "vit"].includes(k), n + " " + k);
   }
 });
 
@@ -704,7 +704,7 @@ check("every entry carries its damage gain on Metins outside and bosses inside d
 });
 check("stats and the sort choice are saved and checked", () => {
   const data = initialData(), d = defaultSettings(data);
-  ok(JSON.stringify(d.ext.stats) === JSON.stringify({ monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0 }) && d.ext.sortBy === "bonus", JSON.stringify(d.ext.stats) + d.ext.sortBy);
+  ok(JSON.stringify(d.ext.stats) === JSON.stringify({ monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0, attack: 0, str: 0, int: 0, dex: 0, vit: 0 }) && d.ext.sortBy === "bonus", JSON.stringify(d.ext.stats) + d.ext.sortBy);
   const m = mergeSettings(d, { ext: { stats: { monsters: 161, metins: "x", avg: -5, junk: 3 }, sortBy: "damage" } }, data).ext;
   ok(m.stats.monsters === 161 && m.stats.metins === 0 && m.stats.avg === -5 && !("junk" in m.stats) && m.sortBy === "damage", JSON.stringify(m.stats) + m.sortBy);
   ok(mergeSettings(d, { ext: { sortBy: "fast" } }, data).ext.sortBy === "bonus", "bad sort");
@@ -724,6 +724,41 @@ check("consecutive best steps of one chain are joined into one entry, up to wher
   // once p1 and p2 are done, q comes before p3
   steps[0].done = steps[1].done = true;
   ok(rankSection(steps, "monsters", tpx).ranked.map(e => e.step.id).join() === "q,p3", "after");
+});
+
+// ----- stat points (STR, INT, DEX, VIT): they turn into attack value and hit rating, then into damage
+check("stat points are read as their own: Strength +12 is not Strength against monsters", () => {
+  ok(sectionOf("Strength +12") === "str" && sectionOf("Intelligence +5") === "int" && sectionOf("Dexterity +3") === "dex" && sectionOf("Vitality +4") === "vit", "stats");
+  ok(sectionOf("Strength against monsters +3%") === "monsters", "still a bonus");
+  ok(perm("Strength Fish (Permanent)").gain.str === 12 && perm("Dexterity Fish (Permanent)").gain.dex === 12, JSON.stringify(perm("Strength Fish (Permanent)")));
+});
+check("attack from stats by class: Warrior/Sura STR 2, Ninja STR 4/3 + DEX 2/3, Shaman STR 4/3 + INT 2/3", () => {
+  near(statAttack({ str: 10 }, { cls: 0 }), 20); near(statAttack({ str: 10 }, { cls: 2 }), 20);
+  near(statAttack({ str: 3, dex: 3 }, { cls: 1 }), 6); near(statAttack({ str: 3, int: 3 }, { cls: 3 }), 6);
+  ok(statAttack({ int: 10, vit: 10 }, { cls: 0 }) === 0, "INT and VIT add no attack to a Warrior");
+  // the class's attack buff at P adds 1.75 per point: Aura of the Sword (STR), Enchanted Blade (INT)
+  near(statAttack({ str: 10 }, { cls: 0, buff: true }), 37.5); near(statAttack({ int: 10 }, { cls: 2, buff: true }), 17.5);
+});
+check("hit rating grows with DEX until its cap (4 × DEX + 2 × level = 540)", () => {
+  near(hitRating(0, 91), (182 / 6 + 210) / 300);
+  near(hitRating(100, 91), 1); near(hitRating(200, 91), 1);
+});
+check("damage from stats: extra attack over your attack, times the hit rating change", () => {
+  const who = { level: 91, cls: 0 };
+  near(damageGain({ attack: 2000, dex: 200 }, { str: 10 }, "metins", who), 1);
+  near(damageGain({ attack: 2000, dex: 0 }, { dex: 10 }, "bosses", who), ((40 + 182) / 6 + 210) / ((182 / 6) + 210) * 100 - 100);
+  ok(damageGain({ attack: 2000, dex: 100 }, { dex: 10 }, "metins", who) === 0, "over the DEX cap: nothing");
+  ok(damageGain({ attack: 0 }, { str: 10 }, "metins", who) === 0, "no attack typed: stats count nothing");
+  ok(damageGain({ attack: 2000 }, { vit: 50 }, "metins", who) === 0, "VIT: nothing");
+});
+check("stat steps rank in the damage view only, and your attack and stats are saved", () => {
+  const st = [mk("s", 1, { str: 10 })];
+  ok(rankSection(st, "metins", tpx, 0, { by: "bonus", stats: { attack: 2000 } }).ranked.length === 0, "bonus view: no stat steps");
+  near(rankSection(st, "metins", tpx, 0, { by: "damage", stats: { attack: 2000, dex: 200 }, who: { level: 91, cls: 2 } }).ranked[0].gain, 1);
+  const data = initialData(), d = defaultSettings(data);
+  ok(d.ext.stats.attack === 0 && d.ext.stats.str === 0 && d.ext.atkBuff === false, JSON.stringify(d.ext.stats));
+  const m = mergeSettings(d, { ext: { stats: { attack: 2371, str: 90, dex: "x" }, atkBuff: true } }, data).ext;
+  ok(m.stats.attack === 2371 && m.stats.str === 90 && m.stats.dex === 0 && m.atkBuff === true, JSON.stringify(m.stats));
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

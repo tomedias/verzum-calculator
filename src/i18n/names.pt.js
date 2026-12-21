@@ -64,6 +64,10 @@ export default {
   "Pet namer": "Nomeador de Pet",
   "Mount namer": "Nomeador de Montada",
   "Monster Fish (Permanent)": "Peixe dos Monstros (Permanente)",
+  "Vitality Fish (Permanent)": "Peixe da Vitalidade (Permanente)",
+  "Strength Fish (Permanent)": "Peixe da Força (Permanente)",
+  "Dexterity Fish (Permanent)": "Peixe da Destreza (Permanente)",
+  "Intelligence Fish (Permanent)": "Peixe da Inteligência (Permanente)",
   "Metin Fish (Permanent)": "Peixe Metin (Permanente)",
   "Boss Fish (Permanent)": "Peixe do Boss (Permanente)",
   // ----- armour: warrior

@@ -15,6 +15,7 @@ const raise = (pair, v) => { pair[0] = v; if (pair[1] < v) pair[1] = v; };   // 
 // "What you have": reads and writes the same settings the Pet, Mount, Biologist and Passives tabs use (the current
 // level, `[0]`), plus the Damage tab's own (level, pet level, rank, permanent items, Skill Master).
 const STAT_KEYS = ["monsters", "metins", "bosses", "dungeons", "avg", "mm"];
+const POINT_KEYS = ["attack", "str", "int", "dex", "vit"];   // not %: attack value and stat points
 
 export default function HavePanel({ damage }) {
   const t = useT();
@@ -48,6 +49,11 @@ export default function HavePanel({ damage }) {
           <p className="sub dmg-extra">{t("dmg.statsHelp")}</p>
           {STAT_KEYS.map(k => row(t("dmg.stat." + k), <span className="dmg-pct"><CommitInput id={"dmg-stat-" + k} type="number" step="any" value={E.stats[k]}
             onCommit={text => { const v = +text; if (text !== "" && isFinite(v)) update(s => { s.ext.stats[k] = v; }); }} /> %</span>, k))}
+          {/* attack and stat points: stat items (fish, jewellery) turn into attack and hit rating from these */}
+          <p className="sub dmg-extra">{t("dmg.pointsHelp")}</p>
+          {POINT_KEYS.map(k => row(t("dmg.stat." + k), <CommitInput id={"dmg-stat-" + k} type="number" step="1" min="0" value={E.stats[k]}
+            onCommit={text => { const v = Math.floor(+text); if (text !== "" && v >= 0) update(s => { s.ext.stats[k] = v; }); }} />, k))}
+          <label className="dmg-field dmg-check"><input type="checkbox" id="dmg-atk-buff" checked={!!E.atkBuff} onChange={ev => update(s => { s.ext.atkBuff = ev.target.checked; })} /><span>{t("dmg.atkBuff")}</span></label>
         </div>
 
         <div className="dmg-group">

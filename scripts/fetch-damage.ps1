@@ -47,13 +47,19 @@ function Get-Section($text) {
   if ($text -match '(?i)all races|half|element|razador|nemere|defen') { return $null }
   if ($text -match '(?i)magic/melee attack') { return 'mm' }
   if ($text -match '(?i)^average damage') { return 'avg' }
+  # the four stats as points (str/int/dex/vit), never the "Strength against …" bonuses
+  if ($text -match '(?i)^strength\s*[+-]?\s*\d') { return 'str' }
+  if ($text -match '(?i)^intelligence\s*[+-]?\s*\d') { return 'int' }
+  if ($text -match '(?i)^dexterity\s*[+-]?\s*\d') { return 'dex' }
+  if ($text -match '(?i)^vitality\s*[+-]?\s*\d') { return 'vit' }
   if ($text -match '(?i)against monsters|monster power') { return 'monsters' }
   if ($text -match '(?i)against metin') { return 'metins' }
   if ($text -match '(?i)against (open-world )?bosses|boss power') { return 'bosses' }
   if ($text -match '(?i)in dungeons') { return 'dungeons' }
   return $null
 }
-function Get-Pct($text) { if ($text -match '([\d.]+)\s*%') { [double]$Matches[1] } else { 0 } }
+# a percentage; failing that a plain number (the stat points: "Strength +12")
+function Get-Pct($text) { if ($text -match '([\d.]+)\s*%') { [double]$Matches[1] } elseif ($text -match '([\d.]+)') { [double]$Matches[1] } else { 0 } }
 function Get-Num($text) { [double](($text -replace '[^\d]', '')) }
 # Position of a passive level label in PASSIVE_LEVELS (src/lib/bills.js): 1-20, M1-M10, G1-G10, P.
 function Get-LevelIndex($label) {

@@ -16,6 +16,7 @@ import { effectivePity } from "../pity.js";
 // What one of an item costs: its crafting recipe when there is one (data/damageRecipes.js), else the item itself.
 const itemLine = name => (recipes[name] ? { ...recipes[name] } : { yang: 0, items: [[name, 1]] });
 
+const STAT_POINTS = new Set(["str", "int", "dex", "vit"]);
 export const SECTIONS = ["monsters", "metins", "bosses", "dungeons"];
 export const SKILL_MASTER_LEVEL = 103;   // the Skill Master set opens at this level (from the game, not on the wiki)
 
@@ -26,6 +27,9 @@ export function sectionOf(text) {
   if (/all races|half|element|razador|nemere|defen/i.test(s)) return null;
   if (/magic\/melee attack/i.test(s)) return "mm";
   if (/^\s*average damage/i.test(s)) return "avg";
+  // the four stats as points ("Strength +12"), never the "Strength against …" bonuses
+  const stat = s.match(/^\s*(strength|intelligence|dexterity|vitality)\s*[+-]?\s*\d/i);
+  if (stat) return { strength: "str", intelligence: "int", dexterity: "dex", vitality: "vit" }[stat[1].toLowerCase()];
   if (/against monsters|monster power/i.test(s)) return "monsters";
   if (/against metin/i.test(s)) return "metins";
   if (/against (open-world )?bosses|boss power/i.test(s)) return "bosses";
@@ -238,7 +242,8 @@ export function equipmentSteps(world, damage, settings) {
     yang: r.totals.avg.total - r.totals.avg.mat,
     items: Object.entries(r.need).filter(([, v]) => v.avg > 0).map(([k, v]) => [world.allm[k], v.avg]),
   });
-  const total = o => Object.values(o).reduce((t, v) => t + v, 0);
+  // the % bonuses only (stat points are not %, so they do not decide which chain or item is better)
+  const total = o => Object.entries(o).reduce((t, [k, v]) => t + (STAT_POINTS.has(k) ? 0 : v), 0);
   const notPvp = it => !/\(PvP\)/.test(it.n);
   // The slot's damage chain for this class: the highest-level end item (no transmutation after it) that gives a
   // section bonus, walked back through the items that transmute into it, to the first one.
