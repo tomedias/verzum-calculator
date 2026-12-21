@@ -14,6 +14,8 @@ const raise = (pair, v) => { pair[0] = v; if (pair[1] < v) pair[1] = v; };   // 
 
 // "What you have": reads and writes the same settings the Pet, Mount, Biologist and Passives tabs use (the current
 // level, `[0]`), plus the Damage tab's own (level, pet level, rank, permanent items, Skill Master).
+const STAT_KEYS = ["monsters", "metins", "bosses", "dungeons", "avg", "mm"];
+
 export default function HavePanel({ damage }) {
   const t = useT();
   const n = useName();
@@ -38,6 +40,14 @@ export default function HavePanel({ damage }) {
           {row(t("dmg.budget"), <CommitInput id="dmg-budget" type="text" inputMode="decimal" placeholder={t("dmg.budgetPh")} value={budget > 0 ? short(budget) : ""}
             onCommit={text => { const v = parseNum(text); if (v === null) update(s => { s.budget = 0; }); else if (isFinite(v) && v >= 0) update(s => { s.budget = v; }); }} />)}
           <EquipPanel />
+        </div>
+
+        {/* the player's bonuses now: the damage gain of every step is worked out from these */}
+        <div className="dmg-group">
+          <h3>{t("dmg.stats")}</h3>
+          <p className="sub dmg-extra">{t("dmg.statsHelp")}</p>
+          {STAT_KEYS.map(k => row(t("dmg.stat." + k), <span className="dmg-pct"><CommitInput id={"dmg-stat-" + k} type="number" step="any" value={E.stats[k]}
+            onCommit={text => { const v = +text; if (text !== "" && isFinite(v)) update(s => { s.ext.stats[k] = v; }); }} /> %</span>, k))}
         </div>
 
         <div className="dmg-group">

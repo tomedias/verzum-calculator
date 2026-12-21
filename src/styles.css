@@ -95,6 +95,9 @@ a{color:var(--gold)}
 .budget-note{font-size:13px;margin:0;padding-top:8px;padding-bottom:12px}
 .dmg-equip{margin:10px 0 0}
 .dmg-group-wide{grid-column:span 2}
+.dmg-sort{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 0}
+.dmg-target{margin:-6px 0 0;padding:0 16px}
+.dmg-pct{display:inline-flex;align-items:center;gap:4px}.dmg-pct input{width:80px}
 @media (max-width:620px){.dmg-group-wide{grid-column:auto}}
 .dmg-equip-body{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:flex-start}
 .dmg-slots{position:relative;flex:0 0 auto;width:min(329px,100%);aspect-ratio:274/330;background-size:100% 100%;background-repeat:no-repeat;border:1px solid var(--line2);border-radius:4px;image-rendering:auto}

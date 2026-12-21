@@ -19,11 +19,13 @@ const itemLine = name => (recipes[name] ? { ...recipes[name] } : { yang: 0, item
 export const SECTIONS = ["monsters", "metins", "bosses", "dungeons"];
 export const SKILL_MASTER_LEVEL = 103;   // the Skill Master set opens at this level (from the game, not on the wiki)
 
-// Which of the four sections a bonus text is about, or null. All races (PvP), magic/melee attack, half-humans,
-// elements, Razador/Nemere and defence never count.
+// Which of the four sections a bonus text is about, or null; "mm" (magic/melee attack) and "avg" (average damage)
+// help against every target. All races (PvP), half-humans, elements, Razador/Nemere and defence never count.
 export function sectionOf(text) {
   const s = String(text || "");
-  if (/all races|magic\/melee|half|element|razador|nemere|defen/i.test(s)) return null;
+  if (/all races|half|element|razador|nemere|defen/i.test(s)) return null;
+  if (/magic\/melee attack/i.test(s)) return "mm";
+  if (/^\s*average damage/i.test(s)) return "avg";
   if (/against monsters|monster power/i.test(s)) return "monsters";
   if (/against metin/i.test(s)) return "metins";
   if (/against (open-world )?bosses|boss power/i.test(s)) return "bosses";

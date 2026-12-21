@@ -1,5 +1,5 @@
 import { short } from "../../lib/format.js";
-import { bundleRuns, equipRange, levelRange, gainIn } from "../../lib/damage/rank.js";
+import { bundleRuns, equipRange, levelRange } from "../../lib/damage/rank.js";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
 import Yang from "../../components/Yang.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
@@ -22,7 +22,7 @@ export function useStepLabel() {
 const pctText = v => String(Math.round(v * 100) / 100);
 
 // One of the four sections: what to do next and the rest, from rankSection's result (lib/damage/rank.js).
-export default function SectionCard({ section, r }) {
+export default function SectionCard({ section, r, by = "bonus" }) {
   const t = useT();
   const label = useStepLabel();
   const n = useName();
@@ -42,6 +42,7 @@ export default function SectionCard({ section, r }) {
     if (e.waitsOn && e.waitsOn.length) parts.push(t("dmg.needs", { list: [...new Set(e.waitsOn.map(gateText))].join(", ") }));
     if (e.step.note) parts.push(t("dmg.kills", e.step.note));
     if (e.step.replaces) parts.push(t("dmg.replaces", { name: n(e.step.replaces) }));
+    if (e.dmg) parts.push(t("dmg.dmgLine", { metins: pctText(e.dmg.metins), bosses: pctText(e.dmg.bosses) }));
     return parts.join(" · ");
   };
   // an equipment entry reads as its whole range ("+3 → +9"), not as its last step
@@ -56,12 +57,14 @@ export default function SectionCard({ section, r }) {
     if (r.transmute) return r.to > 0 ? t("dmg.step.transmuteTo", { name: n(r.transmute.labelArgs.name), next: n(r.transmute.labelArgs.next), to: r.to }) : label(r.transmute);
     return t("dmg.step.equip", { name: n(r.name), from: r.from, to: r.to });
   };
+  const gainText = v => t(by === "damage" ? "dmg.gainDmg" : "dmg.gain", { pct: pctText(v) });
+  const perText = v => t(by === "damage" ? "dmg.perPctDmg" : "dmg.perPct", { cost: short(v) });
   const entry = (e, cls) => (
     <li key={e.step.id} className={cls}>
-      <span className="dmg-what"><b>{titleOf(e)}</b> <span className="dmg-gain">{t("dmg.gain", { pct: pctText(e.gain) })}</span>
+      <span className="dmg-what"><b>{titleOf(e)}</b> <span className="dmg-gain">{gainText(e.gain)}</span>
         {extraText(e) && <span className="sub dmg-extra">{extraText(e)}</span>}</span>
       {/* nothing to pay in Yang that the guide knows of (Skill Master: class skills): no price to show */}
-      {e.cost > 0 ? <span className="dmg-cost"><Yang n={e.cost} /><span className="sub">{t("dmg.perPct", { cost: short(e.perPct) })}</span></span> : <span className="dmg-cost mute">–</span>}
+      {e.cost > 0 ? <span className="dmg-cost"><Yang n={e.cost} /><span className="sub">{perText(e.perPct)}</span></span> : <span className="dmg-cost mute">–</span>}
     </li>
   );
   const [next, ...rest] = r.ranked;
@@ -70,6 +73,7 @@ export default function SectionCard({ section, r }) {
   return (
     <section className="card dmg-sec" aria-label={t("dmg.sec." + section)}>
       <h2>{t("dmg.sec." + section)}</h2>
+      {by === "damage" && <p className="sub dmg-target">{t("dmg.target." + section)}</p>}
       <div className="pad">
         {next && <><h3 className="dmg-next">{t("dmg.next")}</h3><ul className="dmg-list">{entry(next, "dmg-top")}</ul></>}
         {rest.length > 0 && <><h3>{t("dmg.then")}</h3><ul className="dmg-list">{rest.slice(0, SHOWN - 1).map(e => entry(e))}</ul></>}
@@ -79,8 +83,8 @@ export default function SectionCard({ section, r }) {
         {r.temporary.length > 0 && <>
           <h3>{t("dmg.temporary")}</h3>
           <ul className="dmg-list">{r.temporary.map(x => (
-            <li key={x.step.id}><span className="dmg-what"><b>{label(x.step)}</b> <span className="dmg-gain">{t("dmg.gain", { pct: pctText(gainIn(x.step, section)) })}</span></span>
-              <span className="dmg-cost"><Yang n={x.cost} /><span className="sub">{x.perPctHour === null ? t("dmg.perPct", { cost: short(x.perPct) }) : t("dmg.perHour", { cost: short(x.perPctHour) })}</span></span></li>
+            <li key={x.step.id}><span className="dmg-what"><b>{label(x.step)}</b> <span className="dmg-gain">{gainText(x.gain)}</span></span>
+              <span className="dmg-cost"><Yang n={x.cost} /><span className="sub">{x.perPctHour === null ? perText(x.perPct) : t("dmg.perHour", { cost: short(x.perPctHour) })}</span></span></li>
           ))}</ul>
         </>}
         {empty && <p className="mute">{t("dmg.nothing")}</p>}

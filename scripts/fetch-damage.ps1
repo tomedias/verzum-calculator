@@ -42,8 +42,11 @@ function Get-Tables($html) {
   }
 }
 # The same rules as sectionOf in src/lib/damage/steps.js.
+# mm (magic/melee attack) and avg (average damage) help against every target, so they are stats of their own
 function Get-Section($text) {
-  if ($text -match '(?i)all races|magic/melee|half|element|razador|nemere|defen') { return $null }
+  if ($text -match '(?i)all races|half|element|razador|nemere|defen') { return $null }
+  if ($text -match '(?i)magic/melee attack') { return 'mm' }
+  if ($text -match '(?i)^average damage') { return 'avg' }
   if ($text -match '(?i)against monsters|monster power') { return 'monsters' }
   if ($text -match '(?i)against metin') { return 'metins' }
   if ($text -match '(?i)against (open-world )?bosses|boss power') { return 'bosses' }
@@ -156,15 +159,14 @@ function Get-Tip($vnum) {
   [IO.File]::WriteAllText($file, $text, (New-Object Text.UTF8Encoding $false))
   ($text | ConvertFrom-Json).tip
 }
-# -AttackEverywhere: count "Magic/melee attack" in all four sections (only for the permanent dragon god items);
+# -AttackEverywhere: kept for the callers; magic/melee attack is now its own stat (mm) everywhere;
 # elsewhere, as on equipment, it is ignored like in the rest of the guide.
 function Get-ItemGain($tip, [switch]$AttackEverywhere) {
   $g = [ordered]@{}
   $add = { param($sec, $v) if ($g.Contains($sec)) { $g[$sec] += $v } else { $g[$sec] = $v } }
   foreach ($a in @($tip.applies) + @($tip.attributes)) {
     if (-not $a) { continue }
-    if ($a.text -match '(?i)^magic/melee attack') { if ($AttackEverywhere) { foreach ($sec in 'monsters', 'metins', 'bosses', 'dungeons') { & $add $sec ([double]$a.value) } } }
-    else { $sec = Get-Section $a.text; if ($sec) { & $add $sec ([double]$a.value) } }
+    $sec = Get-Section $a.text; if ($sec) { & $add $sec ([double]$a.value) }
   }
   $g
 }

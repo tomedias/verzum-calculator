@@ -72,6 +72,8 @@ export function defaultSettings(data) {
       // sets and perms: { name: true } for the sets and permanent items the player has
       level: 1, petLevel: 1, rank: 0, cls: -1, ownSkins: data.extra.skins.map(() => false),
       sets: {}, perms: {},
+      // the player's current bonuses in % (for the damage gain), and how the sections sort: "bonus" or "damage"
+      stats: { monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0 }, sortBy: "bonus",
       hit: { ...HIT_DEFAULTS, rates: {} },   // the Hit damage page's values (lib/hit.js); its own rates object
       // equipment the player has, per slot (see EQUIP_SLOTS in lib/damage/steps.js): item name ("" for none) and level
       alchemy: { diamond: 0, ruby: 0, jade: 0, sapphire: 0, garnet: 0, onyx: 0 },   // dragon stone grade 0-6 (see lib/damage/steps.js)
@@ -129,6 +131,9 @@ export function mergeSettings(current, saved, data) {
     if (whole(se.petLevel, 1, 120)) state.ext.petLevel = se.petLevel;
     if (whole(se.rank, 0, 2)) state.ext.rank = se.rank;
     if (whole(se.cls, 0, 3)) state.ext.cls = se.cls;   // the class: 0 Warrior, 1 Ninja, 2 Sura, 3 Shaman (-1 none)
+    state.ext.stats = { ...d.ext.stats };
+    if (se.stats && typeof se.stats === "object") for (const k in state.ext.stats) if (typeof se.stats[k] === "number" && isFinite(se.stats[k])) state.ext.stats[k] = se.stats[k];
+    if (se.sortBy === "damage" || se.sortBy === "bonus") state.ext.sortBy = se.sortBy;
     state.ext.ownSkins = d.ext.ownSkins.map((v, i) => (Array.isArray(se.ownSkins) && se.ownSkins[i] === true) || v);
     for (const k of ["sets", "perms"]) {   // { name: true } for what the player has
       state.ext[k] = {};

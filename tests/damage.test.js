@@ -10,7 +10,7 @@ import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps, stoneTopLevel } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
-import { stepCost, rankSection, bundleRuns, equipRange, levelRange } from "../src/lib/damage/rank.js";
+import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
 
 const fresh = () => defaultSettings(initialData());
@@ -26,7 +26,7 @@ check("damage data has every part", () => {
 });
 check("passive tables have 41 levels and never fall", () => {
   for (const [key, secs] of Object.entries(damage.passives)) for (const [sec, arr] of Object.entries(secs)) {
-    ok(SECTIONS.includes(sec), sec); ok(arr.length === 41, key + " " + arr.length);
+    ok(SECTIONS.includes(sec) || sec === "avg" || sec === "mm", sec); ok(arr.length === 41, key + " " + arr.length);
     for (let i = 1; i < 41; i++) ok(arr[i] >= arr[i - 1], key + " falls at " + i);
   }
 });
@@ -38,13 +38,13 @@ check("rank: Heroic 3%, Divine 5% monsters", () => {
 });
 
 // ----- steps from the systems the site already has
-check("sectionOf reads the four and ignores the rest", () => {
+check("sectionOf reads the four (and mm/avg, tested below) and ignores the rest", () => {
   ok(sectionOf("Strength against monsters +3%") === "monsters", "m");
   ok(sectionOf("Strength against Metin stones") === "metins", "t");
   ok(sectionOf("Strength against bosses +5%") === "bosses", "b");
   ok(sectionOf("Strong against open-world bosses +1%") === "bosses", "open-world");
   ok(sectionOf("Strength in dungeons +5%") === "dungeons", "d");
-  for (const x of ["Strength against all races +8%", "Magic/melee attack +5%", "Strong against Half Humans", "Power against Razador and Nemere", "Strength against all elements", "Defense against monsters +10%"]) ok(sectionOf(x) === null, x);
+  for (const x of ["Strength against all races +8%", "Strong against Half Humans", "Power against Razador and Nemere", "Strength against all elements", "Defense against monsters +10%"]) ok(sectionOf(x) === null, x);
 });
 check("pctOf", () => { near(pctOf("+3%"), 3); near(pctOf("0.5%"), 0.5); near(pctOf("Attack Value +50"), 0); });
 check("pet Monster Power level 1 is 0.5% monsters, 5kk + 1 emerald", () => {
@@ -276,7 +276,7 @@ check("every priced item has an icon", () => {
 // ----- permanent boost items (dragon god potions, permanent dews and fish): Bronze ones are free
 const perm = name => damage.permanent.find(x => x.name === name);
 check("permanent items: only what each adds over its free Bronze version (or the normal dew)", () => {
-  ok(JSON.stringify(perm("Dragon god attack").gain) === '{"monsters":5,"metins":5,"bosses":5,"dungeons":5}', JSON.stringify(perm("Dragon god attack").gain));
+  ok(JSON.stringify(perm("Dragon god attack").gain) === '{"mm":5}', JSON.stringify(perm("Dragon god attack").gain));   // magic/melee: its own stat
   ok(JSON.stringify(perm("Dragon god intelligence").gain) === '{"monsters":5}', JSON.stringify(perm("Dragon god intelligence").gain));
   // the normal dews are used anyway, so a permanent dew adds only the difference; normal fish are not, so a
   // permanent fish counts its whole bonus
@@ -414,7 +414,7 @@ check("equipment data only has the eight slots' items, each level a section map"
   const byName = initialData().byName;
   for (const [n, lv] of Object.entries(damage.equipment)) {
     ok(byName[n] && cats.has(byName[n].cat), "slot of " + n);
-    for (const g of lv) for (const k of Object.keys(g)) ok(SECTIONS.includes(k), n + " " + k);
+    for (const g of lv) for (const k of Object.keys(g)) ok(SECTIONS.includes(k) || k === "mm" || k === "avg", n + " " + k);
   }
 });
 
@@ -662,6 +662,52 @@ check("the switch only counts gain once the new item beats what you wear", () =>
   ok(!(sw[0].gain.monsters > 0), "upgrading Heaven's tear adds nothing yet");
   const into = sw.find(x => x.labelArgs.next === "Soul crystal necklace");
   near(into.gain.monsters, damage.equipment["Soul crystal necklace"][0].monsters);
+});
+
+// ----- average damage and magic/melee attack: stats of their own that help against every target
+check("magic/melee attack and average damage are stats of their own; all races still never counts", () => {
+  ok(sectionOf("Magic/melee attack +3%") === "mm" && sectionOf("Average damage +2%") === "avg", sectionOf("Magic/melee attack +3%") + " " + sectionOf("Average damage +2%"));
+  ok(sectionOf("Strong against all races +10%") === null, "all races");
+});
+check("Dragon God's Warrior gives average damage; the Mini executioner skin gives magic/melee", () => {
+  ok(damage.passives.dragon.avg.length === 41 && damage.passives.dragon.avg[40] >= 4, JSON.stringify(damage.passives.dragon));
+  const st = allSteps(extra, damage, fresh());
+  ok(st.some(x => x.id.startsWith("passive:dragon:") && x.gain.avg > 0), "dragon passive avg");
+  const skin = st.find(x => x.system === "skin" && x.labelArgs.name === "Mini executioner");
+  ok(skin && skin.gain.mm === 3, JSON.stringify(skin && skin.gain));
+});
+check("in bonus % view average damage and magic/melee count in every section", () => {
+  const step = mk("x", 1, { metins: 2, avg: 1, mm: 3 });
+  ok(gainIn(step, "metins") === 6 && gainIn(step, "bosses") === 4 && gainIn(step, "monsters") === 4, "gainIn");
+});
+check("damage gain: each bonus multiplies, so adding to a smaller bonus gains more", () => {
+  const stats = { monsters: 161, metins: 60 };
+  near(damageGain(stats, { metins: 10 }, "metins"), 10 / 160 * 100);
+  near(damageGain(stats, { monsters: 10 }, "metins"), 10 / 261 * 100);
+  near(damageGain({ bosses: 50, dungeons: 17 }, { dungeons: 10 }, "bosses"), 10 / 117 * 100);
+  near(damageGain({ avg: 66 }, { avg: 4 }, "monsters"), 4 / 166 * 100);
+  ok(damageGain(stats, { metins: 10 }, "bosses") === 0 && damageGain(stats, { bosses: 10 }, "metins") === 0, "a bonus off the target adds nothing");
+  ok(TARGETS.bosses.includes("dungeons") && TARGETS.dungeons.includes("dungeons") && !TARGETS.metins.includes("dungeons"), "bosses and dungeons are inside dungeons, Metins outside");
+});
+check("sorting by damage: monster strength counts on Metins, and the order follows the real damage", () => {
+  const steps = [mk("a", 1, { metins: 10 }), mk("b", 1, { monsters: 10 })];
+  const bonus = rankSection(steps, "metins", tpx, 0, { by: "bonus", stats: { monsters: 0, metins: 300 } });
+  ok(bonus.ranked.map(e => e.step.id).join() === "a", "bonus view: only Metin strength " + bonus.ranked.map(e => e.step.id).join());
+  const dmg = rankSection(steps, "metins", tpx, 0, { by: "damage", stats: { monsters: 0, metins: 300 } });
+  ok(dmg.ranked.map(e => e.step.id).join() === "b,a", "damage view: monsters first here " + dmg.ranked.map(e => e.step.id).join());
+  near(dmg.ranked[0].perPct, 100 / 10);
+});
+check("every entry carries its damage gain on Metins outside and bosses inside dungeons", () => {
+  const r = rankSection([mk("a", 1, { metins: 10, avg: 2 })], "metins", tpx, 0, { stats: { metins: 60, avg: 0 } });
+  near(r.ranked[0].dmg.metins, ((1.70 * 1.02) / 1.60 - 1) * 100);
+  near(r.ranked[0].dmg.bosses, 2);
+});
+check("stats and the sort choice are saved and checked", () => {
+  const data = initialData(), d = defaultSettings(data);
+  ok(JSON.stringify(d.ext.stats) === JSON.stringify({ monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0 }) && d.ext.sortBy === "bonus", JSON.stringify(d.ext.stats) + d.ext.sortBy);
+  const m = mergeSettings(d, { ext: { stats: { monsters: 161, metins: "x", avg: -5, junk: 3 }, sortBy: "damage" } }, data).ext;
+  ok(m.stats.monsters === 161 && m.stats.metins === 0 && m.stats.avg === -5 && !("junk" in m.stats) && m.sortBy === "damage", JSON.stringify(m.stats) + m.sortBy);
+  ok(mergeSettings(d, { ext: { sortBy: "fast" } }, data).ext.sortBy === "bonus", "bad sort");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

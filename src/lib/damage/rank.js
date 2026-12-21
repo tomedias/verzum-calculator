@@ -73,8 +73,30 @@ export function levelRange(entry) {
   return { from: Math.min(...same.map(s => s.labelArgs.lv)) - 1, to: st.labelArgs.lv, rest: entry.bundle.filter(s => !same.includes(s)) };
 }
 
-// What a step adds in a section: only that section's own bonus (monster strength stays in the Monsters section).
-export const gainIn = (step, section) => step.gain[section] || 0;
+// What a step adds in a section (bonus % view): that section's own bonus (monster strength stays in the Monsters
+// section), plus average damage and magic/melee attack, which help against every target.
+export const gainIn = (step, section) => (step.gain[section] || 0) + (step.gain.avg || 0) + (step.gain.mm || 0);
+
+// Damage view: the bonuses that hit each section's target in the game (each group multiplies, confirmed in game).
+// Monsters and Metins are outside dungeons; bosses and dungeons (monsters) are inside one.
+export const TARGETS = {
+  monsters: ["mm", "monsters", "avg"],
+  metins: ["mm", "monsters", "metins", "avg"],
+  bosses: ["mm", "monsters", "bosses", "dungeons", "avg"],
+  dungeons: ["mm", "monsters", "dungeons", "avg"],
+};
+// How much more damage (%) a gain gives on a target, from the player's current stats (all in %).
+export function damageGain(stats, gain, target) {
+  let f = 1;
+  for (const k of TARGETS[target]) { const s = (stats && +stats[k]) || 0, g = gain[k] || 0; if (g) f *= (100 + s + g) / (100 + s); }
+  return (f - 1) * 100;
+}
+const SECTION_GAIN = (g, section) => gainIn({ gain: g }, section);
+const addGains = list => {
+  const g = {};
+  for (const s of list) for (const k in s.gain) g[k] = (g[k] || 0) + s.gain[k];
+  return g;
+};
 
 // rankSection(steps, section, px):
 //   ranked: permanent steps that can be done now, cheapest Yang per 1% first; a step whose prerequisites are not
@@ -85,7 +107,13 @@ export const gainIn = (step, section) => step.gain[section] || 0;
 //   missing: names of items without a price; steps that need them are left out until they have one.
 // budget (optional, Yang): entries that cost more go to `over` instead of `ranked`, before each chain keeps its best
 // entry, so the best affordable step of a skill or item shows (necklace +3 → +5 instead of +3 → +9).
-export function rankSection(steps, section, px, budget = 0) {
+// opts: { by: "bonus" (Yang per 1% of the bonus, the default) | "damage" (Yang per 1% more damage on the section's
+// target), stats: the player's current % }. Every entry also carries dmg: { metins, bosses }, its damage gain on
+// Metins outside dungeons and on bosses inside one.
+export function rankSection(steps, section, px, budget = 0, opts = {}) {
+  const byDamage = opts.by === "damage", stats = opts.stats || {};
+  const measure = g => (byDamage ? damageGain(stats, g, section) : SECTION_GAIN(g, section));
+  const dmgOf = g => ({ metins: damageGain(stats, g, "metins"), bosses: damageGain(stats, g, "bosses") });
   const byId = new Map(steps.map(s => [s.id, s]));
   const costs = new Map();
   const costOf = s => { if (!costs.has(s.id)) costs.set(s.id, stepCost(s, px)); return costs.get(s.id); };
@@ -104,26 +132,27 @@ export function rankSection(steps, section, px, budget = 0) {
   };
 
   for (const step of steps) {
-    if (step.done || !(gainIn(step, section) > 0)) continue;
+    if (step.done || !(measure(step.gain) > 0)) continue;
     if (step.kind === "temporary") {
       const c = costOf(step);
       if (c.missing.length) { c.missing.forEach(n => missing.add(n)); continue; }
-      const perPct = c.total / gainIn(step, section);
-      out.temporary.push({ step, cost: c.total, perPct, perPctHour: step.hours > 0 ? perPct / step.hours : null });
+      const perPct = c.total / measure(step.gain);
+      out.temporary.push({ step, cost: c.total, gain: measure(step.gain), perPct, perPctHour: step.hours > 0 ? perPct / step.hours : null, dmg: dmgOf(step.gain) });
       continue;
     }
     const bundle = bundleOf(step);
-    let cost = 0, gain = 0, unpriced = false;
+    let cost = 0, unpriced = false;
     const waitsOn = [];
     for (const s of bundle) {
       const c = costOf(s);
       if (c.missing.length) { unpriced = true; c.missing.forEach(n => missing.add(n)); }
       if (s.kind === "permanent") cost += c.total;
-      gain += gainIn(s, section);
       for (const g of s.gates) if (!gateMet(g)) addGate(waitsOn, g);
     }
     if (unpriced) continue;
-    const entry = { step, bundle, cost, gain, perPct: cost / gain, waitsOn };
+    const total = addGains(bundle), gain = measure(total);
+    if (!(gain > 0)) continue;
+    const entry = { step, bundle, cost, gain, perPct: cost / gain, waitsOn, dmg: dmgOf(total) };
     if (waitsOn.some(g => g.kind !== "level")) out.blocked.push(entry);
     else if (waitsOn.length) out.later.push(entry);
     else out.ranked.push(entry);
