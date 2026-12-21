@@ -633,6 +633,37 @@ check("transmuting into an item above your level waits for that level, with ever
   ok(!equipmentSteps(d, damage, s).find(x => x.id === "eq:necklace:0:evo").gates.length, "no gate at 95");
 });
 
+// ----- an item whose chain never gives damage (a dead end) gets the slot's damage chain as a switch
+check("a Black round shield +9 gets a switch to the Soul crystal shield chain", () => {
+  const d = initialData(), s = fresh(); s.ext.level = 85; s.ext.equip.shield = { item: "Black round shield", lv: 9 };
+  const st = equipmentSteps(d, damage, s), sw = st.filter(x => x.chain === "eqsw:shield");
+  ok(sw.length > 0, "switch steps " + sw.length);
+  const first = sw[0], entry = d.byName[first.labelArgs.name];
+  ok(entry.evo === "Soul crystal shield" && first.labelArgs.from === 0 && first.labelArgs.to === entry.mx && first.requires.length === 0, JSON.stringify(first.labelArgs));
+  const tr = sw.find(x => x.labelArgs.next === "Soul crystal shield");
+  ok(tr && tr.requires[0] === first.id, "transmute after the +9");
+  ok(sw.every(x => x.replaces === "Black round shield"), "replaces");
+  ok(sw.find(x => x.labelArgs.next === "Embersoul shield").gates.some(g => g.need === 95), "Embersoul waits for 95");
+  const r = rankSection(st, "monsters", priceOf(s));
+  ok(r.ranked.concat(r.over, r.missing.length ? [] : []).some(e => e.step.chain === "eqsw:shield") || r.missing.length > 0, "suggested (or waiting on prices)");
+});
+check("no switch when the item already leads to the damage chain, nor for an empty slot", () => {
+  const d = initialData(), s = fresh(); s.ext.level = 85;
+  s.ext.equip.shield = { item: "Tiger shield", lv: 3 };
+  ok(!equipmentSteps(d, damage, s).some(x => x.chain === "eqsw:shield"), "Tiger shield transmutes into Soul crystal");
+  s.ext.equip.shield = { item: "Soul crystal shield", lv: 0 };
+  ok(!equipmentSteps(d, damage, s).some(x => x.chain === "eqsw:shield"), "already on it");
+  ok(equipmentSteps(d, damage, fresh()).length === 0, "empty");
+});
+check("the switch only counts gain once the new item beats what you wear", () => {
+  const d = initialData(), s = fresh(); s.ext.level = 85; s.ext.equip.necklace = { item: "Golden necklace", lv: 9 };
+  const sw = equipmentSteps(d, damage, s).filter(x => x.chain === "eqsw:necklace");
+  ok(sw.length && sw[0].labelArgs.name === "Heaven's tear necklace", sw[0] && sw[0].labelArgs.name);
+  ok(!(sw[0].gain.monsters > 0), "upgrading Heaven's tear adds nothing yet");
+  const into = sw.find(x => x.labelArgs.next === "Soul crystal necklace");
+  near(into.gain.monsters, damage.equipment["Soul crystal necklace"][0].monsters);
+});
+
 const failed = results.filter(r => r.startsWith("FAIL")).length;
 const summary = (results.length - failed) + " passed, " + failed + " failed";
 document.title = failed ? "FAILED: " + summary : "OK: " + summary;

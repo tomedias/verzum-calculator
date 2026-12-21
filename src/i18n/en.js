@@ -243,6 +243,7 @@ export default {
   "dmg.slot.necklace": "Necklace",
   "dmg.slot.belt": "Belt",
   "dmg.slot.shoes": "Shoes",
+  "dmg.replaces": "replaces your {name}",
   "dmg.step.equip": "{name} +{from} → +{to}",
   "dmg.step.alch": "Buy {name}",
   "dmg.step.alchSet": "Alchemy set bonus (all six stones mythic)",

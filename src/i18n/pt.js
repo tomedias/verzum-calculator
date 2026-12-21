@@ -243,6 +243,7 @@ export default {
   "dmg.slot.necklace": "Colar",
   "dmg.slot.belt": "Cinto",
   "dmg.slot.shoes": "Sapatos",
+  "dmg.replaces": "substitui o teu {name}",
   "dmg.step.equip": "{name} +{from} → +{to}",
   "dmg.step.alch": "Comprar {name}",
   "dmg.step.alchSet": "Bónus de conjunto da alquimia (as seis pedras míticas)",

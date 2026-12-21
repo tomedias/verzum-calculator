@@ -41,6 +41,7 @@ export default function SectionCard({ section, r }) {
     }
     if (e.waitsOn && e.waitsOn.length) parts.push(t("dmg.needs", { list: [...new Set(e.waitsOn.map(gateText))].join(", ") }));
     if (e.step.note) parts.push(t("dmg.kills", e.step.note));
+    if (e.step.replaces) parts.push(t("dmg.replaces", { name: n(e.step.replaces) }));
     return parts.join(" · ");
   };
   // an equipment entry reads as its whole range ("+3 → +9"), not as its last step

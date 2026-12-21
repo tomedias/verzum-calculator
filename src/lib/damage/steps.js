@@ -236,34 +236,62 @@ export function equipmentSteps(world, damage, settings) {
     yang: r.totals.avg.total - r.totals.avg.mat,
     items: Object.entries(r.need).filter(([, v]) => v.avg > 0).map(([k, v]) => [world.allm[k], v.avg]),
   });
-  for (const { slot } of EQUIP_SLOTS) {
-    const cur = E.equip[slot], item = cur && world.byName[cur.item];
-    if (!item) continue;
-    const chain = evoChain(item, world.byName);
-    if (!chain.some(it => eq[it.n])) continue;   // nothing in this chain gives a section bonus
+  const total = o => Object.values(o).reduce((t, v) => t + v, 0);
+  const notPvp = it => !/\(PvP\)/.test(it.n);
+  // The slot's damage chain for this class: the highest-level end item (no transmutation after it) that gives a
+  // section bonus, walked back through the items that transmute into it, to the first one.
+  const damageChain = cat => {
+    const ok = it => it.cat === cat && notPvp(it) && canWear(damage, it.n, E.cls);
+    const ends = Object.values(world.byName).filter(it => ok(it) && !it.evo && eq[it.n] && total(bonusAt(it.n, it.mx)) > 0).sort((x, y) => y.lv - x.lv);
+    if (!ends.length) return null;
+    const chain = [ends[0]];
+    for (let p; (p = Object.values(world.byName).find(it => ok(it) && it.ev && it.evo === chain[0].n && !chain.includes(it))); ) chain.unshift(p);
+    return chain;
+  };
+
+  // Steps along a chain from chain[0] at +start. baseline: what the player wears meanwhile (a switch keeps the old
+  // item until the new one is better, so gain only counts from there); null on the player's own chain.
+  const walk = (slot, chain, start, chainId, baseline, extra) => {
     let prev = null;
-    const push = st => { out.push({ system: "equip", chain: `eq:${slot}`, requires: prev ? [prev] : [], gates: [], kind: "permanent", done: false, ...st }); prev = st.id; };
+    const push = st => { out.push({ system: "equip", chain: chainId, requires: prev ? [prev] : [], gates: [], kind: "permanent", done: false, ...extra, ...st }); prev = st.id; };
+    const worn = (n, lv) => {
+      const b = bonusAt(n, lv);
+      return baseline && !(eq[n] && total(b) >= total(baseline)) ? baseline : b;
+    };
     chain.forEach((it, ci) => {
-      let from = ci === 0 ? Math.max(0, Math.min(cur.lv | 0, it.mx)) : 0;
+      let from = ci === 0 ? Math.max(0, Math.min(start | 0, it.mx)) : 0;
       // every level that raises a section bonus over the level before (levels that add nothing are passed through);
       // the top level too when a transmutation follows, since that needs the item at its top level
-      const same = (a, b) => JSON.stringify(bonusAt(it.n, a)) === JSON.stringify(bonusAt(it.n, b));
+      const same = (x, y) => JSON.stringify(worn(it.n, x)) === JSON.stringify(worn(it.n, y));
       const targets = [];
       for (let l = from + 1; l <= it.mx; l++) if (!same(l, l - 1)) targets.push(l);
       if (chain[ci + 1] && it.mx > from && !targets.includes(it.mx)) targets.push(it.mx);
-      for (const to of targets) {
+      targets.forEach((to, ti) => {
         const r = computeChain([it], world.allm, cfg, { item: it.n, frm: from, to, evo: 0 }, planFor);
-        push({ id: `eq:${slot}:${ci}:${to}`, label: "dmg.step.equip", labelArgs: { name: it.n, from, to, lv: ci * 100 + to }, gain: diff(bonusAt(it.n, to), bonusAt(it.n, from)), lines: [lineOf(r)] });
+        // the first item of a switch has its own wear level too
+        const gates = baseline && ci === 0 && ti === 0 && it.lv > level ? [levelGate(it.lv, level)] : [];
+        push({ id: `${chainId}:${ci}:${to}`, label: "dmg.step.equip", labelArgs: { name: it.n, from, to, lv: ci * 100 + to }, gain: diff(worn(it.n, to), worn(it.n, from)), lines: [lineOf(r)], gates });
         from = to;
-      }
+      });
       const next = chain[ci + 1];
       if (next) {
         const r = computeChain([it, next], world.allm, cfg, { item: it.n, frm: it.mx, to: 0, evo: 1 }, planFor);
         // the next item has its own wear level: below it the transmutation (and all after it) waits
         const gates = next.lv > level ? [levelGate(next.lv, level)] : [];
-        push({ id: `eq:${slot}:${ci}:evo`, label: "dmg.step.transmute", labelArgs: { name: it.n, next: next.n, lv: ci * 100 + 99 }, gain: diff(bonusAt(next.n, 0), bonusAt(it.n, it.mx)), lines: [lineOf(r)], gates });
+        push({ id: `${chainId}:${ci}:evo`, label: "dmg.step.transmute", labelArgs: { name: it.n, next: next.n, lv: ci * 100 + 99 }, gain: diff(worn(next.n, 0), worn(it.n, it.mx)), lines: [lineOf(r)], gates });
       }
     });
+  };
+
+  for (const { slot, cat } of EQUIP_SLOTS) {
+    const cur = E.equip[slot], item = cur && world.byName[cur.item];
+    if (!item) continue;
+    const chain = evoChain(item, world.byName);
+    if (chain.some(it => eq[it.n])) walk(slot, chain, cur.lv, `eq:${slot}`, null, {});
+    // an item whose own chain never reaches the slot's damage chain: switch to that chain, from its first item at +0
+    const best = damageChain(cat);
+    if (best && !chain.includes(best[best.length - 1]))
+      walk(slot, best, 0, `eqsw:${slot}`, bonusAt(item.n, Math.max(0, Math.min(cur.lv | 0, item.mx))), { replaces: item.n });
   }
   return out;
 }
