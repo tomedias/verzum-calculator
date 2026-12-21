@@ -6,8 +6,6 @@ import { damage } from "../data/damage.js";
 import { recipes } from "../data/damageRecipes.js";
 import { HIT_DEFAULTS, WEAPONS } from "../lib/hit.js";
 
-const STAT_ZERO = { monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0 };
-
 export const clone = o => JSON.parse(JSON.stringify(o));
 
 // Looks items up by name and works out, for every evolved item, which item it evolves from.
@@ -75,8 +73,7 @@ export function defaultSettings(data) {
       level: 1, petLevel: 1, rank: 0, cls: -1, ownSkins: data.extra.skins.map(() => false),
       sets: {}, perms: {},
       // the player's current bonuses in % (for the damage gain), and how the sections sort: "bonus" or "damage"
-      // two sets, since most players swap gear: the Metin set (outside dungeons) and the boss set (inside them)
-      stats: { metin: { ...STAT_ZERO }, boss: { ...STAT_ZERO } }, sortBy: "bonus",
+      stats: { monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0 }, sortBy: "bonus",
       hit: { ...HIT_DEFAULTS, rates: {} },   // the Hit damage page's values (lib/hit.js); its own rates object
       // equipment the player has, per slot (see EQUIP_SLOTS in lib/damage/steps.js): item name ("" for none) and level
       alchemy: { diamond: 0, ruby: 0, jade: 0, sapphire: 0, garnet: 0, onyx: 0 },   // dragon stone grade 0-6 (see lib/damage/steps.js)
@@ -134,14 +131,8 @@ export function mergeSettings(current, saved, data) {
     if (whole(se.petLevel, 1, 120)) state.ext.petLevel = se.petLevel;
     if (whole(se.rank, 0, 2)) state.ext.rank = se.rank;
     if (whole(se.cls, 0, 3)) state.ext.cls = se.cls;   // the class: 0 Warrior, 1 Ninja, 2 Sura, 3 Shaman (-1 none)
-    state.ext.stats = { metin: { ...STAT_ZERO }, boss: { ...STAT_ZERO } };
-    if (se.stats && typeof se.stats === "object") {
-      const one = !se.stats.metin && !se.stats.boss;   // saved before the two sets: the same numbers in both
-      for (const set of ["metin", "boss"]) {
-        const src = one ? se.stats : se.stats[set];
-        if (src && typeof src === "object") for (const k in STAT_ZERO) if (typeof src[k] === "number" && isFinite(src[k])) state.ext.stats[set][k] = src[k];
-      }
-    }
+    state.ext.stats = { ...d.ext.stats };
+    if (se.stats && typeof se.stats === "object") for (const k in state.ext.stats) if (typeof se.stats[k] === "number" && isFinite(se.stats[k])) state.ext.stats[k] = se.stats[k];
     if (se.sortBy === "damage" || se.sortBy === "bonus") state.ext.sortBy = se.sortBy;
     state.ext.ownSkins = d.ext.ownSkins.map((v, i) => (Array.isArray(se.ownSkins) && se.ownSkins[i] === true) || v);
     for (const k of ["sets", "perms"]) {   // { name: true } for what the player has

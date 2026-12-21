@@ -702,25 +702,12 @@ check("every entry carries its damage gain on Metins outside and bosses inside d
   near(r.ranked[0].dmg.metins, ((1.70 * 1.02) / 1.60 - 1) * 100);
   near(r.ranked[0].dmg.bosses, 2);
 });
-check("stats and the sort choice are saved and checked: a Metin set and a boss set", () => {
-  const data = initialData(), d = defaultSettings(data), zero = { monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0 };
-  ok(JSON.stringify(d.ext.stats) === JSON.stringify({ metin: zero, boss: zero }) && d.ext.sortBy === "bonus", JSON.stringify(d.ext.stats) + d.ext.sortBy);
-  const m = mergeSettings(d, { ext: { stats: { metin: { monsters: 161, metins: "x", avg: -5, junk: 3 }, boss: { bosses: 80 } }, sortBy: "damage" } }, data).ext;
-  ok(m.stats.metin.monsters === 161 && m.stats.metin.metins === 0 && m.stats.metin.avg === -5 && !("junk" in m.stats.metin) && m.stats.boss.bosses === 80 && m.stats.boss.monsters === 0 && m.sortBy === "damage", JSON.stringify(m.stats) + m.sortBy);
+check("stats and the sort choice are saved and checked", () => {
+  const data = initialData(), d = defaultSettings(data);
+  ok(JSON.stringify(d.ext.stats) === JSON.stringify({ monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0 }) && d.ext.sortBy === "bonus", JSON.stringify(d.ext.stats) + d.ext.sortBy);
+  const m = mergeSettings(d, { ext: { stats: { monsters: 161, metins: "x", avg: -5, junk: 3 }, sortBy: "damage" } }, data).ext;
+  ok(m.stats.monsters === 161 && m.stats.metins === 0 && m.stats.avg === -5 && !("junk" in m.stats) && m.sortBy === "damage", JSON.stringify(m.stats) + m.sortBy);
   ok(mergeSettings(d, { ext: { sortBy: "fast" } }, data).ext.sortBy === "bonus", "bad sort");
-  // one set saved before the split goes into both
-  const old = mergeSettings(d, { ext: { stats: { monsters: 120, bosses: 40 } } }, data).ext.stats;
-  ok(old.metin.monsters === 120 && old.boss.monsters === 120 && old.boss.bosses === 40, JSON.stringify(old));
-});
-check("Metins and monsters use the Metin set; bosses and dungeons the boss set", () => {
-  const stats = { metin: { monsters: 100, metins: 60, bosses: 0 }, boss: { monsters: 300, bosses: 100, dungeons: 0 } };
-  const st = [mk("a", 1, { monsters: 10 })];
-  near(rankSection(st, "metins", tpx, 0, { by: "damage", stats }).ranked[0].gain, 10 / 200 * 100);
-  near(rankSection(st, "monsters", tpx, 0, { by: "damage", stats }).ranked[0].gain, 10 / 200 * 100);
-  near(rankSection(st, "bosses", tpx, 0, { by: "damage", stats }).ranked[0].gain, 10 / 400 * 100);
-  near(rankSection(st, "dungeons", tpx, 0, { by: "damage", stats }).ranked[0].gain, 10 / 400 * 100);
-  const e = rankSection(st, "monsters", tpx, 0, { stats }).ranked[0];   // bonus % view: a monster step is in Monsters
-  near(e.dmg.metins, 5); near(e.dmg.bosses, 2.5);
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

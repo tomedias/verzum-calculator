@@ -46,17 +46,8 @@ export default function HavePanel({ damage }) {
         <div className="dmg-group">
           <h3>{t("dmg.stats")}</h3>
           <p className="sub dmg-extra">{t("dmg.statsHelp")}</p>
-          {/* two sets: the Metin set (Metins and monsters outside dungeons), the boss set (bosses and dungeons) */}
-          <div className="dmg-stats">
-            <span /><span className="dmg-stats-head">{t("dmg.set.metin")}</span><span className="dmg-stats-head">{t("dmg.set.boss")}</span>
-            {STAT_KEYS.map(k => [
-              <span key={k}>{t("dmg.stat." + k)}</span>,
-              ...["metin", "boss"].map(set => (
-                <span key={k + set} className="dmg-pct"><CommitInput id={`dmg-stat-${set}-${k}`} type="number" step="any" value={E.stats[set][k]} aria-label={t("dmg.stat." + k) + " (" + t("dmg.set." + set) + ")"}
-                  onCommit={text => { const v = +text; if (text !== "" && isFinite(v)) update(s => { s.ext.stats[set][k] = v; }); }} /> %</span>
-              )),
-            ])}
-          </div>
+          {STAT_KEYS.map(k => row(t("dmg.stat." + k), <span className="dmg-pct"><CommitInput id={"dmg-stat-" + k} type="number" step="any" value={E.stats[k]}
+            onCommit={text => { const v = +text; if (text !== "" && isFinite(v)) update(s => { s.ext.stats[k] = v; }); }} /> %</span>, k))}
         </div>
 
         <div className="dmg-group">
