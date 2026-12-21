@@ -92,6 +92,10 @@ export function damageGain(stats, gain, target) {
   return (f - 1) * 100;
 }
 const SECTION_GAIN = (g, section) => gainIn({ gain: g }, section);
+// The player's set for a target: the Metin set outside dungeons (monsters, Metins), the boss set inside them
+// (bosses, dungeons). A single set (no metin/boss parts) is used for everything.
+const SET_OF = { monsters: "metin", metins: "metin", bosses: "boss", dungeons: "boss" };
+export const statsFor = (stats, target) => (stats && (stats.metin || stats.boss) ? stats[SET_OF[target]] || {} : stats || {});
 const addGains = list => {
   const g = {};
   for (const s of list) for (const k in s.gain) g[k] = (g[k] || 0) + s.gain[k];
@@ -108,12 +112,12 @@ const addGains = list => {
 // budget (optional, Yang): entries that cost more go to `over` instead of `ranked`, before each chain keeps its best
 // entry, so the best affordable step of a skill or item shows (necklace +3 → +5 instead of +3 → +9).
 // opts: { by: "bonus" (Yang per 1% of the bonus, the default) | "damage" (Yang per 1% more damage on the section's
-// target), stats: the player's current % }. Every entry also carries dmg: { metins, bosses }, its damage gain on
+// target), stats: the player's current %, { metin: {...}, boss: {...} } (see statsFor) }. Every entry also carries dmg: { metins, bosses }, its damage gain on
 // Metins outside dungeons and on bosses inside one.
 export function rankSection(steps, section, px, budget = 0, opts = {}) {
   const byDamage = opts.by === "damage", stats = opts.stats || {};
-  const measure = g => (byDamage ? damageGain(stats, g, section) : SECTION_GAIN(g, section));
-  const dmgOf = g => ({ metins: damageGain(stats, g, "metins"), bosses: damageGain(stats, g, "bosses") });
+  const measure = g => (byDamage ? damageGain(statsFor(stats, section), g, section) : SECTION_GAIN(g, section));
+  const dmgOf = g => ({ metins: damageGain(statsFor(stats, "metins"), g, "metins"), bosses: damageGain(statsFor(stats, "bosses"), g, "bosses") });
   const byId = new Map(steps.map(s => [s.id, s]));
   const costs = new Map();
   const costOf = s => { if (!costs.has(s.id)) costs.set(s.id, stepCost(s, px)); return costs.get(s.id); };
