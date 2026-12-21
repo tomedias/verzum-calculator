@@ -25,7 +25,9 @@ self.addEventListener("fetch", e => {
 async function networkFirst(req) {
   const cache = await caches.open(PAGES);
   try {
-    const res = await fetch(req);
+    // no-cache: always check with the server, so a browser's stored copy (GitHub Pages lets it keep one for ten
+    // minutes) cannot hold back a new build
+    const res = await fetch(req.url, { cache: "no-cache", credentials: "same-origin" });
     if (res.ok) await cache.put(scopeUrl(req), res.clone());
     return res;
   } catch (err) {
