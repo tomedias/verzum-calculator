@@ -10,7 +10,7 @@ import { applyShared } from "../src/store/shared.js";
 import { extra } from "../src/data/defaults.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps, stoneTopLevel } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
-import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, statAttack, hitRating } from "../src/lib/damage/rank.js";
+import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
 
 const fresh = () => defaultSettings(initialData());
@@ -736,8 +736,20 @@ check("attack from stats by class: Warrior/Sura STR 2, Ninja STR 4/3 + DEX 2/3, 
   near(statAttack({ str: 10 }, { cls: 0 }), 20); near(statAttack({ str: 10 }, { cls: 2 }), 20);
   near(statAttack({ str: 3, dex: 3 }, { cls: 1 }), 6); near(statAttack({ str: 3, int: 3 }, { cls: 3 }), 6);
   ok(statAttack({ int: 10, vit: 10 }, { cls: 0 }) === 0, "INT and VIT add no attack to a Warrior");
-  // the class's attack buff at P adds 1.75 per point: Aura of the Sword (STR), Enchanted Blade (INT)
-  near(statAttack({ str: 10 }, { cls: 0, buff: true }), 37.5); near(statAttack({ int: 10 }, { cls: 2, buff: true }), 17.5);
+});
+check("each class and skill group adds its buffs at P (Verzum's skill calculator)", () => {
+  const e = (g, cls, group) => statEffects(g, { cls, group });
+  let x = e({ str: 10 }, 0, 0); near(x.attack, 20 + 17.5); ok(!x.monsters, "Body warrior: Aura of the Sword");
+  x = e({ str: 10 }, 0, 1); near(x.attack, 20 + 28.8); near(x.monsters, 1);   // Mental: Strong Body
+  x = e({ int: 10 }, 2, 0); near(x.attack, 17.5);                              // Weapon Sura: Enchanted Blade
+  x = e({ int: 10 }, 2, 1); near(x.attack, 13.2); near(x.monsters, 0.8);       // Black magic: Dark Protection
+  x = e({ str: 3, dex: 3 }, 1, 0); near(x.attack, 6); ok(!x.monsters, "Dagger ninja: no buff");
+  x = e({ dex: 10 }, 1, 1); near(x.attack, 20 / 3); near(x.monsters, 0.75);   // Archer: Feather Walk
+  x = e({ int: 10 }, 3, 0); near(x.attack, 20 / 3); near(x.monsters, 0.75);   // Dragon: Reflect
+  x = e({ int: 10 }, 3, 1); near(x.attack, 20 / 3 + 5.8); near(x.monsters, 0.75); near(x.mm, 0.3);   // Healing
+});
+check("monster strength from a buff multiplies like any other, even with no attack typed", () => {
+  near(damageGain({ monsters: 100 }, { int: 10 }, "metins", { level: 91, cls: 2, group: 1 }), 0.8 / 200 * 100);
 });
 check("hit rating grows with DEX until its cap (4 × DEX + 2 × level = 540)", () => {
   near(hitRating(0, 91), (182 / 6 + 210) / 300);
@@ -745,7 +757,7 @@ check("hit rating grows with DEX until its cap (4 × DEX + 2 × level = 540)", (
 });
 check("damage from stats: extra attack over your attack, times the hit rating change", () => {
   const who = { level: 91, cls: 0 };
-  near(damageGain({ attack: 2000, dex: 200 }, { str: 10 }, "metins", who), 1);
+  near(damageGain({ attack: 2000, dex: 200 }, { str: 10 }, "metins", who), 37.5 / 2000 * 100);   // Body warrior: 2 + Aura's 1.75 per STR
   near(damageGain({ attack: 2000, dex: 0 }, { dex: 10 }, "bosses", who), ((40 + 182) / 6 + 210) / ((182 / 6) + 210) * 100 - 100);
   ok(damageGain({ attack: 2000, dex: 100 }, { dex: 10 }, "metins", who) === 0, "over the DEX cap: nothing");
   ok(damageGain({ attack: 0 }, { str: 10 }, "metins", who) === 0, "no attack typed: stats count nothing");
@@ -754,11 +766,12 @@ check("damage from stats: extra attack over your attack, times the hit rating ch
 check("stat steps rank in the damage view only, and your attack and stats are saved", () => {
   const st = [mk("s", 1, { str: 10 })];
   ok(rankSection(st, "metins", tpx, 0, { by: "bonus", stats: { attack: 2000 } }).ranked.length === 0, "bonus view: no stat steps");
-  near(rankSection(st, "metins", tpx, 0, { by: "damage", stats: { attack: 2000, dex: 200 }, who: { level: 91, cls: 2 } }).ranked[0].gain, 1);
+  near(rankSection(st, "metins", tpx, 0, { by: "damage", stats: { attack: 2000, dex: 200 }, who: { level: 91, cls: 2, group: 1 } }).ranked[0].gain, 1);
   const data = initialData(), d = defaultSettings(data);
-  ok(d.ext.stats.attack === 0 && d.ext.stats.str === 0 && d.ext.atkBuff === false, JSON.stringify(d.ext.stats));
-  const m = mergeSettings(d, { ext: { stats: { attack: 2371, str: 90, dex: "x" }, atkBuff: true } }, data).ext;
-  ok(m.stats.attack === 2371 && m.stats.str === 90 && m.stats.dex === 0 && m.atkBuff === true, JSON.stringify(m.stats));
+  ok(d.ext.stats.attack === 0 && d.ext.stats.str === 0 && d.ext.group === 0 && !("atkBuff" in d.ext), JSON.stringify(d.ext.stats));
+  const m = mergeSettings(d, { ext: { stats: { attack: 2371, str: 90, dex: "x" }, group: 1 } }, data).ext;
+  ok(m.stats.attack === 2371 && m.stats.str === 90 && m.stats.dex === 0 && m.group === 1, JSON.stringify(m.stats));
+  ok(mergeSettings(d, { ext: { group: 5 } }, data).ext.group === 0, "bad group");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

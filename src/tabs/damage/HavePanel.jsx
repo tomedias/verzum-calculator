@@ -53,7 +53,11 @@ export default function HavePanel({ damage }) {
           <p className="sub dmg-extra">{t("dmg.pointsHelp")}</p>
           {POINT_KEYS.map(k => row(t("dmg.stat." + k), <CommitInput id={"dmg-stat-" + k} type="number" step="1" min="0" value={E.stats[k]}
             onCommit={text => { const v = Math.floor(+text); if (text !== "" && v >= 0) update(s => { s.ext.stats[k] = v; }); }} />, k))}
-          <label className="dmg-field dmg-check"><input type="checkbox" id="dmg-atk-buff" checked={!!E.atkBuff} onChange={ev => update(s => { s.ext.atkBuff = ev.target.checked; })} /><span>{t("dmg.atkBuff")}</span></label>
+          {/* the skill group: its buffs count at P (lib/damage/rank.js GROUP_BUFFS); the class is chosen in the equipment */}
+          {E.cls >= 0 && row(t("dmg.group"), <select className="sel" id="dmg-group" value={E.group} onChange={ev => update(s => { s.ext.group = +ev.target.value; })}>
+            {[0, 1].map(g => <option key={g} value={g}>{t(`dmg.group.${E.cls}.${g}`)}</option>)}
+          </select>)}
+          {E.cls >= 0 && <p className="sub dmg-extra">{t(`dmg.groupBuff.${E.cls}.${E.group}`)}</p>}
         </div>
 
         <div className="dmg-group">

@@ -129,27 +129,42 @@ export const TARGETS = {
   dungeons: ["mm", "monsters", "dungeons", "avg"],
 };
 // Attack value from stat points (original game): Warrior and Sura 2 per STR; Ninja (4 STR + 2 DEX) / 3; Shaman
-// (4 STR + 2 INT) / 3. With the class's attack buff at P, 1.75 more per point of its stat (Verzum's skill
-// calculator): Aura of the Sword with STR, Enchanted Blade with INT. who: { cls: 0-3 (-1 any: as a Warrior), buff }.
+// (4 STR + 2 INT) / 3. who: { cls: 0-3 (-1 any: counted as a Warrior) }.
 export function statAttack(g, who = {}) {
   const str = g.str || 0, int = g.int || 0, dex = g.dex || 0, cls = who.cls;
-  let a = cls === 1 ? (4 * str + 2 * dex) / 3 : cls === 3 ? (4 * str + 2 * int) / 3 : 2 * str;
-  if (who.buff && (cls === 0 || cls === -1 || cls === undefined)) a += 1.75 * str;
-  if (who.buff && cls === 2) a += 1.75 * int;
-  return a;
+  return cls === 1 ? (4 * str + 2 * dex) / 3 : cls === 3 ? (4 * str + 2 * int) / 3 : 2 * str;
+}
+
+// The buffs of each class and skill group at P, per point of the stat that drives them (Verzum's skill calculator;
+// which stat is the original game's). [class][group]: [stat, attack per point, monsters % per point, magic/melee %].
+const GROUP_BUFFS = [
+  [["str", 1.75, 0, 0], ["str", 2.88, 0.1, 0]],          // Warrior: Body (Aura of the Sword), Mental (Strong Body)
+  [null, ["dex", 0, 0.075, 0]],                           // Ninja: Dagger (none), Archer (Feather Walk)
+  [["int", 1.75, 0, 0], ["int", 1.32, 0.08, 0]],         // Sura: Weapon (Enchanted Blade), Black magic (Dark Protection)
+  [["int", 0, 0.075, 0], ["int", 0.58, 0.075, 0.03]],    // Shaman: Dragon (Reflect), Healing (Swiftness, Attack Up)
+];
+// What stat points add: { attack, monsters (%), mm (%) }. who: { cls, group: 0 or 1 }.
+export function statEffects(g, who = {}) {
+  const cls = who.cls >= 0 ? who.cls : 0, buff = GROUP_BUFFS[cls][who.group === 1 ? 1 : 0];
+  const out = { attack: statAttack(g, { cls }), monsters: 0, mm: 0 };
+  if (buff) { const n = g[buff[0]] || 0; out.attack += buff[1] * n; out.monsters += buff[2] * n; out.mm += buff[3] * n; }
+  return out;
 }
 // Hit rating (original game): every hit is multiplied by it; it stops growing once 4 × DEX + 2 × level reaches 540.
 export const hitRating = (dex, level) => (Math.min(90, (4 * (dex || 0) + 2 * (level || 1)) / 6) + 210) / 300;
 
 // How much more damage (%) a gain gives on a target, from the player's current stats (all in %, plus attack and
 // stat points): the % bonuses that hit the target multiply; stat points add attack over the player's attack (none
-// counted while no attack is typed) and change the hit rating. who: { level, cls, buff }.
+// counted while no attack is typed) and change the hit rating; the group's buffs at P add their monster strength
+// and magic/melee like any other bonus. who: { level, cls, group }.
 export function damageGain(stats, gain, target, who = {}) {
   let f = 1;
-  for (const k of TARGETS[target]) { const s = (stats && +stats[k]) || 0, g = gain[k] || 0; if (g) f *= (100 + s + g) / (100 + s); }
+  const eff = gain.str || gain.int || gain.dex ? statEffects(gain, who) : null;
+  const all = eff ? { ...gain, monsters: (gain.monsters || 0) + eff.monsters, mm: (gain.mm || 0) + eff.mm } : gain;
+  for (const k of TARGETS[target]) { const s = (stats && +stats[k]) || 0, g = all[k] || 0; if (g) f *= (100 + s + g) / (100 + s); }
   const atk = (stats && +stats.attack) || 0;
-  if (atk > 0 && (gain.str || gain.int || gain.dex)) {
-    f *= (atk + statAttack(gain, who)) / atk;
+  if (atk > 0 && eff) {
+    f *= (atk + eff.attack) / atk;
     if (gain.dex) { const d = (stats && +stats.dex) || 0; f *= hitRating(d + gain.dex, who.level) / hitRating(d, who.level); }
   }
   return (f - 1) * 100;
@@ -171,7 +186,7 @@ const addGains = list => {
 // budget (optional, Yang): entries that cost more go to `over` instead of `ranked`, before each chain keeps its best
 // entry, so the best affordable step of a skill or item shows (necklace +3 → +5 instead of +3 → +9).
 // opts: { by: "bonus" (Yang per 1% of the bonus, the default) | "damage" (Yang per 1% more damage on the section's
-// target), stats: the player's current % (plus attack and stat points), who: { level, cls, buff } }. Every entry also carries dmg: { metins, bosses }, its damage gain on
+// target), stats: the player's current % (plus attack and stat points), who: { level, cls, group } }. Every entry also carries dmg: { metins, bosses }, its damage gain on
 // Metins outside dungeons and on bosses inside one.
 export function rankSection(steps, section, px, budget = 0, opts = {}) {
   const byDamage = opts.by === "damage", stats = opts.stats || {}, who = opts.who || {};
