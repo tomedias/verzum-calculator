@@ -12,6 +12,9 @@ html,body{margin:0}
 .atmo-vignette{background:radial-gradient(120% 92% at 50% 40%,transparent 50%,rgba(6,2,2,.7) 100%)}
 .atmo-grain{background:repeating-conic-gradient(rgba(255,255,255,.3) 0% 25%,transparent 0% 50%);background-size:3px 3px;mix-blend-mode:overlay;opacity:.11}
 header.top,.dbbar,main.view{position:relative;z-index:1}
+/* the header makes no layer of its own: its sign-in panel (.acct-pop) then drops over the page below instead of under
+   it, while the page's full-screen dialogs still cover the header */
+header.top{z-index:auto}
 body{background:var(--bg);color:var(--ink);font:400 15px/1.45 var(--body);font-variant-numeric:tabular-nums}
 h1,h2,h3{font-family:var(--disp);font-weight:500;margin:0;text-wrap:balance;color:var(--gold)}
 button,input,select{font:inherit;color:inherit}
