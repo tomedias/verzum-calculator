@@ -3,6 +3,7 @@
 import { create } from "zustand";
 import { clone, defaultSettings, mergeSettings } from "./settings.js";
 import { baseData } from "./rows.js";
+import { languagesOf } from "../lib/site.js";
 import { builtInRows } from "../data/asRows.js";
 import { applyShared, makePublished, toDbItem, GAYA_ROW } from "./shared.js";
 import { DB_ON, authCall, dbGet, dbGetAll, dbUpsert, dbDelete, dbRpc, dbIsEditor, dbIsAdmin } from "../lib/supabase.js";
@@ -17,12 +18,14 @@ const data0 = baseData(builtInRows({
   sheet: new URL("../assets/sprite.png", import.meta.url).href,
 }));
 
-// The language picked before, or the browser's language the first time.
+// The language picked before, or the browser's language the first time; only one the site offers.
 function firstLanguage() {
+  const offered = languagesOf(data0.site, ["en", "pt"]);
   let saved = null;
   try { saved = localStorage.getItem(LANG_KEY); } catch (e) {}
-  if (saved === "en" || saved === "pt") return saved;
-  return (navigator.language || "").toLowerCase().startsWith("pt") ? "pt" : "en";
+  if (offered.includes(saved)) return saved;
+  const browser = (navigator.language || "").toLowerCase().startsWith("pt") ? "pt" : "en";
+  return offered.includes(browser) ? browser : offered[0];
 }
 
 export const useApp = create((set, get) => {

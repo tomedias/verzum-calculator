@@ -1,23 +1,24 @@
-import logo from "../assets/logo.svg";
 import { useT, LANGUAGES } from "../i18n/index.jsx";
 import { useApp } from "../store/useApp.js";
+import { safeAddress, languagesOf } from "../lib/site.js";
 import Account from "./Account.jsx";
 import InstallButton from "./InstallButton.jsx";
 
-export const TABS = ["calculator", "unlucky", "pet", "mount", "biology", "craft", "passives", "damage", "hit", "prices", "scrolls", "admin"];
-
-export default function Header({ tab }) {
+// tabs: the ones the site offers (App works them out).
+export default function Header({ tab, tabs }) {
   const t = useT();
   const lang = useApp(s => s.lang);
   const admin = useApp(s => s.db.admin);
+  const site = useApp(s => s.data.site);
+  const logo = safeAddress(site.logo && site.logo.src);
   return (
     <header className="top">
       <div className="brand">
-        <img src={logo} alt="Verzum" width="157" height="38" />
+        {logo && <img src={logo} alt={site.name} width={site.logo.width} height={site.logo.height} />}
         <div><h1>{t("app.title")}</h1><small>{t("app.fanTool")}</small></div>
       </div>
       <nav className="tabs" aria-label={t("app.sections")}>
-        {TABS.filter(id => id !== "admin" || admin || tab === "admin").map(id => (
+        {(admin || tab === "admin" ? [...tabs, "admin"] : tabs).map(id => (
           <a key={id} href={"#" + id} id={"tab-" + id} aria-current={tab === id ? "page" : undefined}>{t("tab." + id)}</a>
         ))}
       </nav>
@@ -25,8 +26,8 @@ export default function Header({ tab }) {
         <InstallButton />
         <Account />
         <div className="chips lang" role="group" aria-label={t("app.language")}>
-          {Object.entries(LANGUAGES).map(([code, name]) => (
-            <button key={code} type="button" className="chip" lang={code} title={name} aria-pressed={lang === code} onClick={() => useApp.getState().setLang(code)}>{code.toUpperCase()}</button>
+          {languagesOf(site, Object.keys(LANGUAGES)).map(code => (
+            <button key={code} type="button" className="chip" lang={code} title={LANGUAGES[code]} aria-pressed={lang === code} onClick={() => useApp.getState().setLang(code)}>{code.toUpperCase()}</button>
           ))}
         </div>
       </div>

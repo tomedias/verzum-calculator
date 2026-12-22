@@ -220,7 +220,7 @@ check("1 in N", () => {
   ok(sharePct(0.975) === "97.5%" && sharePct(0.5) === "50%" && sharePct(0.9995) === "99.95%", sharePct(0.975) + " " + sharePct(0.9995));
 });
 check("the copied text, in both languages", () => {
-  const tr = d => (k, v) => d[k].replace(/\{(\w+)\}/g, (_, x) => v[x]);
+  const tr = d => (k, v) => d[k].replace(/\{(\w+)\}/g, (_, x) => ({ site: "Verzum", ...v })[x]);   // site, as useT adds it
   const v = { item: "Ring", from: 5, to: 9, word: "very", pct: "97.5%", n: 40, tries: 31, avg: "17.4", short: "41.2kk", link: "https://x/#unlucky", lucky: false };
   const e = shareText(tr(en), v);
   ok(e === "Ring +5 → +9: Very unlucky, unluckier than 97.5% of players (about 1 in 40). 31 tries instead of 17.4 on average; bad luck cost me 41.2kk Yang. Verzum upgrade calculator: https://x/#unlucky", e);

@@ -5,6 +5,7 @@ import { useApp } from "../../store/useApp.js";
 import { useAdmin, current } from "../../store/admin.js";
 import { dbUploadIcon } from "../../lib/supabase.js";
 import { priceOf } from "../../lib/bills.js";
+import { safeAddress } from "../../lib/site.js";
 import CraftIcon from "../../components/CraftIcon.jsx";
 import Yang from "../../components/Yang.jsx";
 import { useT } from "../../i18n/index.jsx";
@@ -83,6 +84,9 @@ export default function AdminCrafts() {
   const list = current(draft, published, "crafts");
   const P = published.crafts;
   const px = priceOf(settings);
+  // the wiki's address in the hint: its pictures are on images.<domain>, its item pages on wiki.<domain>
+  const images = safeAddress(useApp(s => s.data.site.wiki && s.data.site.wiki.images));
+  const domain = images ? new URL(images).host.replace(/^images\./, "") : "…";
   const [open, setOpen] = useState(() => new Set());
   const toggle = id => setOpen(s => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x; });
   const set = (i, k, v) => edit("crafts", l => { l[i][k] = v; });
@@ -121,7 +125,7 @@ export default function AdminCrafts() {
                 <div className="adm-craft-names">
                   <Row label={t("adm.crafts.name")}><TextField id={"adm-craft-name-" + i} value={c.name} was={w && w.name} onChange={v => v.trim() && set(i, "name", v.trim())} /></Row>
                   <Row label={t("adm.crafts.namePt")} hint={t("adm.crafts.namePtHint")}><TextField id={"adm-craft-pt-" + i} value={c.namePt || ""} was={w ? w.namePt || "" : undefined} onChange={v => set(i, "namePt", v.trim())} /></Row>
-                  <Row label={t("adm.crafts.wiki")} hint={t("adm.crafts.wikiHint")}><NumField id={"adm-craft-wiki-" + i} value={c.wiki || 0} was={w ? w.wiki || 0 : undefined} onChange={v => set(i, "wiki", Math.floor(v) || 0)} /></Row>
+                  <Row label={t("adm.crafts.wiki")} hint={t("adm.crafts.wikiHint", { domain })}><NumField id={"adm-craft-wiki-" + i} value={c.wiki || 0} was={w ? w.wiki || 0 : undefined} onChange={v => set(i, "wiki", Math.floor(v) || 0)} /></Row>
                 </div>
               </div>
               <Row label={t("craft.fee")}><NumField id={"adm-craft-yang-" + i} kind="yang" value={c.yang || 0} was={w && w.yang} onChange={v => set(i, "yang", v)} /></Row>

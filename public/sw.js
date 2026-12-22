@@ -1,7 +1,8 @@
 // Service worker for the installed app (registered only in the published build, see src/main.jsx).
 // The page itself: network first, so every push to main shows up at once; the cached copy is only an offline fallback.
 // Built files in assets/ (their names change with each build) and Google Fonts: cache first.
-// Supabase and every other address are left alone, so prices and sign-in are always live.
+// The pictures in the database's public storage (on a .supabase.co host): cache first too, so they show offline.
+// The rest of Supabase and every other address are left alone, so prices and sign-in are always live.
 const PAGES = "vz-pages-v1";
 const FILES = "vz-files-v1";
 const MAX_FILES = 80;   // old builds' files are dropped, oldest first, past this many
@@ -17,8 +18,9 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   const sameOrigin = url.origin === location.origin;
+  const picture = url.hostname.endsWith(".supabase.co") && url.pathname.startsWith("/storage/v1/object/public/");
   if (sameOrigin && req.mode === "navigate") e.respondWith(networkFirst(req));
-  else if ((sameOrigin && url.pathname.includes("/assets/")) || url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com")
+  else if ((sameOrigin && url.pathname.includes("/assets/")) || url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com" || picture)
     e.respondWith(cacheFirst(req));
 });
 

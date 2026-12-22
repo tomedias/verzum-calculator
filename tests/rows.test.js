@@ -2,6 +2,9 @@
 import { REQUIRED_ROWS, missingRows, baseData } from "../src/store/rows.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
 import { applyShared } from "../src/store/shared.js";
+import { tabsOf, languagesOf } from "../src/lib/site.js";
+import en from "../src/i18n/en.js";
+import pt from "../src/i18n/pt.js";
 import { rows } from "./fixture.js";
 
 const results = [];
@@ -65,6 +68,12 @@ check("extra whose mount has no skills list counts as missing", () => {
   for (const mount of [{}, { skills: {} }]) ok(missingRows(withRow("extra", { ...extra, mount })).includes("extra"), JSON.stringify(mount));
   ok(missingRows(rows).length === 0, "the fixture lacks nothing");
 });
+const site = { tabs: ["prices", "damage", "nope", "admin", "calculator"], languages: ["pt", "xx"] };
+check("tabsOf keeps the site's order and only tabs the code has", () => ok(tabsOf(site, ["calculator", "prices", "damage", "admin"], true).join() === "prices,damage,calculator", "tabs"));
+check("tabsOf drops damage without its data", () => ok(tabsOf(site, ["calculator", "prices", "damage"], false).join() === "prices,calculator", "tabs"));
+check("tabsOf never returns nothing", () => ok(tabsOf({ tabs: ["nope"] }, ["calculator", "prices"], true).join() === "calculator", "tabs"));
+check("languagesOf offers only languages the code has", () => ok(languagesOf(site, ["en", "pt"]).join() === "pt" && languagesOf({ languages: [] }, ["en", "pt"]).join() === "en", "languages"));
+check("no interface text names the server", () => { for (const [l, d] of [["en", en], ["pt", pt]]) for (const k in d) ok(!/verzum/i.test(d[k]), l + " " + k); });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;
 const summary = (results.length - failed) + " passed, " + failed + " failed";

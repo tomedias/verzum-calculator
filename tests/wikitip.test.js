@@ -64,6 +64,7 @@ check("without wiki numbers a material has no tooltip, equipment still has", () 
 check("pictures from another host are dropped", () => {
   const l = cleanLines([{ text: "a" }, { runs: [{ icon: "5" }] }], "https://elsewhere.example/{vnum}.png", "https://images.verzum.to/");
   ok(l.length === 1, JSON.stringify(l));
+  for (const none of ["", undefined]) ok(cleanLines([{ runs: [{ icon: "5" }] }], "https://images.verzum.to/item/{vnum}.png", none).length === 0, "picture kept without an images address: " + none);
 });
 check("names translate from the map they are given", () => {
   ok(translateName({ Clam: "Amêijoa" }, "Clam") === "Amêijoa" && translateName(undefined, "Clam") === "Clam" && translateName({ Clam: "Amêijoa" }, "Clam (PvP)") === "Amêijoa (PvP)", "names");

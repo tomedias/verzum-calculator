@@ -34,6 +34,8 @@ export default function WikiTip() {
     const close = () => { cur.current = null; setOpen(null); };
     const show = (el, at) => {
       if (cur.current === el) return;
+      const { wiki } = useApp.getState().data.site;
+      if (!wiki || wiki.tips !== true) return;   // the site has no wiki tooltips
       const vnum = +el.dataset.tip;
       if (!vnum) return;
       cur.current = el;

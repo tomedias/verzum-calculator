@@ -22,7 +22,7 @@ export default function Backup() {
   const download = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([JSON.stringify(current(), null, 1)], { type: "application/json" }));
-    a.download = "verzum-calculator-settings-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.download = useApp.getState().data.site.name.toLowerCase() + "-calculator-settings-" + new Date().toISOString().slice(0, 10) + ".json";
     document.body.appendChild(a); a.click(); a.remove();
     say("bk.msg.downloaded");
   };
