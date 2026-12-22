@@ -105,6 +105,8 @@ await checkAsync("the same number is fetched once; a failure is tried again", as
   ok(calls === 1 && a === b && a.name === "X" && a.lines.length === 1 && a.icon === IMAGES + "item/1.png", "cached " + calls);
   await fetchTip(1, "pt", IMAGES, good);
   ok(calls === 2, "other language " + calls);
+  const other = await fetchTip(1, "en", "https://elsewhere.example/", good);
+  ok(calls === 3 && other.icon === "", "another pictures address " + calls);
   let bad = 0;
   const fail = () => { bad++; return Promise.reject(new Error("offline")); };
   ok((await fetchTip(2, "en", IMAGES, fail)) === null, "failure gives null");

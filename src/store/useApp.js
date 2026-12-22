@@ -2,38 +2,32 @@
 // and change it by calling the actions below.
 import { create } from "zustand";
 import { clone, defaultSettings, mergeSettings } from "./settings.js";
-import { baseData } from "./rows.js";
+import { baseData, missingRows } from "./rows.js";
 import { languagesOf } from "../lib/site.js";
-import { builtInRows } from "../data/asRows.js";
-import { applyShared, makePublished, toDbItem, GAYA_ROW } from "./shared.js";
+import { applyShared, makePublished, GAYA_ROW } from "./shared.js";
+import { readCopy, writeCopy } from "../lib/copy.js";
 import { DB_ON, authCall, dbGet, dbGetAll, dbUpsert, dbDelete, dbRpc, dbIsEditor, dbIsAdmin } from "../lib/supabase.js";
 
 const KEY = "vz-calc-v1", SESSION_KEY = "vz-db-session", LANG_KEY = "vz-lang";
 const read = key => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } };
 
-// The built-in files feed the page until the database answers. This way of naming the pictures works in Vite and in
-// the checks, which run without a bundler.
-const data0 = baseData(builtInRows({
-  logo: new URL("../assets/logo.svg", import.meta.url).href,
-  sheet: new URL("../assets/sprite.png", import.meta.url).href,
-}));
+const LANGS = ["en", "pt"];   // the languages the code has texts for (see i18n/)
 
-// The language picked before, or the browser's language the first time; only one the site offers.
+// The language picked before, or the browser's language the first time. Which ones the site offers is only known once
+// there is data: see adopt.
 function firstLanguage() {
-  const offered = languagesOf(data0.site, ["en", "pt"]);
   let saved = null;
   try { saved = localStorage.getItem(LANG_KEY); } catch (e) {}
-  if (offered.includes(saved)) return saved;
-  const browser = (navigator.language || "").toLowerCase().startsWith("pt") ? "pt" : "en";
-  return offered.includes(browser) ? browser : offered[0];
+  if (LANGS.includes(saved)) return saved;
+  return (navigator.language || "").toLowerCase().startsWith("pt") ? "pt" : "en";
 }
 
 export const useApp = create((set, get) => {
   // ----- small helpers
   const patchDb = p => set(s => ({ db: { ...s.db, ...p } }));
   // A message for the user, kept as a key from the i18n files so it follows the language. `where` says where it
-  // is shown: "acct" next to the sign-in at the top right, "prices" on the Prices tab, "bar" in the database strip.
-  const note = (key, vars, bad, where) => patchDb({ note: { key, vars, bad: !!bad, where: where || "bar" } });
+  // is shown: "acct" next to the sign-in at the top right, "prices" on the Prices tab.
+  const note = (key, vars, bad, where) => patchDb({ note: { key, vars, bad: !!bad, where } });
   const shared = () => DB_ON && get().db.status === "ok";
   // Every change stays in this browser. Only prices can be sent to the database, by an editor (Prices tab).
   const canSave = () => shared() && get().db.editor;
@@ -52,19 +46,46 @@ export const useApp = create((set, get) => {
     try { return setSession(await authCall("refresh_token", { refresh_token: s.refresh_token })); }
     catch (e) { return setSession(null); }
   }
-  async function upsert(table, rows, key, keepExisting) {
-    return dbUpsert(table, rows, key, await freshSession(), keepExisting);
+  async function upsert(table, rows, key) {
+    return dbUpsert(table, rows, key, await freshSession());
   }
-  // After a rule change: it is kept in this browser only, so the database's rules no longer replace it.
-  function markConfigLocal() {
-    if (shared()) get().update(s => { s.localCfg = true; });
+  // Shows the rows when they are good enough. Returns what is missing: an empty list when they are on the page, and
+  // "data" for rows that are all there but broken inside.
+  function tryAdopt(rows, stamps) {
+    try {
+      const missing = missingRows(rows);
+      if (!missing.length) get().adopt(rows, stamps);
+      return missing;
+    } catch (e) {
+      return ["data"];
+    }
+  }
+  // The copy being read by start(), which never rejects. A failed load waits for it before giving up.
+  let copyRead = Promise.resolve();
+  async function readTheCopy() {
+    const copy = await readCopy();
+    // the database may have answered first, and its rows are newer
+    if (!copy || copy.v !== 1 || get().boot !== "starting") return;
+    const { prices, settings, items, pity } = copy;
+    if (!tryAdopt({ prices, settings, items, pity }).length) patchDb({ dataAt: copy.at });
+  }
+  // A load that gave nothing usable: a page with data stays as it is, one without says why.
+  async function loadFailed(boot, missing) {
+    await copyRead;
+    set(s => ({ ...(s.boot === "ready" ? {} : { boot, missing }), db: { ...s.db, status: "error" } }));
   }
 
   return {
-    data: data0,                                                        // items, materials, pet and passive data
-    published: null,   // what the database holds, as the Admin tab edits it (see makePublished); null until loaded
-    settings: mergeSettings(defaultSettings(data0), read(KEY), data0),  // everything the user can change
-    db: { on: DB_ON, status: DB_ON ? "loading" : "off", empty: false, editor: false, admin: false, saving: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
+    // "starting", "ready" (there is data to show), "unreachable" (no database and no copy) or "notSetUp" (the database
+    // lacks what `missing` lists). Until it is "ready", data and settings are null and only StartScreen is shown.
+    boot: "starting",
+    missing: [],
+    rows: null,        // the database rows on screen, as last loaded or read from the copy
+    data: null,        // items, materials, pet and passive data
+    published: null,   // what the database holds, as the Admin tab edits it (see makePublished); null until there is data
+    settings: null,    // everything the user can change
+    // dataAt: when the data on screen was read from the database (the copy's time when it came from there)
+    db: { on: DB_ON, status: DB_ON ? "loading" : "off", dataAt: null, editor: false, admin: false, saving: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
     lang: firstLanguage(),
     // the last 30 days of shared price changes (vz_price_history), fetched when a tab with prices first opens.
     // status: "idle" (not asked yet), "loading", "ok" or "error" (no table yet or no connection: no trend lines)
@@ -73,6 +94,28 @@ export const useApp = create((set, get) => {
     setLang(lang) {
       try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
       set({ lang });
+    },
+
+    // ----- starting
+    // Puts database rows on the page. The user's settings are the ones in use, or on the first call the saved ones.
+    // Throws, changing nothing, when the rows are broken inside. stamps: see applyShared.
+    adopt(rows, stamps = []) {
+      const now = get(), base = baseData(rows);
+      const mine = now.boot === "ready" ? now.settings : mergeSettings(defaultSettings(base), read(KEY), base);
+      const { settings, data } = applyShared(mine, base, rows.prices, rows.settings, rows.items, rows.pity, stamps);
+      const offered = languagesOf(data.site, LANGS);
+      set({
+        settings, data, rows, published: makePublished(rows.settings, rows.items, rows.pity, data), boot: "ready", missing: [],
+        lang: offered.includes(now.lang) ? now.lang : offered[0],
+      });
+    },
+    // Called when the page opens, and by "Try again" on the start screen. The copy and the database are asked at the
+    // same time: whichever answers first shows the page, and the database's answer always wins.
+    async start() {
+      if (!DB_ON) { set({ boot: "notSetUp", missing: ["database"] }); return; }
+      if (get().boot !== "ready") set({ boot: "starting", missing: [] });
+      copyRead = readTheCopy();
+      await Promise.all([copyRead, get().loadShared()]);
     },
 
     // ----- settings
@@ -94,15 +137,16 @@ export const useApp = create((set, get) => {
       });
     },
     setPrice(name, value) {
-      const isShared = shared();
       get().update(s => {
         if (name === "Gaya") s.gaya = value; else s.prices[name] = value;
-        if (isShared) s.over[name] = value;
+        s.over[name] = value;   // also while the database is away: the copy's price must not replace it on a reload
       });
     },
     setRule(key, value) {
-      get().update(s => { if (key === "thr") s.thr = value; else s.rules[key] = value; });
-      markConfigLocal();
+      get().update(s => {
+        if (key === "thr") s.thr = value; else s.rules[key] = value;
+        s.localCfg = true;   // kept in this browser only, so the database's rules no longer replace it
+      });
     },
     // Used by "Save and restore". Returns false when the object holds no settings.
     loadSettings(obj) {
@@ -143,6 +187,7 @@ export const useApp = create((set, get) => {
     async loadShared() {
       if (!DB_ON) return;
       patchDb({ status: "loading" });
+      let rows, stamps, editor, admin;
       try {
         const session = await freshSession();
         const [prices, settings, items, pity] = await Promise.all([
@@ -156,16 +201,19 @@ export const useApp = create((set, get) => {
           // this table only exists once supabase-admin-pity.sql has been run: until then there are simply no numbers
           dbGetAll("vz_pity?select=item,level,fails&order=item,level", session).catch(() => []),
         ]);
-        const editor = session ? await dbIsEditor(session) : false;
-        const admin = editor ? await dbIsAdmin(session) : false;
+        rows = { prices, settings, items, pity };
+        editor = session ? await dbIsEditor(session) : false;
+        admin = editor ? await dbIsAdmin(session) : false;
         // who saved each price: editors only, and only once supabase-price-freshness.sql has been run
-        const stamps = editor ? await dbRpc("vz_price_stamps", session).catch(() => []) : [];
-        const now = get();
-        const next = applyShared(now.settings, now.data, prices, settings, items, pity, Array.isArray(stamps) ? stamps : []);
-        set({ ...next, published: makePublished(settings, items, pity, next.data), db: { ...now.db, status: "ok", editor, admin, empty: !items.length || !prices.length || !settings.length } });
+        stamps = editor ? await dbRpc("vz_price_stamps", session).catch(() => []) : [];
       } catch (e) {
-        patchDb({ status: "error" });
+        return loadFailed("unreachable", []);
       }
+      const missing = tryAdopt(rows, Array.isArray(stamps) ? stamps : []);
+      if (missing.length) return loadFailed("notSetUp", missing);
+      const at = new Date().toISOString();
+      patchDb({ status: "ok", dataAt: at, editor, admin });
+      writeCopy({ v: 1, at, ...rows });   // for the next visit; the page does not wait for it
     },
     // The price history, once per visit (or again with force, after a save). Never part of loadShared, so the
     // rest of the page does not wait for it.
@@ -214,30 +262,11 @@ export const useApp = create((set, get) => {
       patchDb({ note: null });
       return get().loadShared();
     },
-    // First-time fill: copies what this page currently shows into the database. Rows already there are kept.
-    async seedShared() {
-      if (get().db.seeding || !canSave() || !get().db.admin) return;
-      patchDb({ seeding: true, note: { key: "db.note.copying", bad: false } });
-      try {
-        const { settings: s, data } = get();
-        const prices = [{ name: GAYA_ROW, price: +s.gaya || 0 }].concat(data.allm.map(n => ({ name: n, price: +s.prices[n] || 0 })));
-        await upsert("vz_prices", prices, "name", true);
-        await upsert("vz_settings", [{ key: "rules", value: { rules: s.rules, thr: s.thr } }, { key: "recipes", value: s.recipes }, { key: "extra", value: data.extra }], "key", true);
-        await upsert("vz_items", data.items.map((it, i) => ({ name: it.n, sort: i * 10, data: toDbItem(it, data.allm) })), "name", true);
-        get().update(x => { x.over = {}; x.localCfg = false; });
-        patchDb({ seeding: false });
-        await get().loadShared();
-        note("db.note.filled", { items: get().data.items.length, prices: get().data.allm.length + 1 });
-      } catch (e) {
-        patchDb({ seeding: false });
-        note("db.note.fillFailed", { error: e.message }, true);
-      }
-    },
   };
 });
 
 // Keep the settings in this browser, so they are still there next time.
 useApp.subscribe((state, before) => {
-  if (state.settings === before.settings) return;
+  if (!state.settings || state.settings === before.settings) return;
   try { localStorage.setItem(KEY, JSON.stringify(state.settings)); } catch (e) {}
 });

@@ -3,6 +3,7 @@ import { useApp } from "./store/useApp.js";
 import Header from "./components/Header.jsx";
 import Atmosphere from "./components/Atmosphere.jsx";
 import DbBar from "./components/DbBar.jsx";
+import StartScreen from "./components/StartScreen.jsx";
 import WikiTip from "./components/WikiTip.jsx";
 import Calculator from "./tabs/calculator/Calculator.jsx";
 import Unlucky from "./tabs/unlucky/Unlucky.jsx";
@@ -23,10 +24,26 @@ const VIEWS = { calculator: Calculator, unlucky: Unlucky, pet: Pet, mount: Mount
 const hashNow = () => location.hash.slice(1);
 
 export default function App() {
-  const t = useT();
   const lang = useApp(s => s.lang);
+  const ready = useApp(s => s.boot === "ready");
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+
+  // Get the data once, when the page opens: from the copy in this browser and from the database.
+  useEffect(() => { useApp.getState().start(); }, []);
+
+  return (
+    <>
+      <Atmosphere />
+      {ready ? <Page /> : <StartScreen />}
+    </>
+  );
+}
+
+// Everything that needs data: nothing in here is rendered before there is some.
+function Page() {
+  const t = useT();
   const name = useApp(s => s.data.site.name);
-  useEffect(() => { document.documentElement.lang = lang; document.title = name + ": " + t("app.title"); }, [lang, t, name]);
+  useEffect(() => { document.title = name + ": " + t("app.title"); }, [t, name]);
 
   // The icon sheet every icon is cut from (.ico i in styles.css), set before the first paint.
   const sheet = safeAddress(useApp(s => s.data.icons.sheet));
@@ -46,13 +63,9 @@ export default function App() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  // Fetch the shared data once, when the page opens.
-  useEffect(() => { useApp.getState().loadShared(); }, []);
-
   const View = VIEWS[tab];
   return (
     <>
-      <Atmosphere />
       <Header tab={tab} tabs={tabs} />
       <DbBar />
       <main className="view on" id={"view-" + tab}>

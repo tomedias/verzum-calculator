@@ -16,10 +16,10 @@ export function translate(lang, key, vars, fallback) {
 }
 
 // In a component: const t = useT();  then  t("calc.plan")  or  t("calc.metaLevel", { lv: 75 }).
-// Any text may also use {site}, the server's name from the data.
+// Any text may also use {site}, the server's name from the data (empty on the start screen, before there is any).
 export function useT() {
   const lang = useApp(s => s.lang);
-  const site = useApp(s => s.data.site.name);
+  const site = useApp(s => (s.data ? s.data.site.name : ""));
   return useCallback((key, vars, fallback) => translate(lang, key, { site, ...vars }, fallback), [lang, site]);
 }
 

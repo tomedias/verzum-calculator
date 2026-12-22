@@ -2,13 +2,13 @@ import { useApp } from "../store/useApp.js";
 import { ageOf, isStale, stalePrices, ago } from "../lib/freshness.js";
 import { useT } from "../i18n/index.jsx";
 
-const PRICES_AS_OF = "2026-12-16";   // when the built-in prices were taken from the game
-
 // How old the shared prices are, shown on the Prices tab and next to the totals. Nothing is shown unless the
-// shared prices loaded: built-in prices have no date (the Prices tab says so once, with BuiltInNote).
+// shared prices loaded: without them the Prices tab says once from when this browser's copy is (PricesAgeSummary).
 
 const shared = s => s.db.on && s.db.status === "ok";
 const when = (at, lang) => new Date(at).toLocaleString(lang === "pt" ? "pt-PT" : "en-GB", { dateStyle: "medium", timeStyle: "short" });
+// The day the data on screen was read from the database, for "the copy this browser saved on …".
+export const copyDate = (at, lang) => new Date(at).toLocaleDateString(lang === "pt" ? "pt-PT" : "en-GB", { dateStyle: "long" });
 
 // The line under a price on the Prices tab: "updated 3 days ago", coloured by age. Editors also get a
 // "Still right" button on an old or unchecked price: it keeps the price as it is but marks it to be saved again,
@@ -67,18 +67,14 @@ export function StaleNote({ names, style }) {
   );
 }
 
-// Above the price grid: how many prices may be out of date, or, without the shared prices, how old the built-in ones are.
+// Above the price grid: how many prices may be out of date, or, without the shared prices, from when the copy is.
 export function PricesAgeSummary({ names }) {
   const t = useT();
   const lang = useApp(s => s.lang);
   const db = useApp(s => s.db);
   const data = useApp(s => s.data);
   const settings = useApp(s => s.settings);
-  if (!db.on || db.status === "error") {
-    const d = Date.parse(PRICES_AS_OF);
-    const date = Number.isFinite(d) ? new Date(d).toLocaleDateString(lang === "pt" ? "pt-PT" : "en-GB", { dateStyle: "long" }) : "";
-    return <p className="stale-note">{date ? t("prices.age.builtIn", { date }) : t("prices.age.builtInNoDate")}</p>;
-  }
+  if (db.status === "error") return <p className="stale-note">{t("prices.age.copy", { date: copyDate(db.dataAt, lang) })}</p>;
   if (db.status !== "ok") return null;
   const count = stalePrices(names, data, settings).length;
   if (!count) return null;

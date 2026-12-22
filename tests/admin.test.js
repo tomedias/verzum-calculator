@@ -4,6 +4,8 @@
 import { useApp } from "../src/store/useApp.js";
 import { useAdmin, countChanges, diffList } from "../src/store/admin.js";
 import { makePublished } from "../src/store/shared.js";
+import { clearCopy } from "../src/lib/copy.js";
+import { rows, answerFor } from "./fixture.js";
 
 const results = [];
 const calls = [];
@@ -14,7 +16,7 @@ globalThis.fetch = async (url, opts = {}) => {
   if (failTable && method !== "GET" && u.includes("/rest/v1/" + failTable)) return new Response('{"message":"no"}', { status: 403, headers: { "Content-Type": "application/json" } });
   if (method === "DELETE") return new Response("[{}]", { status: 200, headers: { "Content-Type": "application/json" } });
   if (u.includes("/rpc/")) return new Response("true", { status: 200, headers: { "Content-Type": "application/json" } });
-  return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(answerFor(u)), { status: 200, headers: { "Content-Type": "application/json" } });
 };
 const writes = () => calls.filter(c => c.method !== "GET" && !c.url.includes("/rpc/"));
 const tables = () => writes().map(c => c.method + " " + c.url.split("/rest/v1/")[1].split("?")[0]);
@@ -24,6 +26,7 @@ const check = async (name, fn) => {
 };
 
 const session = { access_token: "x", refresh_token: "y", expires_at: Date.now() + 3600000, email: "admin@example.com" };
+useApp.getState().adopt(rows);   // the store starts empty
 const A = () => useAdmin.getState();
 const item = () => useApp.getState().data.items[0].n;
 function reset(admin = true) {
@@ -32,7 +35,7 @@ function reset(admin = true) {
   const { data } = useApp.getState();
   useApp.setState(s => ({
     published: makePublished([], [], [{ item: data.items[0].n, level: 6, fails: 3 }], data),
-    db: { ...s.db, on: true, status: "ok", empty: false, session, editor: admin, admin, saving: false, note: null },
+    db: { ...s.db, on: true, status: "ok", session, editor: admin, admin, saving: false, note: null },
   }));
   useAdmin.setState({ draft: { items: {}, pity: {} }, past: [], future: [], publishing: false, note: null });
 }
@@ -128,6 +131,8 @@ await check("discard empties the draft and can be undone", async () => {
   A().undo();
   ok(A().draft.pity[item()][1] === 5, "undo of discard failed");
 });
+
+await clearCopy();   // loading the shared data saved one
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;
 document.title = failed ? failed + " FAILED" : "all " + results.length + " passed";

@@ -7,3 +7,12 @@ const res = await fetch(new URL("./fixtures/verzum.json", import.meta.url));
 export const rows = fromServerFile(await res.json());
 export const data = baseData(rows);
 export const fresh = () => defaultSettings(baseData(rows));   // the settings of a first visit
+
+// What the database answers for an address: the rows of its table, a page at a time as dbGetAll asks for them, and
+// nothing for anything else. For the checks that replace fetch.
+export function answerFor(url, from = rows) {
+  const table = /\/rest\/v1\/vz_(prices|settings|items|pity)\?/.exec(url);
+  if (!table) return [];
+  const q = new URL(url).searchParams, offset = +q.get("offset") || 0;
+  return from[table[1]].slice(offset, offset + (+q.get("limit") || Infinity));
+}

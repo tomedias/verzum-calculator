@@ -42,6 +42,11 @@ a{color:var(--gold)}
 
 .view{display:none;padding:16px 20px 40px}
 .view.on{display:block}
+/* the start screen, before there is data */
+.start{padding-top:22vh;text-align:center;font-size:18px}
+.start p{max-width:52ch;margin:0 auto 16px}
+.start-wait{animation:start-in .3s .3s both}
+@keyframes start-in{from{opacity:0}to{opacity:1}}
 .calc{display:grid;grid-template-columns:290px minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:860px){.calc{grid-template-columns:1fr}}
 .card{background:var(--glass);-webkit-backdrop-filter:blur(11px) saturate(1.15);backdrop-filter:blur(11px) saturate(1.15);border:1px solid var(--line);border-radius:3px}

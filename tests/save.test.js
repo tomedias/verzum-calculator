@@ -1,13 +1,15 @@
 // Checks that only prices reach the shared database, and only when an editor presses "Save prices to database". See save.html for how to run them.
 // fetch is replaced, so these never talk to the real database.
 import { useApp } from "../src/store/useApp.js";
+import { clearCopy } from "../src/lib/copy.js";
+import { rows, answerFor } from "./fixture.js";
 
 const results = [];
 const calls = [];
 globalThis.fetch = async (url, opts = {}) => {
   calls.push({ url: String(url), method: opts.method || "GET", body: opts.body });
   if (failNext && (opts.method || "GET") !== "GET") { failNext = false; return new Response('{"message":"no"}', { status: 403, headers: { "Content-Type": "application/json" } }); }
-  return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+  return new Response(JSON.stringify(answerFor(String(url))), { status: 200, headers: { "Content-Type": "application/json" } });
 };
 // a POST to /rpc/ only asks a question (is this user an editor?), so it is not a write
 const writes = () => calls.filter(c => c.method !== "GET" && !c.url.includes("/rest/v1/rpc/"));
@@ -24,8 +26,9 @@ const S = () => useApp.getState();
 function reset(db) {
   calls.length = 0;
   S().resetSettings();
-  useApp.setState(s => ({ db: { ...s.db, on: true, status: "ok", empty: false, session, editor: false, saving: false, note: null, ...db } }));
+  useApp.setState(s => ({ db: { ...s.db, on: true, status: "ok", session, editor: false, saving: false, note: null, ...db } }));
 }
+S().adopt(rows);   // the store starts empty
 const anyPrice = () => S().data.allm[0];
 
 await check("an editor's price change stays in this browser until saved", async () => {
@@ -91,11 +94,15 @@ await check("reset drops the local prices and writes nothing", async () => {
   ok(Object.keys(S().settings.over).length === 0, "local prices kept");
 });
 
-await check("someone who is not an editor cannot fill the database", async () => {
-  reset({ editor: false, empty: true });
-  await S().seedShared();
-  ok(writes().length === 0, "database was written");
+await check("opening the page and loading the shared data write nothing, even for an editor", async () => {
+  reset({ editor: true });
+  await S().start();
+  await S().loadShared();
+  ok(S().db.status === "ok" && calls.length > 0, "not loaded");
+  ok(writes().length === 0, "database was written: " + tables());
 });
+
+await clearCopy();   // loading the shared data saved one
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;
 document.title = failed ? failed + " FAILED" : "all " + results.length + " passed";

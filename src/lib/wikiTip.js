@@ -22,11 +22,11 @@ function lowerOf(vnums) {
 export const tipUrl = (vnum, lang) =>
   DB.url ? DB.url.replace(/\/$/, "") + "/functions/v1/wiki-tip?vnum=" + encodeURIComponent(vnum) + "&lang=" + (lang === "pt" ? "pt" : "en") : "";
 
-// One fetch per number and language; a failed one is forgotten so the next hover tries again.
+// One fetch per number, language and pictures address; a failed one is forgotten so the next hover tries again.
 // images: where the wiki's pictures are; one from anywhere else is not shown.
 const cache = new Map();
 export function fetchTip(vnum, lang, images, get = url => fetch(url).then(r => (r.ok ? r.json() : null))) {
-  const key = vnum + ":" + lang;
+  const key = vnum + ":" + lang + ":" + (images || "");
   if (cache.has(key)) return cache.get(key);
   const url = tipUrl(vnum, lang);
   const p = (url ? get(url) : Promise.resolve(null))

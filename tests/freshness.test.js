@@ -2,6 +2,8 @@
 // reach editors. See freshness.html for how to run them. fetch is replaced, so these never talk to the real database.
 import { ageOf, stalePrices, ago, priceAgeFrom, freshnessFrom, FRESHNESS } from "../src/lib/freshness.js";
 import { useApp } from "../src/store/useApp.js";
+import { clearCopy } from "../src/lib/copy.js";
+import { rows, answerFor } from "./fixture.js";
 import { GAYA_ROW } from "../src/store/shared.js";
 import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
@@ -102,10 +104,11 @@ globalThis.fetch = async (url, opts = {}) => {
     return json([row]);
   }
   if (opt.down) return json({ message: "down" }, 500);
-  return json([]);
+  return json(answerFor(url));
 };
 const session = { access_token: "x", refresh_token: "y", expires_at: Date.now() + 3600000, email: "ed@example.com" };
 const S = () => useApp.getState();
+S().adopt(rows);   // the store starts empty
 async function load(o) {
   opt = o; calls.length = 0;
   S().resetSettings();
@@ -149,6 +152,8 @@ await check("when the database cannot be reached, the page says so and flags not
   ok(S().db.status === "error", "status " + S().db.status);
   ok(Object.keys(S().data.priceAge).length === 0, "dates appeared");
 });
+
+await clearCopy();   // loading the shared data saved one
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;
 document.title = failed ? failed + " FAILED" : "all " + results.length + " passed";

@@ -2,6 +2,8 @@
 // See history.html for how to run them. fetch is replaced, so these never talk to the real database.
 import { groupRows, trendSeries, trendSummary, placePoints, stepPath, niceTicks, DAYS } from "../src/lib/history.js";
 import { useApp } from "../src/store/useApp.js";
+import { clearCopy } from "../src/lib/copy.js";
+import { rows, answerFor } from "./fixture.js";
 
 const results = [];
 const ok = (cond, what) => { if (!cond) throw new Error(what); };
@@ -75,27 +77,30 @@ await check("price labels are round and cover the range", () => {
 // ----- the store
 
 const calls = [];
-let answer = () => new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+const tables = url => json(answerFor(url));   // the shared data, and no rows for anything else
+let answer = tables;
 globalThis.fetch = async (url, opts = {}) => { calls.push({ url: String(url), method: opts.method || "GET" }); return answer(String(url), opts); };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const S = () => useApp.getState();
+S().adopt(rows);   // the store starts empty
 const session = { access_token: "x", refresh_token: "y", expires_at: Date.now() + 3600000, email: "a@example.com" };
 const historyCalls = () => calls.filter(c => c.url.includes("vz_price_history"));
 function reset(db) {
   calls.length = 0;
-  answer = () => json([]);
+  answer = tables;
   useApp.setState(s => ({ history: { status: "idle", rows: [] }, db: { ...s.db, on: true, status: "ok", session, editor: false, admin: false, saving: false, note: null, ...db } }));
 }
 
 await check("loading the shared data does not ask for the history", async () => {
   reset();
   await S().loadShared();
+  ok(S().db.status === "ok", "not loaded: " + S().db.status);
   ok(historyCalls().length === 0, "history asked: " + JSON.stringify(historyCalls()));
 });
 
 await check("the history is asked for once per visit, and again only when forced", async () => {
   reset();
-  answer = url => (url.includes("vz_price_history") ? json([rec(1, "A", 2, 1, 1)]) : json([]));
+  answer = url => (url.includes("vz_price_history") ? json([rec(1, "A", 2, 1, 1)]) : tables(url));
   await S().loadHistory();
   await S().loadHistory();
   ok(historyCalls().length === 1, "asked " + historyCalls().length + " times");
@@ -114,7 +119,7 @@ await check("nothing is asked when the shared data is not loaded", async () => {
 await check("a missing history table leaves prices alone and only hides the trend lines", async () => {
   reset();
   const before = JSON.stringify(S().settings.prices);
-  answer = url => (url.includes("vz_price_history") ? json({ message: "not found" }, 404) : json([]));
+  answer = url => (url.includes("vz_price_history") ? json({ message: "not found" }, 404) : tables(url));
   await S().loadHistory();
   ok(S().history.status === "error" && S().history.rows.length === 0, S().history.status);
   ok(JSON.stringify(S().settings.prices) === before, "prices changed");
@@ -150,6 +155,8 @@ await check("a removal the database refused is reported as not removed", async (
   ok(await S().removeHistory(7) === false, "reported as removed");
   ok(S().history.rows.length === 1, "dropped from the list");
 });
+
+await clearCopy();   // loading the shared data saved one
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;
 document.title = failed ? failed + " FAILED" : "all " + results.length + " passed";
