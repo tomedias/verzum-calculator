@@ -1,5 +1,8 @@
 // Checks for the server file (a whole server's rows as one JSON file). No test library: see index.html for how to run them.
-import { toServerFile, fromServerFile, serverFileName } from "../src/lib/serverFile.js";
+import { toServerFile, fromServerFile, serverFileName, serverDownload } from "../src/lib/serverFile.js";
+import { missingRows, baseData } from "../src/store/rows.js";
+import en from "../src/i18n/en.js";
+import pt from "../src/i18n/pt.js";
 import { rows } from "./fixture.js";
 
 const results = [];
@@ -20,6 +23,16 @@ check("the fixture is a server file holding the moved rows", () => {
   ok(rows.items.length >= 151 && rows.pity.length > 1000, rows.items.length + " items, " + rows.pity.length + " numbers");
   for (const k of ["site","scrolls","materials","icons","names","vnums","damage","damageRecipes","rules","recipes","extra"]) ok(rows.settings.some(r => r.key === k), k);
   ok(!JSON.stringify(rows).includes("updated_by"), "no editor emails");
+});
+check("a downloaded server builds the same page data as the rows it came from", () => {
+  const back = fromServerFile(JSON.parse(JSON.stringify(toServerFile(rows, "Verzum"))));
+  ok(missingRows(back).length === 0 && JSON.stringify(baseData(back).allm) === JSON.stringify(baseData(rows).allm), "differs");
+  ok(en["adm.download"] && pt["adm.download"] && en["adm.downloadFailed"] && pt["adm.downloadFailed"], "text");
+});
+check("the download is the server file, named after the site and the day", () => {
+  const d = serverDownload(rows, "Verzum", new Date("2026-12-22T10:00:00Z"));
+  ok(d.name === "verzum-server-2026-12-22.json", d.name);
+  ok(JSON.stringify(fromServerFile(JSON.parse(d.text))) === JSON.stringify(rows), "rows");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

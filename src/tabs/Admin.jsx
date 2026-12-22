@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../store/useApp.js";
 import { useAdmin, countChanges, diffList } from "../store/admin.js";
 import { full } from "../lib/format.js";
+import { serverDownload } from "../lib/serverFile.js";
 import { useT, useName } from "../i18n/index.jsx";
 import { ScrollRecipes, CraftedRecipes } from "./admin/Recipes.jsx";
 import AdminRules from "./admin/Rules.jsx";
@@ -151,6 +152,8 @@ export default function Admin() {
   const [sec, setSec] = useState("recipes");
   const [review, setReview] = useState(false);
   const [armed, setArmed] = useState(false);
+  const [saving, setSaving] = useState(false);       // "Download this server" is at work
+  const [saveFailed, setSaveFailed] = useState(false);
   const { undo, redo, discardAll, clearNote } = useAdmin.getState();
   const data = useApp(s => s.data);
 
@@ -184,7 +187,26 @@ export default function Admin() {
     return [...set].sort((a, b) => a.localeCompare(b));
   }, [data.allm, published]);
 
-  if (!db.on || db.status === "loading" || (db.admin && !published)) return <p className="mute">{t("db.loading")}</p>;
+  // The database is the only full copy of the game data, so an admin can save it all to a file. It is read again
+  // first, and nothing is saved unless all of it arrived: a file without the guarantee numbers would look complete.
+  const download = async () => {
+    setSaving(true);
+    setSaveFailed(false);
+    await useApp.getState().loadShared();
+    const { db, rows, data } = useApp.getState();
+    if (db.status === "ok" && !db.noPity) {
+      const file = serverDownload(rows, data.site.name);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([file.text], { type: "application/json" }));
+      a.download = file.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(a.href);
+    } else setSaveFailed(true);
+    setSaving(false);
+  };
+
+  // the reload a download starts must not swap the tab for "loading": that would drop what is open in it
+  if (!db.on || (db.status === "loading" && !saving) || (db.admin && !published)) return <p className="mute">{t("db.loading")}</p>;
   if (!db.admin) return <div className="adm-locked"><h2>{t("adm.title")}</h2><p className="mute">{t("adm.locked")}</p></div>;
 
   const count = countChanges(draft);
@@ -198,11 +220,14 @@ export default function Admin() {
         <button type="button" className="adm-iconbtn" disabled={!past} title={t("adm.undo") + " (Ctrl+Z)"} aria-label={t("adm.undo")} onClick={undo}>↶</button>
         <button type="button" className="adm-iconbtn" disabled={!future} title={t("adm.redo") + " (Ctrl+Y)"} aria-label={t("adm.redo")} onClick={redo}>↷</button>
         {note && <span className="adm-note" style={{ color: note.bad ? "var(--bad)" : note.key === "adm.note.publishing" ? "var(--mute)" : "var(--good)" }} onClick={clearNote}>{t(note.key, note.vars)}</span>}
+        {saveFailed && <span role="alert" style={{ color: "var(--bad)", fontSize: 14 }}>{t("adm.downloadFailed")}</span>}
         <span className="adm-bar-end">
+          <button type="button" className="btn adm-ghost" id="adm-download" disabled={saving} onClick={download}>{t("adm.download")}</button>
           <button type="button" className="btn adm-ghost" disabled={!count} onClick={() => { if (armed) { discardAll(); setArmed(false); } else setArmed(true); }}>{armed ? t("adm.discardSure") : t("adm.discard")}</button>
           <button type="button" className="btn adm-publish" id="adm-review" disabled={!count} onClick={() => setReview(true)}>{t("adm.review")} <kbd>Ctrl+S</kbd></button>
         </span>
       </div>
+      <p className="mute" style={{ margin: "-8px 0 14px", fontSize: 13 }}>{t("adm.downloadHelp")}</p>
       <div className="adm-body">
         <nav className="adm-nav" aria-label={t("adm.sections")}>
           {SECTIONS.map((s, i) => (

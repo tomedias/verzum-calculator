@@ -227,6 +227,12 @@ await check("a load without the guarantee numbers leaves the saved copy as it is
   ok(S().db.status === "ok", S().db.status);
   const c = await readCopy(); ok(c.pity.length === rows.pity.length && c.at === before.at, "copy now has " + c.pity.length);
 });
+await check("a load without guarantee numbers says so", async () => {
+  failTable("vz_pity"); await S().start();
+  ok(S().db.status === "ok" && S().db.noPity === true, "after a load without them: " + S().db.noPity);
+  failTable(null); await S().loadShared();
+  ok(S().db.status === "ok" && S().db.noPity === false, "after a normal load: " + S().db.noPity);
+});
 await check("a price and a rule changed without the database survive a reload without it, and its return", async () => {
   await writeCopy({ v: 1, at: OLD, ...rows }); fail(true); await S().start();
   const m = S().data.allm[0]; S().setPrice(m, 4242); S().setRule("warMax", 7);

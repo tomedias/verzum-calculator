@@ -95,7 +95,8 @@ export const useApp = create((set, get) => {
     published: null,   // what the database holds, as the Admin tab edits it (see makePublished); null until there is data
     settings: null,    // everything the user can change
     // dataAt: when the data on screen was read from the database (the copy's time when it came from there)
-    db: { on: DB_ON, status: DB_ON ? "loading" : "off", dataAt: null, editor: false, admin: false, saving: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
+    // noPity: the last good load could not read the guarantee numbers
+    db: { on: DB_ON, status: DB_ON ? "loading" : "off", dataAt: null, noPity: false, editor: false, admin: false, saving: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
     lang: wanted,
     // the last 30 days of shared price changes (vz_price_history), fetched when a tab with prices first opens.
     // status: "idle" (not asked yet), "loading", "ok" or "error" (no table yet or no connection: no trend lines)
@@ -225,7 +226,7 @@ export const useApp = create((set, get) => {
       const missing = tryAdopt("database", rows, Array.isArray(stamps) ? stamps : []);
       if (missing.length) return loadFailed("notSetUp", missing);
       const at = new Date().toISOString();
-      patchDb({ status: "ok", dataAt: at, editor, admin });
+      patchDb({ status: "ok", dataAt: at, noPity, editor, admin });
       // for the next visit; the page does not wait for it. Without the guarantee numbers an earlier copy is the better one.
       if (!noPity) writeCopy({ v: 1, at, ...rows });
     },

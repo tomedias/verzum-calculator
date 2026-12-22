@@ -20,3 +20,8 @@ export function serverFileName(siteName, now) {
   const slug = siteName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return `${slug}-server-${now.toISOString().slice(0, 10)}.json`;
 }
+
+// What "Download this server" saves: { name, text }.
+export function serverDownload(rows, siteName, now = new Date()) {
+  return { name: serverFileName(siteName, now), text: JSON.stringify(toServerFile(rows, siteName, now)) };
+}
