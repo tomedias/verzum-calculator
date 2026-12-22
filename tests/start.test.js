@@ -11,18 +11,20 @@ import pt from "../src/i18n/pt.js";
 const results = [];
 const ok = (cond, what) => { if (!cond) throw new Error(what); };
 const S = () => useApp.getState();
-const KEY = "vz-calc-v1", LANG = "vz-lang", DRAFT = "vz-admin-draft", OLD = "2026-12-01T00:00:00.000Z";
+const KEY = "vz-calc-v1", LANG = "vz-lang", DRAFT = "vz-admin-draft", SESSION = "vz-db-session", OLD = "2026-12-01T00:00:00.000Z";
 const wait = (ms = 300) => new Promise(r => setTimeout(r, ms));
 
 // ----- the stand-in database
-let served = rows, failing = false, gate = null, open = null;
+let served = rows, failing = false, failingTable = null, gate = null, open = null;
 const serve = other => { served = other; };
 const fail = on => { failing = on; };
+const failTable = name => { failingTable = name; };   // only this table's requests fail
 const hold = () => { gate = new Promise(r => { open = r; }); };
 const release = () => { if (open) open(); gate = open = null; };
 globalThis.fetch = async url => {
   if (gate) await gate;
   if (failing) throw new TypeError("Failed to fetch");
+  if (failingTable && String(url).includes("/rest/v1/" + failingTable + "?")) return new Response("{}", { status: 500 });
   return new Response(JSON.stringify(answerFor(String(url), served)), { status: 200, headers: { "Content-Type": "application/json" } });
 };
 const withSetting = (key, change) => ({ ...rows, settings: rows.settings.map(r => (r.key === key ? { ...r, value: change(r.value) } : r)) });
@@ -49,18 +51,26 @@ function slow(ms) {
   } };
 }
 
+// What the page logs is kept here: a check that expects a message asks for it with logged(), and any other one fails it.
+let messages = [];
+console.error = (...args) => { messages.push(args.map(String).join(" ")); };
+function logged(...parts) {
+  const found = messages; messages = [];
+  ok(found.length === 1 && parts.every(p => found[0].includes(p)), "logged: " + JSON.stringify(found));
+}
+
 // The copy is saved without the page waiting for it.
 async function copySaved() {
   for (let i = 0; i < 40; i++) { const c = await readCopy(); if (c) return c; await wait(50); }
   return null;
 }
-const blank = () => useApp.setState(s => ({ boot: "starting", data: null, settings: null, rows: null, missing: [], db: { ...s.db, status: "loading", dataAt: null, note: null } }));
+const blank = () => useApp.setState(s => ({ boot: "starting", data: null, settings: null, rows: null, missing: [], db: { ...s.db, status: "loading", dataAt: null, note: null, session: null } }));   // session: never this browser's own sign-in
 
-const langBefore = localStorage.getItem(LANG);
+const langBefore = localStorage.getItem(LANG), sessionBefore = localStorage.getItem(SESSION);
 const check = async (name, fn) => {
-  release(); fail(false); serve(rows);
+  release(); fail(false); failTable(null); serve(rows); messages = [];
   await clearCopy(); localStorage.removeItem(KEY); S().setLang("en"); blank();
-  try { await fn(); results.push("PASS  " + name); } catch (e) { results.push("FAIL  " + name + ": " + e.message); }
+  try { await fn(); ok(!messages.length, "logged: " + messages.join()); results.push("PASS  " + name); } catch (e) { results.push("FAIL  " + name + ": " + e.message); }
 };
 
 await check("first visit: ready once the database answers, and a copy is saved", async () => {
@@ -86,10 +96,12 @@ await check("no copy and no database: unreachable, and a retry recovers", async 
 await check("a database without the site row is not set up", async () => {
   serve({ ...rows, settings: rows.settings.filter(r => r.key !== "site") }); await S().start();
   ok(S().boot === "notSetUp" && S().missing.includes("site"), S().boot + " " + S().missing);
+  logged("database", "site");
 });
 await check("a copy missing a required row is ignored", async () => {
   await writeCopy({ v: 1, at: "x", ...rows, settings: rows.settings.filter(r => r.key !== "icons") }); fail(true);
   await S().start(); ok(S().boot === "unreachable", S().boot);
+  logged("copy", "icons");
 });
 await check("saved settings are read once and not overwritten while starting", async () => {
   localStorage.setItem("vz-calc-v1", JSON.stringify({ prices: {}, budget: 123 })); hold();
@@ -109,6 +121,7 @@ await check("starts without IndexedDB", async () => {
 await check("a database that breaks later leaves the page as it is", async () => {
   await S().start(); const n = S().data.items.length; serve({ ...rows, items: [] }); await S().loadShared();
   ok(S().boot === "ready" && S().data.items.length === n && S().db.status === "error", S().boot);
+  logged("database", "items");
 });
 
 // ----- the copy and the database are asked at the same time
@@ -135,6 +148,8 @@ await check("a copy that arrives after the database's answer is ignored", async 
   await withIndexedDB(slow(500), async () => {
     await S().start();
     ok(S().db.status === "ok" && S().db.dataAt > OLD && S().data.items.length === rows.items.length, S().db.dataAt + " " + S().data.items.length);
+    // the new copy is written through the slow storage too: let it land, or it would turn up in the next check
+    for (let i = 0; i < 40 && (await readCopy()).at === OLD; i++) await wait(50);
   });
 });
 await check("a retry goes back to starting first", async () => {
@@ -148,16 +163,19 @@ const broken = { ...rows, items: rows.items.map((r, i) => (i === 3 ? { ...r, dat
 await check("rows that cannot be built are not set up, and do not break a ready page", async () => {
   serve(broken); await S().start();
   ok(S().boot === "notSetUp" && S().missing.join() === "data" && S().data === null, S().boot + " " + S().missing);
+  logged("database", "TypeError");
   await wait(); ok(await readCopy() === null, "a copy of them was saved");
   serve(rows); await S().start(); const n = S().data.items.length, at = S().db.dataAt;
   await copySaved(); serve(broken); await S().loadShared();
   ok(S().boot === "ready" && S().data.items.length === n && S().db.status === "error" && S().db.dataAt === at, S().boot + " " + S().db.status);
+  logged("database", "TypeError");
   await wait(); ok((await readCopy()).items[3].data !== null, "the good copy was replaced");
 });
 await check("a copy that cannot be built is ignored", async () => {
   for (const bad of [{ v: 1, at: OLD, ...broken }, { v: 1, at: OLD }, { v: 2, at: OLD, ...rows }]) {
     await writeCopy(bad); fail(true); blank(); await S().start();
     ok(S().boot === "unreachable" && S().data === null, S().boot);
+    if (bad.v === 1) logged("copy", "TypeError"); else ok(!messages.length, "a copy of another version is no error");
   }
 });
 
@@ -167,6 +185,47 @@ await check("the language moves only when the site does not offer it", async () 
   ok(S().lang === "pt", "offered, but " + S().lang);
   blank(); await clearCopy(); serve(withSetting("site", v => ({ ...v, languages: ["en"] }))); await S().start();
   ok(S().lang === "en", "not offered, but " + S().lang);
+});
+await check("a language the copy lacks comes back when the database offers it", async () => {
+  S().setLang("pt"); await writeCopy({ v: 1, at: OLD, ...withSetting("site", v => ({ ...v, languages: ["en"] })) }); hold();
+  const p = S().start(); await wait(); ok(S().boot === "ready" && S().lang === "en", "from the copy: " + S().lang);
+  release(); await p; ok(S().lang === "pt", "from the database: " + S().lang);
+});
+
+// An outdated copy: it lacks the item the visitor has selected and the helmet they wear.
+const helmet = rows.items.find(r => r.data.cat === "Helmet").name, item = rows.items.filter(r => r.data.cat === "Shield").pop().name;
+const picks = { 3: 2, 5: 4 };
+const saved = () => JSON.parse(localStorage.getItem(KEY));
+async function startOutdated() {
+  localStorage.setItem(KEY, JSON.stringify({ prices: {}, sel: { item, frm: 2, to: 6, evo: 0 }, plans: { [item]: { picks } }, ext: { equip: { helmet: { item: helmet, lv: 3 } } } }));
+  await writeCopy({ v: 1, at: OLD, ...rows, items: rows.items.filter(r => r.name !== item && r.name !== helmet) }); hold();
+  const p = S().start(); await wait();
+  ok(S().boot === "ready" && S().db.dataAt === OLD && S().settings.sel.item !== item, "not from the copy: " + S().boot);
+  ok(saved().sel.item === item && saved().ext.equip.helmet.item === helmet, "saved settings overwritten");
+  return { done: p };   // wrapped, or awaiting this would wait for the database
+}
+await check("an outdated copy does not cost the visitor a saved choice", async () => {
+  const { done } = await startOutdated();
+  release(); await done;
+  for (const s of [S().settings, saved()]) {
+    ok(s.sel.item === item && s.sel.frm === 2 && s.sel.to === 6, "selection " + JSON.stringify(s.sel));
+    ok(s.ext.equip.helmet.item === helmet && s.ext.equip.helmet.lv === 3, "helmet " + JSON.stringify(s.ext.equip.helmet));
+    ok(JSON.stringify(s.plans[item].picks) === JSON.stringify(picks), "picks " + JSON.stringify(s.plans[item]));
+  }
+});
+await check("a change made on an outdated copy is kept and saved", async () => {
+  const { done } = await startOutdated();
+  const m = S().data.allm[0]; S().setPrice(m, 4242);
+  ok(saved().prices[m] === 4242, "not saved at once");
+  release(); await done;
+  ok(S().db.status === "ok" && S().settings.prices[m] === 4242 && saved().prices[m] === 4242 && saved().over[m] === 4242, "lost");
+  S().setPrice(m, 4343); ok(saved().prices[m] === 4343, "later changes are not saved");
+});
+await check("a load without the guarantee numbers leaves the saved copy as it is", async () => {
+  await S().start(); const before = await copySaved(); ok(before.pity.length === rows.pity.length, "no good copy");
+  failTable("vz_pity"); await S().loadShared(); await wait();
+  ok(S().db.status === "ok", S().db.status);
+  const c = await readCopy(); ok(c.pity.length === rows.pity.length && c.at === before.at, "copy now has " + c.pity.length);
 });
 await check("a price and a rule changed without the database survive a reload without it, and its return", async () => {
   await writeCopy({ v: 1, at: OLD, ...rows }); fail(true); await S().start();
@@ -191,6 +250,8 @@ await check("the start texts exist in both languages", () => {
   for (const k of ["start.loading", "start.unreachable", "start.notSetUp", "db.unreachable", "prices.age.copy"]) ok(en[k] && pt[k], k);
   for (const d of [en, pt]) ok(d["db.unreachable"].includes("{date}") && d["prices.age.copy"].includes("{date}"), "no date");
 });
+
+await check("this browser's own sign-in is never touched", () => ok(localStorage.getItem(SESSION) === sessionBefore, "changed"));
 
 // leave this browser as it was
 release();

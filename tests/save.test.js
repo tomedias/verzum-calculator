@@ -9,12 +9,13 @@ const calls = [];
 globalThis.fetch = async (url, opts = {}) => {
   calls.push({ url: String(url), method: opts.method || "GET", body: opts.body });
   if (failNext && (opts.method || "GET") !== "GET") { failNext = false; return new Response('{"message":"no"}', { status: 403, headers: { "Content-Type": "application/json" } }); }
+  if (isEditor && String(url).endsWith("/rpc/vz_is_editor")) return new Response("true", { status: 200, headers: { "Content-Type": "application/json" } });
   return new Response(JSON.stringify(answerFor(String(url))), { status: 200, headers: { "Content-Type": "application/json" } });
 };
 // a POST to /rpc/ only asks a question (is this user an editor?), so it is not a write
 const writes = () => calls.filter(c => c.method !== "GET" && !c.url.includes("/rest/v1/rpc/"));
 const tables = () => writes().map(c => c.url.split("/rest/v1/")[1].split("?")[0]);
-let failNext = false;
+let failNext = false, isEditor = false;   // isEditor: what the database says about the signed-in user
 const ok = (cond, what) => { if (!cond) throw new Error(what); };
 const wait = () => new Promise(r => setTimeout(r, 20));
 const check = async (name, fn) => {
@@ -96,8 +97,11 @@ await check("reset drops the local prices and writes nothing", async () => {
 
 await check("opening the page and loading the shared data write nothing, even for an editor", async () => {
   reset({ editor: true });
+  isEditor = true;
   await S().start();
   await S().loadShared();
+  isEditor = false;
+  ok(S().db.editor, "not an editor");
   ok(S().db.status === "ok" && calls.length > 0, "not loaded");
   ok(writes().length === 0, "database was written: " + tables());
 });
