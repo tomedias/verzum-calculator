@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Move the game data into the database</title>
+<style>
+  body { font: 14px/1.5 ui-monospace, Consolas, monospace; margin: 20px; max-width: 900px; }
+  pre { white-space: pre-wrap; }
+  .sql { background: #f2f2f2; padding: 10px; }
+  input, button { font: inherit; padding: 4px 8px; margin: 0 6px 6px 0; }
+  .fail { color: #b00020; font-weight: bold; }
+</style>
+</head>
+<body>
+<!-- A local, one-off page: it is not part of the built site. Open it through a static server from the project folder. -->
+<h1>Move the game data into the database</h1>
+<p>Tomé: before pressing the button, run this once (Supabase, SQL Editor), so the logo and the icon sheet can be uploaded:</p>
+<pre class="sql">update storage.buckets set file_size_limit = 2097152,
+  allowed_mime_types = array['image/png','image/webp','image/jpeg','image/gif','image/svg+xml']
+where id = 'vz-icons';</pre>
+<form id="form">
+  <input id="email" type="email" placeholder="email" autocomplete="username" required>
+  <input id="password" type="password" placeholder="password" autocomplete="current-password" required>
+  <button id="go" disabled>Copy data into the database</button>
+</form>
+<p id="status">Loading…</p>
+<pre id="out"></pre>
+<script type="module" src="./move-page.js"></script>
+<script>
+  // If the page's code cannot be loaded (a missing module, a syntax error), say so instead of staying on "Loading…".
+  addEventListener("error", e => { document.getElementById("status").textContent = "FAILED TO LOAD: " + (e.message || "a module could not be loaded"); }, true);
+</script>
+</body>
+</html>
