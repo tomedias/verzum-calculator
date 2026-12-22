@@ -1,0 +1,72 @@
+// The page's data built from the database rows alone: { prices, settings, items, pity } (see lib/serverFile.js).
+import { indexItems, damageItemNames } from "./settings.js";
+import { GAYA_ROW, itemFromDb } from "./shared.js";
+import { pityFromRows } from "../lib/pity.js";
+import { priceAgeFrom, freshnessFrom } from "../lib/freshness.js";
+
+const isObject = v => !!v && typeof v === "object" && !Array.isArray(v);
+const isText = v => typeof v === "string" && v !== "";
+const list = Array.isArray;
+
+// The settings rows the page cannot work without, each with what makes it usable.
+const WELL_FORMED = {
+  site: v => isText(v.name) && list(v.tabs) && list(v.languages),
+  scrolls: v => list(v) && v.length === 5 && v.every(isText),
+  materials: v => list(v.upgrade) && list(v.extra),
+  icons: v => isText(v.sheet) && v.cols > 0 && isObject(v.cells),
+  rules: v => isObject(v.rules),
+  recipes: v => list(v) && v.length > 0,
+  extra: v => list(v.skills) && list(v.skins) && isObject(v.mount) && list(v.biology),
+};
+export const REQUIRED_ROWS = Object.keys(WELL_FORMED);
+
+const settingsOf = rows => Object.fromEntries(rows.settings.map(r => [r.key, r.value]));
+
+// The required rows that are absent or malformed, plus "items" when there is no item.
+export function missingRows(rows) {
+  const cfg = settingsOf(rows);
+  const missing = REQUIRED_ROWS.filter(k => !cfg[k] || !WELL_FORMED[k](cfg[k]));
+  return rows.items.length ? missing : missing.concat("items");
+}
+
+// Everything the page shows that is not a user setting. Check missingRows first: it expects every required row.
+// allm is every priced material, mats (equipment upgrades) then xmats: item steps refer to materials by their position in it.
+// pity is the "fails until guaranteed" numbers, { item: { level: fails } }.
+// priceAge is when each shared price was last saved (see lib/freshness.js).
+// defaults is what the user's settings start from (see defaultSettings in settings.js).
+export function baseData(rows) {
+  const cfg = settingsOf(rows);
+  const mats = cfg.materials.upgrade;
+  const damage = cfg.damage ? { ...cfg.damage, recipes: {}, leftOut: [], ...cfg.damageRecipes } : null;
+  const xmats = [...cfg.materials.extra];
+  for (const n of damageItemNames(damage)) if (!mats.includes(n) && !xmats.includes(n)) xmats.push(n);
+  const allm = mats.concat(xmats);
+  // position of a material in allm, adding it when only an item knows it
+  const idx = n => {
+    let i = allm.indexOf(n);
+    if (i < 0) { xmats.push(n); allm.push(n); i = allm.length - 1; }
+    return i;
+  };
+  const indexed = indexItems(rows.items.map(r => itemFromDb(r.data, idx)));
+
+  // Only names in allm get a starting price: applyShared adds the other price rows.
+  const priceOf = Object.fromEntries(rows.prices.map(r => [r.name, +r.price || 0]));
+  const start = cfg.site.start || {}, known = indexed.byName[start.item], first = known || indexed.items[0];
+  const defaults = {
+    prices: Object.fromEntries(allm.map(n => [n, priceOf[n] || 0])),
+    gaya: priceOf[GAYA_ROW] || 0,
+    rules: cfg.rules.rules,
+    thr: +cfg.rules.thr || 0,
+    recipes: cfg.recipes,
+    sel: { item: first.n, frm: 0, to: first.mx, evo: false },
+    plans: known ? { [known.n]: { picks: start.picks || {} } } : {},
+  };
+  const { sheet, cols, cells } = cfg.icons;
+  return {
+    ...indexed, mats, xmats, allm, extra: cfg.extra, pity: pityFromRows(rows.pity),
+    crafts: list(cfg.crafts) ? cfg.crafts : [],
+    priceAge: priceAgeFrom(rows.prices, [], GAYA_ROW), freshness: freshnessFrom(cfg.freshness),
+    site: cfg.site, scrolls: cfg.scrolls, icons: { sheet, cols, cells }, names: cfg.names || {}, vnums: cfg.vnums || {},
+    damage, defaults,
+  };
+}

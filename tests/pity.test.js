@@ -1,8 +1,10 @@
 // Checks for the "fails until guaranteed" numbers. No test library: see index.html for how to run them.
 import { pityFromRows, effectivePity, parsePity, shownPity } from "../src/lib/pity.js";
-import { initialData, defaultSettings, mergeSettings } from "../src/store/settings.js";
+import { defaultSettings, mergeSettings } from "../src/store/settings.js";
 import { applyShared } from "../src/store/shared.js";
+import { baseData } from "../src/store/rows.js";
 import { compute } from "../src/lib/logic.js";
+import { data, rows } from "./fixture.js";
 
 const results = [];
 const sorted = v => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : Array.isArray(v) ? v.map(sorted) : v);
@@ -34,12 +36,11 @@ check("a step with no guarantee is shown as 0", () => { same(shownPity(-1), 0); 
 check("an empty or unreadable entry is ignored", () => { same(parsePity(""), null); same(parsePity("   "), null); same(parsePity("abc"), null); same(parsePity(undefined), null); });
 
 // ----- the browser no longer stores the numbers
-const data = initialData();
-check("the built-in data starts with no numbers", () => { same(data.pity, {}); });
-check("the built-in plan keeps its scroll picks and has no numbers", () => {
+check("page data built without number rows has no numbers", () => { same(baseData({ ...rows, pity: [] }).pity, {}); });
+check("the starting plan keeps its scroll picks and has no numbers", () => {
   const plan = defaultSettings(data).plans["Soul crystal earrings"];
   ok(plan && Object.keys(plan.picks).length === 9, "nine picks expected");
-  ok(!("pity" in plan), "pity is still in the built-in plan");
+  ok(!("pity" in plan), "pity is still in the starting plan");
 });
 check("numbers in old saved settings are dropped, picks are kept", () => {
   const saved = { prices: {}, plans: { "Monk plate armour": { picks: { 0: 1 }, pity: { 0: 5 } }, "Iron plate armour": { pity: { 3: 2 } }, "Tiger plate armour": null } };

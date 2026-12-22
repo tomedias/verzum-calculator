@@ -2,7 +2,8 @@
 import { buildSteps, simulate } from "../src/lib/unlucky.js";
 import { reachTable, budgetReach, shownRows, quantile, shareWithin } from "../src/lib/budget.js";
 import { computeChain } from "../src/lib/logic.js";
-import { mergeSettings, defaultSettings, initialData } from "../src/store/settings.js";
+import { mergeSettings, defaultSettings } from "../src/store/settings.js";
+import { data } from "./fixture.js";
 import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 
@@ -89,7 +90,7 @@ check("simulate without opt.reach is unchanged and has no reach", () => {
   near(a.avgCost, b.avgCost, 1e-6, "same runs");
 });
 check("the budget is saved and read back; bad values are ignored", () => {
-  const data = initialData(), base = defaultSettings(data);
+  const base = defaultSettings(data);
   ok(base.budget === 0, "default");
   ok(mergeSettings(base, { budget: 25e9 }, data).budget === 25e9, "kept");
   ok(mergeSettings(base, { budget: -5 }, data).budget === 0, "negative");

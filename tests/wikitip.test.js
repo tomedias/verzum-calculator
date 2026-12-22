@@ -1,7 +1,6 @@
 // Checks for the wiki tooltip helpers. No test library: open tests/wikitip.html through a static server (see index.html).
 import { vnumFor, tipUrl, fetchTip, clearTipCache, cleanLines, placeTip } from "../src/lib/wikiTip.js";
-import { initialData } from "../src/store/settings.js";
-import { vnums } from "../src/data/vnums.js";
+import { data } from "./fixture.js";
 import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 
@@ -9,7 +8,7 @@ const results = [];
 const ok = (cond, what) => { if (!cond) throw new Error(what); };
 const check = (name, fn) => { try { fn(); results.push("PASS  " + name); } catch (e) { results.push("FAIL  " + name + ": " + e.message); } };
 const checkAsync = async (name, fn) => { try { await fn(); results.push("PASS  " + name); } catch (e) { results.push("FAIL  " + name + ": " + e.message); } };
-const { byName } = initialData();
+const { byName, vnums } = data;
 
 check("equipment: the wiki number is the id plus the upgrade level", () => {
   ok(vnumFor("Monk plate armour", 0, byName) === 11200, "+0 " + vnumFor("Monk plate armour", 0, byName));
@@ -19,13 +18,13 @@ check("a level past the item's max is held at the max; a missing level is +0", (
   ok(vnumFor("Monk plate armour", 15, byName) === 11209, "past max");
   ok(vnumFor("Monk plate armour", undefined, byName) === 11200, "no level");
 });
-check("materials and scrolls come from vnums.js", () => {
+check("materials and scrolls come from the vnums row", () => {
   ok(vnumFor("Emerald Gemstone", 0, byName) === 100041, "emerald " + vnumFor("Emerald Gemstone", 0, byName));
   ok(vnumFor("Blessing Scroll", 0, byName) === vnums["Blessing Scroll"] && vnums["Blessing Scroll"] > 0, "blessing");
   ok(vnumFor("Blessing scroll", 0, byName) === vnums["Blessing Scroll"], "other spelling");
 });
 check("every upgrade material and scroll has a wiki number", () => {
-  const d = initialData(), miss = d.allm.slice(0, 24).filter(n => !vnumFor(n, 0, d.byName));
+  const miss = data.allm.slice(0, 24).filter(n => !vnumFor(n, 0, byName));
   ok(!miss.length, "missing: " + miss.join(", "));
 });
 check("an unknown name, or a tool with no id, has none", () => {

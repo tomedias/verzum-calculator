@@ -1,19 +1,15 @@
-// Checks for the Damage tab (lib/damage/, data/damage.js). No test library: see index.html for how to run them.
-import { damage } from "../src/data/damage.js";
+// Checks for the Damage tab (lib/damage/) and the damage data. No test library: see index.html for how to run them.
 import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
-import names from "../src/i18n/names.pt.js";
-import { icons } from "../src/data/icons.js";
-import { recipes } from "../src/data/damageRecipes.js";
 import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
-import { extra } from "../src/data/defaults.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps, stoneTopLevel } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
-import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
+import { defaultSettings, mergeSettings } from "../src/store/settings.js";
+import { data, fresh } from "./fixture.js";
 
-const fresh = () => defaultSettings(initialData());
+const { damage, extra } = data, { recipes } = damage, names = data.names.pt, icons = data.icons.cells;
 const results = [];
 const ok = (cond, what) => { if (!cond) throw new Error(what); };
 const near = (got, want, tol, what) => { if (!(Math.abs(got - want) <= (tol ?? 1e-9))) throw new Error((what ? what + ": " : "") + "got " + got + ", wanted " + want); };
@@ -182,17 +178,15 @@ check("new ext defaults exist", () => {
   ok(JSON.stringify(e.sets) === "{}", "sets");
 });
 check("old saved settings load with new defaults", () => {
-  const data = initialData(), m = mergeSettings(fresh(), { ext: { rod: [0, 9] } }, data);
+  const m = mergeSettings(fresh(), { ext: { rod: [0, 9] } }, data);
   ok(m.ext.rank === 0 && m.ext.level === 1 && JSON.stringify(m.ext.perms) === "{}", "defaults");
 });
 check("bad values are dropped", () => {
-  const data = initialData();
   const m = mergeSettings(fresh(), { ext: { rank: 7, level: 500, petLevel: "x", sets: { Herbalist: "no" } } }, data);
   ok(m.ext.rank === 0 && m.ext.level === 1 && m.ext.petLevel === 1, "plain " + JSON.stringify([m.ext.rank, m.ext.level, m.ext.petLevel]));
   ok(!("Herbalist" in m.ext.sets), "sets");
 });
 check("good values kept", () => {
-  const data = initialData();
   const m = mergeSettings(fresh(), { ext: { rank: 2, level: 99, petLevel: 70, guild: { monsters: 5 }, buffi: { bosses: 1 }, sets: { "Skill Master": true } } }, data);
   ok(m.ext.rank === 2 && m.ext.level === 99 && m.ext.petLevel === 70 && !("married" in m.ext), "plain");
   ok(m.ext.sets["Skill Master"] === true, "nested");
@@ -213,7 +207,7 @@ check("new items have Portuguese names", () => {
   for (const n of ["Fruit of life (S)", "Fruit of life (M)", "Rank Token", ...damage.temporary.map(b => b.name)]) ok(names[n], n);
 });
 check("biologist 'all done' survives a reload", () => {
-  const data = initialData(), last = data.extra.biology.length;
+  const last = data.extra.biology.length;
   ok(mergeSettings(fresh(), { ext: { bio: { from: last } } }, data).ext.bio.from === last, "kept");
   ok(mergeSettings(fresh(), { ext: { bio: { from: last + 5 } } }, data).ext.bio.from === last, "clamped");
 });
@@ -248,7 +242,6 @@ check("bundleRuns joins levels of the same thing into a range", () => {
 
 // ----- final review fixes
 check("new damage items get a row on the Prices tab and keep a saved price", () => {
-  const data = initialData();
   ok(!data.xmats.includes("Love bracelet") && !data.xmats.includes("Necklace of love"), "full love items have no price row");
   ok(data.xmats.includes("Rank Token") && data.allm.includes("Rank Token"), "Rank Token");
   ok(mergeSettings(fresh(), { prices: { "Rank Token": 5000000 } }, data).prices["Rank Token"] === 5000000, "saved price kept");
@@ -264,12 +257,12 @@ check("owning a skin is its own setting, not the Pet tab's bill tick", () => {
   ok(!existingSteps(extra, damage, s).find(x => x.id === "skin:0").done, "bill tick is not owning");
   s.ext.ownSkins[0] = true;
   ok(existingSteps(extra, damage, s).find(x => x.id === "skin:0").done, "owned");
-  const m = mergeSettings(fresh(), { ext: { ownSkins: [true, "x", false] } }, initialData());
+  const m = mergeSettings(fresh(), { ext: { ownSkins: [true, "x", false] } }, data);
   ok(m.ext.ownSkins[0] === true && m.ext.ownSkins[1] === false && m.ext.ownSkins.length === extra.skins.length, JSON.stringify(m.ext.ownSkins));
 });
 
 check("every priced item has an icon", () => {
-  const no = initialData().allm.filter(n => !icons[n]);
+  const no = data.allm.filter(n => !icons[n]);
   ok(no.length === 0, "no icon: " + no.join(", "));
 });
 
@@ -292,11 +285,11 @@ check("a permanent item is a one-off step, done when ticked", () => {
   ok(st() && !st().done, "step");
   s.ext.perms["Boss Fish (Permanent)"] = true;
   ok(st().done, "done");
-  const m = mergeSettings(fresh(), { ext: { perms: { "Boss Fish (Permanent)": true, "Metin Fish (Permanent)": "yes" } } }, initialData());
+  const m = mergeSettings(fresh(), { ext: { perms: { "Boss Fish (Permanent)": true, "Metin Fish (Permanent)": "yes" } } }, data);
   ok(m.ext.perms["Boss Fish (Permanent)"] === true && !("Metin Fish (Permanent)" in m.ext.perms), JSON.stringify(m.ext.perms));
 });
 check("permanent items get a price row, an icon and a Portuguese name", () => {
-  const d = initialData();
+  const d = data;
   for (const x of damage.permanent) { if (!recipes[x.name]) ok(d.xmats.includes(x.name) || d.allm.includes(x.name), "price " + x.name); ok(icons[x.name], "icon " + x.name); ok(names[x.name], "pt " + x.name); }
 });
 
@@ -326,14 +319,14 @@ check("steps pay the recipe, not a price for the item", () => {
   ok(itemsOf(red.lines[0])["Plant Chest"] === 2160, "a set item pays its recipe");
 });
 check("price rows: Plant Chest and Gold Herb in, the crafted items out", () => {
-  const d = initialData();
+  const d = data;
   ok(d.xmats.includes("Plant Chest") && d.xmats.includes("Gold Herb"), "materials");
   for (const n of Object.keys(recipes)) ok(!d.xmats.includes(n), "crafted " + n);
   for (const n of ["Plant Chest", "Gold Herb"]) { ok(icons[n], "icon " + n); ok(names[n], "pt " + n); }
 });
 
 check("a shared price saved earlier for a crafted item does not bring its row back", () => {
-  const data = initialData(), r = applyShared(fresh(), data, [{ name: "Red dew (Permanent)", price: 12500000000 }, { name: "Plant Chest", price: 100000 }], [], [], [], []);
+  const r = applyShared(fresh(), data, [{ name: "Red dew (Permanent)", price: 12500000000 }, { name: "Plant Chest", price: 100000 }], [], [], [], []);
   ok(!r.data.xmats.includes("Red dew (Permanent)"), "row");
   ok(r.settings.prices["Plant Chest"] === 100000, "other prices still apply");
 });
@@ -350,7 +343,7 @@ check("permanent fish recipes: 2,160 fish of points, 500 Plant Chests and a Sea 
   }
 });
 check("fishing points and the tear get price rows, icons and Portuguese names", () => {
-  const d = initialData();
+  const d = data;
   for (const n of ["Fishing Point (Small)", "Fishing Point (Medium)", "Fishing Point (Large)", "Sea Goddess's Tear"]) {
     ok(d.xmats.includes(n), "row " + n); ok(icons[n], "icon " + n); ok(names[n], "pt " + n);
   }
@@ -382,7 +375,7 @@ check("Herbalist is made of its item steps: done when all are owned, only the mi
   ok(set().done, "done with all 8");
 });
 check("an old Herbalist or Blessing of the Sea tick marks all its items as owned", () => {
-  const m = mergeSettings(fresh(), { ext: { sets: { Herbalist: true } } }, initialData());
+  const m = mergeSettings(fresh(), { ext: { sets: { Herbalist: true } } }, data);
   for (const n of damage.sets.find(x => x.name === "Herbalist").items) ok(m.ext.perms[n] === true, n);
 });
 
@@ -390,7 +383,7 @@ check("an old Herbalist or Blessing of the Sea tick marks all its items as owned
 check("no attack speed or critical chance settings; old ones are dropped", () => {
   const e = fresh().ext;
   ok(!("atkSpeed" in e) && !("crit" in e), "defaults");
-  const m = mergeSettings(fresh(), { ext: { atkSpeed: 220, crit: 130 } }, initialData()).ext;
+  const m = mergeSettings(fresh(), { ext: { atkSpeed: 220, crit: 130 } }, data).ext;
   ok(!("atkSpeed" in m) && !("crit" in m), "merged");
 });
 
@@ -411,7 +404,7 @@ check("equipment bonuses with the filled sockets: Soul crystal earrings monsters
 });
 check("equipment data only has the eight slots' items, each level a section map", () => {
   const cats = new Set(["Armour", "Helmet", "Shield", "Belts", "Earrings", "Necklace", "Bracelet", "Shoes"]);
-  const byName = initialData().byName;
+  const byName = data.byName;
   for (const [n, lv] of Object.entries(damage.equipment)) {
     ok(byName[n] && cats.has(byName[n].cat), "slot of " + n);
     for (const g of lv) for (const k of Object.keys(g)) ok(SECTIONS.includes(k) || ["mm", "avg", "str", "int", "dex", "vit"].includes(k), n + " " + k);
@@ -424,27 +417,27 @@ check("eight equipment slots, empty by default", () => {
   ok(EQUIP_SLOTS.map(x => x.slot).join() === "helmet,armour,shield,earrings,bracelet,necklace,belt,shoes", EQUIP_SLOTS.map(x => x.slot).join());
   const e = fresh().ext.equip;
   for (const x of EQUIP_SLOTS) ok(e[x.slot].item === "" && e[x.slot].lv === 0, x.slot);
-  ok(equipmentSteps(initialData(), damage, fresh()).length === 0, "no steps with nothing equipped");
+  ok(equipmentSteps(data, damage, fresh()).length === 0, "no steps with nothing equipped");
 });
 check("earrings from +0: a step to every level that raises the bonus, none to +1 or +3", () => {
-  const st = equipmentSteps(initialData(), damage, withEarrings(0)).filter(x => x.id.startsWith("eq:earrings:0:") && !x.id.endsWith(":evo"));
+  const st = equipmentSteps(data, damage, withEarrings(0)).filter(x => x.id.startsWith("eq:earrings:0:") && !x.id.endsWith(":evo"));
   ok(st.map(x => x.labelArgs.to).join() === "2,4,5,6,7,8,9", st.map(x => x.labelArgs.to).join());
   const eq = damage.equipment["Soul crystal earrings"];
   near(st[0].gain.monsters, eq[2].monsters - eq[0].monsters); ok(st[0].labelArgs.from === 0 && st[1].requires[0] === st[0].id, "chain");
 });
 check("from +2 the first step is to +4", () => {
-  const st = equipmentSteps(initialData(), damage, withEarrings(2));
+  const st = equipmentSteps(data, damage, withEarrings(2));
   ok(st[0].id === "eq:earrings:0:4" && st[0].requires.length === 0 && st[0].labelArgs.from === 2, st[0].id);
 });
 check("an equipment step costs the Calculator's average for that range", () => {
-  const d = initialData(), s = withEarrings(4), st = equipmentSteps(d, damage, s).find(x => x.id === "eq:earrings:0:5");
+  const d = { ...data, pity: {} }, s = withEarrings(4), st = equipmentSteps(d, damage, s).find(x => x.id === "eq:earrings:0:5");
   const it = d.byName["Soul crystal earrings"];
   const cfg = { prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: s.own, bonus: bonusOf(s.boost) };
   const want = computeChain([it], d.allm, cfg, { item: it.n, frm: 4, to: 5, evo: 0 }, () => ({ picks: {}, pity: {} })).totals.avg.total;
   near(stepCost(st, priceOf(s)).total, want, Math.max(1, want * 1e-9));
 });
 check("a chain whose top level adds nothing still gets a step to the top before its transmutation", () => {
-  const d = initialData();
+  const d = data;
   // find an item with a next item whose last level gives nothing more than the one before
   const it = d.items.find(x => x.evo && damage.equipment[x.n] && JSON.stringify(damage.equipment[x.n][x.mx]) === JSON.stringify(damage.equipment[x.n][x.mx - 1]) && EQUIP_SLOTS.some(sl => sl.cat === x.cat));
   if (!it) return;   // none in the data today
@@ -453,7 +446,7 @@ check("a chain whose top level adds nothing still gets a step to the top before 
   ok(top && st.find(x => x.id === "eq:" + slot + ":0:evo").requires[0] === top.id, it.n);
 });
 check("an equipment bundle splits into one run per item and the transmutation on its own", () => {
-  const st = equipmentSteps(initialData(), damage, withEarrings(0)), by = id => st.find(x => x.id === id);
+  const st = equipmentSteps(data, damage, withEarrings(0)), by = id => st.find(x => x.id === id);
   const ids = st.filter(x => x.id.startsWith("eq:earrings:0:")).map(x => x.id).concat([st.find(x => x.id.startsWith("eq:earrings:1:")).id]);
   const runs = bundleRuns(ids.map(by).reverse());
   ok(runs.length === 3, "runs " + runs.length);
@@ -461,14 +454,13 @@ check("an equipment bundle splits into one run per item and the transmutation on
   ok(ear && ear.from.labelArgs.from === 0 && ear.to.labelArgs.to === 9, JSON.stringify(ear && [ear.from.id, ear.to.id]));
 });
 check("transmutation into the next item follows the +9 step", () => {
-  const d = initialData(), it = d.byName["Soul crystal earrings"], chain = evoChain(it, d.byName);
+  const d = data, it = d.byName["Soul crystal earrings"], chain = evoChain(it, d.byName);
   const st = equipmentSteps(d, damage, withEarrings(4));
   if (chain.length < 2) { ok(!st.some(x => x.id.endsWith(":evo")), "no transmutation"); return; }
   const tr = st.find(x => x.id === "eq:earrings:0:evo");
   ok(tr && tr.requires[0] === "eq:earrings:0:9" && tr.labelArgs.next === chain[1].n, JSON.stringify(tr && tr.requires));
 });
 check("saved equipment is checked: unknown or wrong-slot items and bad levels are dropped", () => {
-  const data = initialData();
   const m = mergeSettings(fresh(), { ext: { equip: { earrings: { item: "Soul crystal earrings", lv: 7 }, helmet: { item: "Soul crystal earrings", lv: 2 }, shoes: { item: "Nope", lv: 1 }, belt: { item: "Linen belt", lv: 99 } } } }, data).ext.equip;
   ok(m.earrings.item === "Soul crystal earrings" && m.earrings.lv === 7, "kept");
   ok(m.helmet.item === "" && m.shoes.item === "", "dropped");
@@ -476,17 +468,16 @@ check("saved equipment is checked: unknown or wrong-slot items and bad levels ar
 });
 check("who can wear what comes from the wiki: earrings for every class, an armour for one", () => {
   ok(JSON.stringify(damage.equipClasses["Soul crystal earrings"]) === "[true,true,true,true]", JSON.stringify(damage.equipClasses["Soul crystal earrings"]));
-  const ninjaArmour = initialData().items.find(it => it.cat === "Armour" && it.cls === "Ninja");
+  const ninjaArmour = data.items.find(it => it.cat === "Armour" && it.cls === "Ninja");
   ok(JSON.stringify(damage.equipClasses[ninjaArmour.n]) === "[false,true,false,false]", ninjaArmour.n + " " + JSON.stringify(damage.equipClasses[ninjaArmour.n]));
 });
 check("canWear follows the class; no class chosen allows everything", () => {
   ok(CLASSES.join() === "Warrior,Ninja,Sura,Shaman", CLASSES.join());
-  const ninjaArmour = initialData().items.find(it => it.cat === "Armour" && it.cls === "Ninja").n;
+  const ninjaArmour = data.items.find(it => it.cat === "Armour" && it.cls === "Ninja").n;
   ok(canWear(damage, ninjaArmour, 1) && !canWear(damage, ninjaArmour, 0), "armour");
   ok(canWear(damage, ninjaArmour, -1) && canWear(damage, "Soul crystal earrings", 3), "any");
 });
 check("the class is saved and checked", () => {
-  const data = initialData();
   ok(fresh().ext.cls === -1, "default none");
   ok(mergeSettings(fresh(), { ext: { cls: 2 } }, data).ext.cls === 2, "kept");
   ok(mergeSettings(fresh(), { ext: { cls: 9 } }, data).ext.cls === -1, "bad");
@@ -494,7 +485,7 @@ check("the class is saved and checked", () => {
 
 check("an equipment entry is titled by its whole range: necklace +3 → +9, not +8 → +9", () => {
   const s = fresh(); s.ext.equip.necklace = { item: "Soul crystal necklace", lv: 3 };
-  const st = equipmentSteps(initialData(), damage, s), by = id => st.find(x => x.id === id);
+  const st = equipmentSteps(data, damage, s), by = id => st.find(x => x.id === id);
   const target = st.filter(x => x.id.startsWith("eq:necklace:0:") && !x.id.endsWith(":evo")).pop();
   const bundle = [target]; for (let x = target; x.requires[0]; ) { x = by(x.requires[0]); bundle.push(x); }
   const r = equipRange({ step: target, bundle });
@@ -503,7 +494,7 @@ check("an equipment entry is titled by its whole range: necklace +3 → +9, not 
 });
 check("a bundle with a transmutation is titled by it: Heaven's tear earrings into Soul crystal earrings", () => {
   const s = fresh(); s.ext.equip.earrings = { item: "Heaven's tear earrings", lv: 9 };
-  const st = equipmentSteps(initialData(), damage, s), by = id => st.find(x => x.id === id);
+  const st = equipmentSteps(data, damage, s), by = id => st.find(x => x.id === id);
   const tr = st.find(x => x.id === "eq:earrings:0:evo"), nxt = st.find(x => x.requires[0] === tr.id);
   const r = equipRange({ step: nxt, bundle: [nxt, tr] });
   // the new item's level goes in the title ("… into Soul crystal earrings +2"), so nothing is left to list
@@ -512,7 +503,7 @@ check("a bundle with a transmutation is titled by it: Heaven's tear earrings int
 
 check("with two transmutations the title is the last one: where you end up", () => {
   const s = fresh(); s.ext.equip.earrings = { item: "Heaven's tear earrings", lv: 9 };
-  const st = equipmentSteps(initialData(), damage, s);
+  const st = equipmentSteps(data, damage, s);
   const trs = st.filter(x => x.id.endsWith(":evo"));
   if (trs.length < 2) return;
   const r = equipRange({ step: st[st.length - 1], bundle: st.slice().reverse() });
@@ -553,12 +544,12 @@ check("with a budget, too-expensive entries go to 'over' and a cheaper step of t
 
 check("no Dragon God Elixirs: they cannot be bought", () => {
   ok(!damage.temporary.some(x => /Dragon God Elixir/i.test(x.name)), "data");
-  ok(!initialData().xmats.some(n => /Dragon God Elixir/i.test(n)), "price rows");
+  ok(!data.xmats.some(n => /Dragon God Elixir/i.test(n)), "price rows");
   ok(!allSteps(extra, damage, fresh()).some(x => /Dragon God Elixir/i.test(x.labelArgs.name || "")), "steps");
 });
 
 check("an old shared price for an elixir does not bring its row back", () => {
-  const r = applyShared(fresh(), initialData(), [{ name: "Dragon God Elixir (5% Strength against Bosses)", price: 1000000 }, { name: "Plant Chest", price: 100000 }], [], [], [], []);
+  const r = applyShared(fresh(), data, [{ name: "Dragon God Elixir (5% Strength against Bosses)", price: 1000000 }, { name: "Plant Chest", price: 100000 }], [], [], [], []);
   ok(!r.data.xmats.some(n => /Dragon God Elixir/.test(n)), "row");
   ok(r.settings.prices["Plant Chest"] === 100000, "other prices still apply");
 });
@@ -574,7 +565,7 @@ check("stone names by grade: 1 legendary matt … 6 mythic excellent", () => {
   ok(STONES.find(x => x.key === "jade").vnum(6) === 135400 && STONES.find(x => x.key === "jade").vnum(1) === 134000, "vnums");
 });
 check("only flawless, brilliant and excellent stones get a price row; each with an icon and a Portuguese name", () => {
-  const d = initialData();
+  const d = data;
   for (const st of STONES) for (let g = 1; g <= 6; g++) {
     const n = alchemyItem(st.key, g);
     ok(d.xmats.includes(n) === (g >= 4), (g >= 4 ? "row " : "no row ") + n);
@@ -603,7 +594,7 @@ check("with the set active a stone upgrade counts the 20% too", () => {
 check("alchemy is saved and checked", () => {
   const e = fresh().ext.alchemy;
   ok(STONES.every(x => e[x.key] === 0), "defaults");
-  const m = mergeSettings(fresh(), { ext: { alchemy: { jade: 6, ruby: 9, onyx: "x" } } }, initialData()).ext.alchemy;
+  const m = mergeSettings(fresh(), { ext: { alchemy: { jade: 6, ruby: 9, onyx: "x" } } }, data).ext.alchemy;
   ok(m.jade === 6 && m.ruby === 0 && m.onyx === 0, JSON.stringify(m));
 });
 
@@ -623,7 +614,7 @@ check("a monster-strength step counts only in the Monsters section", () => {
 
 // ----- the next item in a chain needs its wear level: at level 85 an Embersoul necklace (level 95) waits
 check("transmuting into an item above your level waits for that level, with everything after it", () => {
-  const d = initialData(), s = fresh(); s.ext.level = 85; s.ext.equip.necklace = { item: "Soul crystal necklace", lv: 9 };
+  const d = data, s = fresh(); s.ext.level = 85; s.ext.equip.necklace = { item: "Soul crystal necklace", lv: 9 };
   const st = equipmentSteps(d, damage, s), tr = st.find(x => x.id === "eq:necklace:0:evo");
   ok(tr && tr.gates.some(g => g.kind === "level" && g.need === 95 && g.have === 85), JSON.stringify(tr && tr.gates));
   const r = rankSection(st, "bosses", priceOf(s));
@@ -635,7 +626,7 @@ check("transmuting into an item above your level waits for that level, with ever
 
 // ----- an item whose chain never gives damage (a dead end) gets the slot's damage chain as a switch
 check("a Black round shield +9 gets a switch to the Soul crystal shield chain", () => {
-  const d = initialData(), s = fresh(); s.ext.level = 85; s.ext.equip.shield = { item: "Black round shield", lv: 9 };
+  const d = data, s = fresh(); s.ext.level = 85; s.ext.equip.shield = { item: "Black round shield", lv: 9 };
   const st = equipmentSteps(d, damage, s), sw = st.filter(x => x.chain === "eqsw:shield");
   ok(sw.length > 0, "switch steps " + sw.length);
   const first = sw[0], entry = d.byName[first.labelArgs.name];
@@ -648,7 +639,7 @@ check("a Black round shield +9 gets a switch to the Soul crystal shield chain", 
   ok(r.ranked.concat(r.over, r.missing.length ? [] : []).some(e => e.step.chain === "eqsw:shield") || r.missing.length > 0, "suggested (or waiting on prices)");
 });
 check("no switch when the item already leads to the damage chain, nor for an empty slot", () => {
-  const d = initialData(), s = fresh(); s.ext.level = 85;
+  const d = data, s = fresh(); s.ext.level = 85;
   s.ext.equip.shield = { item: "Tiger shield", lv: 3 };
   ok(!equipmentSteps(d, damage, s).some(x => x.chain === "eqsw:shield"), "Tiger shield transmutes into Soul crystal");
   s.ext.equip.shield = { item: "Soul crystal shield", lv: 0 };
@@ -656,7 +647,7 @@ check("no switch when the item already leads to the damage chain, nor for an emp
   ok(equipmentSteps(d, damage, fresh()).length === 0, "empty");
 });
 check("the switch only counts gain once the new item beats what you wear", () => {
-  const d = initialData(), s = fresh(); s.ext.level = 85; s.ext.equip.necklace = { item: "Golden necklace", lv: 9 };
+  const d = data, s = fresh(); s.ext.level = 85; s.ext.equip.necklace = { item: "Golden necklace", lv: 9 };
   const sw = equipmentSteps(d, damage, s).filter(x => x.chain === "eqsw:necklace");
   ok(sw.length && sw[0].labelArgs.name === "Heaven's tear necklace", sw[0] && sw[0].labelArgs.name);
   ok(!(sw[0].gain.monsters > 0), "upgrading Heaven's tear adds nothing yet");
@@ -703,7 +694,7 @@ check("every entry carries its damage gain on Metins outside and bosses inside d
   near(r.ranked[0].dmg.bosses, 2);
 });
 check("stats and the sort choice are saved and checked", () => {
-  const data = initialData(), d = defaultSettings(data);
+  const d = defaultSettings(data);
   ok(JSON.stringify(d.ext.stats) === JSON.stringify({ monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0, attack: 0, str: 0, int: 0, dex: 0, vit: 0 }) && d.ext.sortBy === "bonus", JSON.stringify(d.ext.stats) + d.ext.sortBy);
   const m = mergeSettings(d, { ext: { stats: { monsters: 161, metins: "x", avg: -5, junk: 3 }, sortBy: "damage" } }, data).ext;
   ok(m.stats.monsters === 161 && m.stats.metins === 0 && m.stats.avg === -5 && !("junk" in m.stats) && m.sortBy === "damage", JSON.stringify(m.stats) + m.sortBy);
@@ -767,7 +758,7 @@ check("stat steps rank in the damage view only, and your attack and stats are sa
   const st = [mk("s", 1, { str: 10 })];
   ok(rankSection(st, "metins", tpx, 0, { by: "bonus", stats: { attack: 2000 } }).ranked.length === 0, "bonus view: no stat steps");
   near(rankSection(st, "metins", tpx, 0, { by: "damage", stats: { attack: 2000, dex: 200 }, who: { level: 91, cls: 2, group: 1 } }).ranked[0].gain, 1);
-  const data = initialData(), d = defaultSettings(data);
+  const d = defaultSettings(data);
   ok(d.ext.stats.attack === 0 && d.ext.stats.str === 0 && d.ext.group === 0 && !("atkBuff" in d.ext), JSON.stringify(d.ext.stats));
   const m = mergeSettings(d, { ext: { stats: { attack: 2371, str: 90, dex: "x" }, group: 1 } }, data).ext;
   ok(m.stats.attack === 2371 && m.stats.str === 90 && m.stats.dex === 0 && m.group === 1, JSON.stringify(m.stats));

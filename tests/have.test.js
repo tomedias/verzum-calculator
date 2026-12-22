@@ -1,6 +1,6 @@
 // Checks for "You have" in the calculator. No test library: open tests/have.html through a static server (see index.html).
 import { compute, haveCover, scrollCosts } from "../src/lib/logic.js";
-import { initialData, defaultSettings } from "../src/store/settings.js";
+import { data, fresh } from "./fixture.js";
 
 const results = [];
 const ok = (cond, what) => { if (!cond) throw new Error(what); };
@@ -8,7 +8,7 @@ const check = (name, fn) => { try { fn(); results.push("PASS  " + name); } catch
 // The difference of two totals in the billions loses digits, so the allowed error grows with the total.
 const near = (a, b, size) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b)) + 1e-13 * Math.abs(size);
 
-const data = initialData(), s = defaultSettings(data);
+const s = fresh();
 // Scrolls are crafted from materials too: their prices are fixed here, so only the material's own use is measured.
 const fixed = Object.fromEntries(scrollCosts({ prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, own: {} }).c.map((v, k) => [k, v]));
 const cfg = prices => ({ prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, thr: s.thr, own: fixed });

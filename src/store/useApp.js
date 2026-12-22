@@ -1,14 +1,21 @@
 // The one store for the whole page (zustand). Components read from it with useApp(s => s.something)
 // and change it by calling the actions below.
 import { create } from "zustand";
-import { clone, initialData, defaultSettings, mergeSettings } from "./settings.js";
+import { clone, defaultSettings, mergeSettings } from "./settings.js";
+import { baseData } from "./rows.js";
+import { builtInRows } from "../data/asRows.js";
 import { applyShared, makePublished, toDbItem, GAYA_ROW } from "./shared.js";
 import { DB_ON, authCall, dbGet, dbGetAll, dbUpsert, dbDelete, dbRpc, dbIsEditor, dbIsAdmin } from "../lib/supabase.js";
 
 const KEY = "vz-calc-v1", SESSION_KEY = "vz-db-session", LANG_KEY = "vz-lang";
 const read = key => { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } };
 
-const data0 = initialData();
+// The built-in files feed the page until the database answers. This way of naming the pictures works in Vite and in
+// the checks, which run without a bundler.
+const data0 = baseData(builtInRows({
+  logo: new URL("../assets/logo.svg", import.meta.url).href,
+  sheet: new URL("../assets/sprite.png", import.meta.url).href,
+}));
 
 // The language picked before, or the browser's language the first time.
 function firstLanguage() {

@@ -1,6 +1,7 @@
 // Checks for the Hit damage page's formula (lib/hit.js). No test library: see index.html for how to run them.
 import { hitDamage, HIT_DEFAULTS, WEAPONS, hitRate, dps, BASE_RATES, rateFor } from "../src/lib/hit.js";
-import { defaultSettings, initialData, mergeSettings } from "../src/store/settings.js";
+import { defaultSettings, mergeSettings } from "../src/store/settings.js";
+import { data } from "./fixture.js";
 import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 
@@ -74,7 +75,7 @@ check("hit text exists in both languages", () => {
 });
 
 check("the page's values are saved and checked", () => {
-  const data = initialData(), fresh = defaultSettings(data);
+  const fresh = defaultSettings(data);
   ok(JSON.stringify(fresh.ext.hit) === JSON.stringify(HIT_DEFAULTS), "defaults");
   const m = mergeSettings(fresh, { ext: { hit: { atkMin: 1500, bosses: 25, inDungeon: true, target: "metin", stack: "add", defence: "x", mode: "fly", critChance: -5 } } }, data).ext.hit;
   ok(m.atkMin === 1500 && m.bosses === 25 && m.inDungeon === true && m.target === "metin" && !("stack" in m), "kept " + JSON.stringify(m));
@@ -97,7 +98,7 @@ check("DPS is the average hit times hits per second, with +10% attack speed for 
   ok(dps(5000, null, 120) === null, "nothing measured");
 });
 check("class, weapon, attack speed and measurements are saved and checked", () => {
-  const data = initialData(), fresh = defaultSettings(data);
+  const fresh = defaultSettings(data);
   ok(fresh.ext.hit.cls === "warrior" && fresh.ext.hit.weapon === "oneHand" && fresh.ext.hit.atkSpeed === 100 && JSON.stringify(fresh.ext.hit.rates) === "{}", "defaults");
   const m = mergeSettings(fresh, { ext: { hit: { cls: "shaman", weapon: "fan", atkSpeed: 140, rates: { "shaman:fan": { hits: 14, seconds: 10, atkSpeed: 140 }, "bad:key": { hits: 1, seconds: 1, atkSpeed: 100 }, "ninja:dagger": { hits: -1, seconds: 10, atkSpeed: 100 } } } } }, data).ext.hit;
   ok(m.cls === "shaman" && m.weapon === "fan" && m.atkSpeed === 140, "kept");

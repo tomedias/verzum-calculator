@@ -1,10 +1,6 @@
-// The built-in data and the user's settings: starting values, and reading saved settings back in safely.
-import { items as builtInItems } from "../data/items.js";
-import { mats, xmats as builtInXmats, defaults as builtIn, extra as builtInExtra } from "../data/defaults.js";
-import { FRESHNESS } from "../lib/freshness.js";
-import { damage } from "../data/damage.js";
-import { recipes } from "../data/damageRecipes.js";
+// The user's settings: starting values, and reading saved settings back in safely.
 import { HIT_DEFAULTS, WEAPONS } from "../lib/hit.js";
+import { STONES } from "../lib/damage/steps.js";
 
 export const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -18,39 +14,30 @@ export function indexItems(list) {
   return { items, byName, cats: [...new Set(items.map(i => i.cat))] };
 }
 
-// Everything the page shows that is not a user setting. The shared database can replace it.
-// allm is every priced material: item steps refer to materials by their position in it.
-// pity is the "fails until guaranteed" numbers, { item: { level: fails } }. None are built in: they only come from the database.
-// priceAge is when each shared price was last saved (see lib/freshness.js): built-in prices have no date.
 // Items only the Damage tab prices (rank tokens, elixirs, permanent items): they get a row on
 // the Prices tab like the other extra items. Gaya-priced ones are paid in Gaya and need no row; crafted ones
-// (data/damageRecipes.js) give rows to what they are made of.
+// (damage.recipes) give rows to what they are made of.
 const ALCHEMY_GRADES = [["Mythic", "flawless"], ["Mythic", "brilliant"], ["Mythic", "excellent"]];   // the ones bought (lib/damage/steps.js BUY_FROM)
-export function damageItemNames(d) {
-  const names = [];
+export function damageItemNames(damage) {
+  if (!damage) return [];
+  const names = [], recipes = damage.recipes;
   // a crafted item needs a row for what its recipe uses, not for itself
   const add = n => {
     if (recipes[n]) { recipes[n].items.forEach(([m]) => add(m)); return; }
     if (n !== "Yang" && n !== "Gaya" && !names.includes(n)) names.push(n);
   };
-  d.rank.forEach(r => r.fruit.items.forEach(([n]) => add(n)));
-  d.temporary.forEach(b => add(b.name));
-  d.sets.forEach(s => (s.items || []).forEach(add));
-  (d.permanent || []).forEach(x => add(x.name));
-  // perfect dragon stones, bought on the market (their own section on the Prices tab)
-  for (const key of Object.keys(d.alchemy || {})) for (const [cls, clarity] of ALCHEMY_GRADES) add(`${cls} dragon ${key} (${clarity})`);
+  damage.rank.forEach(r => r.fruit.items.forEach(([n]) => add(n)));
+  damage.temporary.forEach(b => add(b.name));
+  damage.sets.forEach(s => (s.items || []).forEach(add));
+  (damage.permanent || []).forEach(x => add(x.name));
+  // perfect dragon stones, bought on the market (their own section on the Prices tab), in the game's
+  // order: the database does not keep the order of an object's keys
+  for (const { key } of STONES) if (damage.alchemy && damage.alchemy[key]) for (const [cls, clarity] of ALCHEMY_GRADES) add(`${cls} dragon ${key} (${clarity})`);
   return names;
-}
-const allXmats = () => builtInXmats.concat(damageItemNames(damage).filter(n => !mats.includes(n) && !builtInXmats.includes(n)));
-
-export function initialData() {
-  const xmats = allXmats();
-  return { ...indexItems(builtInItems), xmats, allm: mats.concat(xmats), extra: builtInExtra, pity: {}, crafts: [], priceAge: {}, freshness: { ...FRESHNESS } };
 }
 
 export function defaultSettings(data) {
-  const d = clone(builtIn);
-  Object.assign(d.prices, d.xprices || {});
+  const d = clone(data.defaults);
   for (const m of data.xmats) if (!(m in d.prices)) d.prices[m] = 0;
   const skills = {}, skins = {};
   data.extra.skills.forEach((_, i) => (skills[i] = [0, 0]));
@@ -171,7 +158,7 @@ export function mergeSettings(current, saved, data) {
       if (it && it.cat === slotCat[k]) state.ext.equip[k] = { item: it.n, lv: whole(v.lv, 0, it.mx) ? v.lv : 0 };
     }
     // Herbalist and Blessing of the Sea used to be ticks of their own; they are now made of their items
-    for (const set of damage.sets) if (set.items && state.ext.sets[set.name]) {
+    if (data.damage) for (const set of data.damage.sets) if (set.items && state.ext.sets[set.name]) {
       set.items.forEach(n => { state.ext.perms[n] = true; });
       delete state.ext.sets[set.name];
     }

@@ -1,7 +1,8 @@
 // Checks for the Crafting tab's cost. No test library: open tests/craft.html through a static server (see index.html).
 import { craftPlan } from "../src/lib/craft.js";
 import { bill } from "../src/lib/bills.js";
-import { initialData, defaultSettings, mergeSettings } from "../src/store/settings.js";
+import { defaultSettings, mergeSettings } from "../src/store/settings.js";
+import { data } from "./fixture.js";
 
 const results = [];
 const ok = (cond, what) => { if (!cond) throw new Error(what); };
@@ -28,7 +29,7 @@ check("rows with no name or no amount are skipped; a bad chance counts as sure",
   ok(p.chance === 1 && p.lines[0].items.length === 1 && p.lines[0].items[0][0] === "B", JSON.stringify(p));
 });
 check("saved crafting settings are read back, broken parts dropped", () => {
-  const data = initialData(), d = defaultSettings(data);
+  const d = defaultSettings(data);
   ok(JSON.stringify(d.ext.craft) === JSON.stringify({ rows: [], yang: 0, chance: 1, count: 1, item: "" }), "defaults");
   const s = mergeSettings(d, { ext: { craft: { rows: [["A", 2], [5, 1], ["B", "x"], "junk"], yang: 2500, chance: 0.3, count: 4, item: "c1" } } }, data);
   ok(JSON.stringify(s.ext.craft) === JSON.stringify({ rows: [["A", 2]], yang: 2500, chance: 0.3, count: 4, item: "c1" }), JSON.stringify(s.ext.craft));
