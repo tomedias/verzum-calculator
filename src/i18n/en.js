@@ -701,7 +701,7 @@ export default {
   "adm.crafts.namePt": "Name in Portuguese",
   "adm.crafts.namePtHint": "shown when the page is in Portuguese; empty uses the English name",
   "adm.crafts.wiki": "Wiki item number",
-  "adm.crafts.wikiHint": "the number in the item's wiki address (wiki.{domain}/en/item/71025 is 71025); hovering the icon then shows the wiki's tooltip. 0 for none",
+  "adm.crafts.wikiHint": "the number at the end of the item's wiki address (…/item/71025 is 71025); hovering the icon then shows the wiki's tooltip. 0 for none",
   "adm.crafts.perTry": "One try:",
   "adm.crafts.average": "On average {tries} tries per item:",
   "adm.crafts.dropHere": "Drop a picture",

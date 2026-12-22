@@ -1,7 +1,8 @@
 // Service worker for the installed app (registered only in the published build, see src/main.jsx).
 // The page itself: network first, so every push to main shows up at once; the cached copy is only an offline fallback.
 // Built files in assets/ (their names change with each build) and Google Fonts: cache first.
-// The pictures in the database's public storage (on a .supabase.co host): cache first too, so they show offline.
+// The pictures in the database's public storage (on a .supabase.co host): cache first too, so they show offline, but
+// fetched in CORS mode so the status can be read, and only a good answer is kept (never a missing or failed one).
 // The rest of Supabase and every other address are left alone, so prices and sign-in are always live.
 const PAGES = "vz-pages-v1";
 const FILES = "vz-files-v1";
@@ -20,8 +21,9 @@ self.addEventListener("fetch", e => {
   const sameOrigin = url.origin === location.origin;
   const picture = url.hostname.endsWith(".supabase.co") && url.pathname.startsWith("/storage/v1/object/public/");
   if (sameOrigin && req.mode === "navigate") e.respondWith(networkFirst(req));
-  else if ((sameOrigin && url.pathname.includes("/assets/")) || url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com" || picture)
+  else if ((sameOrigin && url.pathname.includes("/assets/")) || url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com")
     e.respondWith(cacheFirst(req));
+  else if (picture) e.respondWith(cachePicture(req));
 });
 
 async function networkFirst(req) {
@@ -44,12 +46,27 @@ async function cacheFirst(req) {
   const hit = await cache.match(req);
   if (hit) return hit;
   const res = await fetch(req);
-  if (res.ok || res.type === "opaque") {
-    await cache.put(req, res.clone());
-    const keys = await cache.keys();
-    for (const old of keys.slice(0, Math.max(0, keys.length - MAX_FILES))) await cache.delete(old);
-  }
+  if (res.ok || res.type === "opaque") await keep(cache, req, res);
   return res;
+}
+
+// An <img> or CSS picture asks without CORS and gets an opaque answer that hides a 404 or 500, which cache first would
+// then serve for good. So it is asked for again with CORS (the storage allows every origin).
+async function cachePicture(req) {
+  const cache = await caches.open(FILES);
+  const hit = await cache.match(req.url);
+  if (hit) return hit;
+  let res;
+  try { res = await fetch(req.url, { mode: "cors", credentials: "omit" }); }
+  catch (err) { return fetch(req); }
+  if (res.ok) await keep(cache, req.url, res);
+  return res;
+}
+
+async function keep(cache, key, res) {
+  await cache.put(key, res.clone());
+  const keys = await cache.keys();
+  for (const old of keys.slice(0, Math.max(0, keys.length - MAX_FILES))) await cache.delete(old);
 }
 
 // The app is one page (tabs are #hash links), so every page request is stored as the scope's start page.
