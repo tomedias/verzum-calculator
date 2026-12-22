@@ -5,6 +5,7 @@ export default {
   "app.title": "Calculadora de melhorias",
   "app.fanTool": "Ferramenta não oficial de fãs",
   "app.sections": "Secções",
+  "app.viewFailed": "Não foi possível mostrar este separador: há algo nos seus dados que não está como esperado. Experimenta outro separador ou recarrega a página.",
   "app.install": "Instalar aplicação",
   "app.installHint": "Instalar a calculadora como aplicação neste computador: janela própria e um ícone no menu Iniciar e na barra de tarefas.",
   "app.language": "Idioma",

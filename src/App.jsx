@@ -4,6 +4,7 @@ import Header from "./components/Header.jsx";
 import Atmosphere from "./components/Atmosphere.jsx";
 import DbBar from "./components/DbBar.jsx";
 import StartScreen from "./components/StartScreen.jsx";
+import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import WikiTip from "./components/WikiTip.jsx";
 import Calculator from "./tabs/calculator/Calculator.jsx";
 import Unlucky from "./tabs/unlucky/Unlucky.jsx";
@@ -49,10 +50,21 @@ function Page() {
   const sheet = safeAddress(useApp(s => s.data.icons.sheet));
   useLayoutEffect(() => { document.documentElement.style.setProperty("--sheet", sheet ? `url("${sheet}")` : "none"); }, [sheet]);
 
+  // On a first visit the pictures load before the offline worker (public/sw.js) is in charge, so it has not kept them:
+  // ask for them once more when it takes over.
+  const site = useApp(s => s.data.site);
+  const logo = safeAddress(site.logo && site.logo.src);
+  useEffect(() => {
+    const worker = navigator.serviceWorker;
+    if (!worker) return;
+    const again = () => { for (const u of [sheet, logo]) if (u) fetch(u, { mode: "cors", credentials: "omit" }).catch(() => {}); };
+    worker.addEventListener("controllerchange", again);
+    return () => worker.removeEventListener("controllerchange", again);
+  }, [sheet, logo]);
+
   // The open tab follows the address: #calculator, #unlucky, #pet, #mount, #biology, #craft, #passives, #damage, #hit, #prices, #scrolls,
   // and #admin (shown in the tabs to admins only). Which of them there are is the site's choice; an address naming
   // another one opens the first.
-  const site = useApp(s => s.data.site);
   const hasDamage = useApp(s => !!s.data.damage);
   const tabs = tabsOf(site, Object.keys(VIEWS), hasDamage);
   const [hash, setHash] = useState(hashNow);
@@ -69,7 +81,7 @@ function Page() {
       <Header tab={tab} tabs={tabs} />
       <DbBar />
       <main className="view on" id={"view-" + tab}>
-        <View />
+        <ErrorBoundary key={tab}><View /></ErrorBoundary>
       </main>
       <footer style={{ padding: "0 20px 28px", color: "var(--mute)", fontSize: 13, maxWidth: "80ch" }}>
         {t("app.footer")}

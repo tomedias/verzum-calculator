@@ -5,6 +5,7 @@ export default {
   "app.fanTool": "Unofficial fan tool",
   "app.sections": "Sections",
   "app.language": "Language",
+  "app.viewFailed": "This tab could not be shown: something in its data is not as expected. Try another tab, or reload the page.",
   "app.install": "Install app",
   "app.installHint": "Install the calculator as an app on this computer: its own window and an icon in the Start menu and taskbar.",
   "app.footer": "Unofficial fan-made tool, not affiliated with {site}. Item data and icons come from the {site} wiki; the {site} name and logo belong to their owners. This site © 2026 Tomé Dias, all rights reserved.",

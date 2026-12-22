@@ -27,6 +27,15 @@ await check("copy helpers never throw", async () => {
     if (real) Object.defineProperty(globalThis, "indexedDB", real); else delete globalThis.indexedDB;
   }
 });
+await check("a browser whose IndexedDB cannot even be named reads as empty", async () => {
+  const real = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+  Object.defineProperty(globalThis, "indexedDB", { get() { throw new Error("denied"); }, configurable: true });
+  try {
+    ok(await readCopy() === null, "read"); ok(await writeCopy({}) === false, "write"); await clearCopy();
+  } finally {
+    if (real) Object.defineProperty(globalThis, "indexedDB", real); else delete globalThis.indexedDB;
+  }
+});
 await check("a helper settles even if IndexedDB never answers", async () => {
   const idb = { open: () => ({}) };
   const late = new Promise(r => setTimeout(r, 3500, "late"));

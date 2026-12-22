@@ -20,6 +20,7 @@ if (-not $url -or -not $key) { throw 'No database address and key in src/config.
 # All rows of one table as the text of a JSON array. The server's own text is joined page by page: rewriting it with
 # ConvertTo-Json would turn one-element lists into plain values. It is never parsed either (ConvertFrom-Json fails on
 # keys that differ only in capitals): the Content-Range header ("0-999/*", or "*/*" for none) says how many rows came.
+# It asks until a page comes back empty, because the server may hand out fewer rows at a time than asked for.
 function Get-Table([string]$table, [string]$columns, [string]$order) {
   $pages = New-Object System.Collections.Generic.List[string]
   $offset = 0
@@ -33,7 +34,7 @@ function Get-Table([string]$table, [string]$columns, [string]$order) {
     $count = if ($range.Groups[1].Success) { [int]$range.Groups[2].Value - [int]$range.Groups[1].Value + 1 } else { 0 }
     if ($count) { $pages.Add($text.Substring(1, $text.Length - 2)) }
     $offset += $count
-  } while ($count -eq 1000)
+  } while ($count)
   Write-Host "${table}: $offset rows"
   return '[' + ($pages -join ',') + ']'
 }

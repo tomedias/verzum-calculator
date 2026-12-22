@@ -62,13 +62,14 @@ export async function dbDelete(path, session) {
 }
 
 // Uploads an image to the public "vz-icons" storage bucket (admins only) and returns its public address.
-// Every upload gets a new file name, so an address never shows a different picture later.
+// Every upload gets a new file name, so an address never shows a different picture later, and browsers may keep it for a
+// year (without the cache-control header the storage serves it as "no-cache").
 export async function dbUploadIcon(blob, session, folder = "crafts") {
   const ext = blob.type === "image/svg+xml" ? "svg" : "png";
   const name = folder + "/" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) + "." + ext;
   const r = await fetch(base() + "/storage/v1/object/vz-icons/" + name, {
     method: "POST",
-    headers: { apikey: DB.key, Authorization: "Bearer " + (session ? session.access_token : DB.key), "Content-Type": blob.type || "image/png" },
+    headers: { apikey: DB.key, Authorization: "Bearer " + (session ? session.access_token : DB.key), "Content-Type": blob.type || "image/png", "cache-control": "max-age=31536000" },
     body: blob,
   });
   if (!r.ok) {

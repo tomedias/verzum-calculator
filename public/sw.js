@@ -32,7 +32,7 @@ async function networkFirst(req) {
     // no-cache: always check with the server, so a browser's stored copy (GitHub Pages lets it keep one for ten
     // minutes) cannot hold back a new build
     const res = await fetch(req.url, { cache: "no-cache", credentials: "same-origin" });
-    if (res.ok) await cache.put(scopeUrl(req), res.clone());
+    if (res.ok) await cache.put(scopeUrl(req), res.clone()).catch(() => {});   // see keep
     return res;
   } catch (err) {
     const hit = await cache.match(scopeUrl(req));
@@ -63,10 +63,13 @@ async function cachePicture(req) {
   return res;
 }
 
+// Keeping is a bonus: when it fails (a full disk, say), the answer from the network is still given.
 async function keep(cache, key, res) {
-  await cache.put(key, res.clone());
-  const keys = await cache.keys();
-  for (const old of keys.slice(0, Math.max(0, keys.length - MAX_FILES))) await cache.delete(old);
+  try {
+    await cache.put(key, res.clone());
+    const keys = await cache.keys();
+    for (const old of keys.slice(0, Math.max(0, keys.length - MAX_FILES))) await cache.delete(old);
+  } catch (err) {}
 }
 
 // The app is one page (tabs are #hash links), so every page request is stored as the scope's start page.

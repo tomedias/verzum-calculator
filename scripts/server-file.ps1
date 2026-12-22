@@ -45,6 +45,19 @@ function Get-EmptiedParts($current, $new) {
   foreach ($key in $current.Keys) { if ((Test-HasContent $current[$key]) -and -not (Test-HasContent $new[$key])) { $key } }
 }
 
+# How many entries of a part give a bonus (a "gain" that holds something).
+function Get-GainCount($entries) {
+  $count = 0
+  foreach ($entry in $entries) { if ($null -ne $entry -and (Test-HasContent $entry['gain'])) { $count++ } }
+  $count
+}
+
+# The names among $parts where some entry gives a bonus in $current and none does in $new. Get-EmptiedParts cannot see
+# this: the entries' names and numbers count as content.
+function Get-PartsWithoutGain($current, $new, [string[]]$parts) {
+  foreach ($part in $parts) { if ((Get-GainCount $current[$part]) -and -not (Get-GainCount $new[$part])) { $part } }
+}
+
 function ConvertTo-ServerJson($value) { (New-JsonSerializer).Serialize($value) }
 
 # For the start of a script that writes <repo>/<file>: removes the one an earlier run left, so that the file is only

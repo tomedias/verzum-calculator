@@ -154,6 +154,7 @@ export default function Admin() {
   const [armed, setArmed] = useState(false);
   const [saving, setSaving] = useState(false);       // "Download this server" is at work
   const [saveFailed, setSaveFailed] = useState(false);
+  const publishing = useAdmin(s => s.publishing);    // a publish writes in steps: a file made meanwhile would hold half of it
   const { undo, redo, discardAll, clearNote } = useAdmin.getState();
   const data = useApp(s => s.data);
 
@@ -188,21 +189,27 @@ export default function Admin() {
   }, [data.allm, published]);
 
   // The database is the only full copy of the game data, so an admin can save it all to a file. It is read again
-  // first, and nothing is saved unless all of it arrived: a file without the guarantee numbers would look complete.
+  // first, and nothing is saved unless all of it arrived: a file without the guarantee numbers, or without when the
+  // prices were saved, would look complete.
   const download = async () => {
     setSaving(true);
     setSaveFailed(false);
-    await useApp.getState().loadShared();
-    const { db, rows, data } = useApp.getState();
-    if (db.status === "ok" && !db.noPity) {
+    try {
+      await useApp.getState().loadShared();
+      const { db, rows, data } = useApp.getState();
+      if (db.status !== "ok" || db.noPity || db.noPriceDates) { setSaveFailed(true); return; }
       const file = serverDownload(rows, data.site.name);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([file.text], { type: "application/json" }));
       a.download = file.name;
       document.body.appendChild(a); a.click(); a.remove();
-      URL.revokeObjectURL(a.href);
-    } else setSaveFailed(true);
-    setSaving(false);
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);   // at once, some browsers would cancel the download
+    } catch (e) {
+      console.error("The download could not be made:", e);
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
   };
 
   // the reload a download starts must not swap the tab for "loading": that would drop what is open in it
@@ -222,7 +229,7 @@ export default function Admin() {
         {note && <span className="adm-note" style={{ color: note.bad ? "var(--bad)" : note.key === "adm.note.publishing" ? "var(--mute)" : "var(--good)" }} onClick={clearNote}>{t(note.key, note.vars)}</span>}
         {saveFailed && <span role="alert" style={{ color: "var(--bad)", fontSize: 14 }}>{t("adm.downloadFailed")}</span>}
         <span className="adm-bar-end">
-          <button type="button" className="btn adm-ghost" id="adm-download" disabled={saving} onClick={download}>{t("adm.download")}</button>
+          <button type="button" className="btn adm-ghost" id="adm-download" disabled={saving || publishing} onClick={download}>{t("adm.download")}</button>
           <button type="button" className="btn adm-ghost" disabled={!count} onClick={() => { if (armed) { discardAll(); setArmed(false); } else setArmed(true); }}>{armed ? t("adm.discardSure") : t("adm.discard")}</button>
           <button type="button" className="btn adm-publish" id="adm-review" disabled={!count} onClick={() => setReview(true)}>{t("adm.review")} <kbd>Ctrl+S</kbd></button>
         </span>

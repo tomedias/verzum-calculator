@@ -3,6 +3,7 @@ import { REQUIRED_ROWS, missingRows, baseData } from "../src/store/rows.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
 import { applyShared } from "../src/store/shared.js";
 import { tabsOf, languagesOf } from "../src/lib/site.js";
+import { translateName } from "../src/lib/names.js";
 import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 import { rows } from "./fixture.js";
@@ -71,6 +72,50 @@ check("extra whose mount has no skills list counts as missing", () => {
   const extra = rows.settings.find(r => r.key === "extra").value;
   for (const mount of [{}, { skills: {} }]) ok(missingRows(withRow("extra", { ...extra, mount })).includes("extra"), JSON.stringify(mount));
   ok(missingRows(rows).length === 0, "the fixture lacks nothing");
+});
+check("extra is missing when any of its parts is absent or of another shape", () => {
+  const extra = rows.settings.find(r => r.key === "extra").value;
+  const reported = change => missingRows(withRow("extra", { ...extra, ...change })).includes("extra");
+  for (const k of ["tools", "evo", "skills", "skins", "book", "passive", "pbooks", "crp", "esp", "mount", "biology", "passives4"]) {
+    const { [k]: _, ...rest } = extra;
+    ok(missingRows(withRow("extra", rest)).includes("extra"), k + " removed"); ok(reported({ [k]: 5 }), k + " a number"); ok(reported({ [k]: {} }), k + " an empty object");
+  }
+  for (const k of ["evo", "skills", "levels"]) ok(reported({ mount: { ...extra.mount, [k]: 5 } }), "mount." + k);
+  ok(missingRows(rows).length === 0, "the fixture lacks nothing");
+});
+check("material names that are not text count as missing", () => {
+  const m = rows.settings.find(r => r.key === "materials").value;
+  for (const k of ["upgrade", "extra"]) ok(missingRows(withRow("materials", { ...m, [k]: [...m[k], 5] })).includes("materials"), k);
+});
+check("a translation that is not text is ignored", () => {
+  const pt = baseData(withRow("names", { pt: { Clam: 5, "Soul stone": { a: 1 }, "Zen bean": "Feijão" } })).names.pt;
+  ok(translateName(pt, "Clam") === "Clam" && translateName(pt, "Clam (PvP)") === "Clam (PvP)" && translateName(pt, "Soul stone / Zen bean") === "Soul stone / Feijão", "shown: " + translateName(pt, "Clam"));
+});
+// Runs fn and returns what it logged as errors, so an expected message does not reach the console.
+function errorsOf(fn) {
+  const real = console.error, seen = [];
+  console.error = (...args) => seen.push(args.map(String).join(" "));
+  try { fn(); } finally { console.error = real; }
+  return seen;
+}
+check("damage data that cannot be used costs only the Damage tab", () => {
+  const damage = rows.settings.find(r => r.key === "damage").value, made = rows.settings.find(r => r.key === "damageRecipes").value;
+  const token = damage.rank[0].fruit.items[0][0], recipe = items => withRow("damageRecipes", { ...made, recipes: { ...made.recipes, [token]: { yang: 0, items } } });
+  const bad = {
+    "a recipe without items": recipe(undefined),
+    "a recipe that names itself": recipe([[token, 1]]),
+    "two recipes that name each other": withRow("damageRecipes", { ...made, recipes: { ...made.recipes, [token]: { yang: 0, items: [["Loop", 1]] }, Loop: { yang: 0, items: [[token, 1]] } } }),
+    "a rank without fruit": withRow("damage", { ...damage, rank: [{ name: "Heroic" }] }),
+  };
+  for (const what in bad) {
+    ok(missingRows(bad[what]).length === 0, what + ": missing");
+    let d;
+    const seen = errorsOf(() => { d = baseData(bad[what]); defaultSettings(d); });
+    ok(d.damage === null && d.items.length === rows.items.length && !d.xmats.includes(token), what + ": damage data kept");
+    ok(seen.length === 1 && /damage/i.test(seen[0]), what + ": logged " + JSON.stringify(seen));
+  }
+  let d;
+  ok(errorsOf(() => { d = baseData(rows); }).length === 0 && d.damage && d.xmats.includes(token), "the fixture");
 });
 const site = { tabs: ["prices", "damage", "nope", "admin", "calculator"], languages: ["pt", "xx"] };
 check("tabsOf keeps the site's order and only tabs the code has", () => ok(tabsOf(site, ["calculator", "prices", "damage", "admin"], true).join() === "prices,damage,calculator", "tabs"));

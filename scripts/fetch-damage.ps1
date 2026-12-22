@@ -5,7 +5,8 @@
 # Run from the project folder:  powershell -ExecutionPolicy Bypass -File scripts/fetch-damage.ps1
 # Safe order: run this script, read the summary it ends with, and only then run the SQL in the Supabase SQL Editor.
 # After that, scripts/fetch-server.ps1 refreshes the checks' data, for tests/damage.html. When a part the row has now
-# comes out empty (the wiki's pages may have changed), nothing is written.
+# comes out empty, or its sets or ranks come out without any bonus (the wiki's pages may have changed), nothing is
+# written.
 # Re-run whenever the wiki's numbers change.
 
 $ErrorActionPreference = 'Stop'
@@ -258,12 +259,19 @@ $current = Get-SettingValue $server 'damage' -Optional
 if ($null -ne $current) {
   $emptied = @(Get-EmptiedParts $current $data)
   if ($emptied.Count) { throw "Nothing came out for: $($emptied -join ', '). The wiki's pages may have changed. supabase-damage.sql was NOT written." }
+  $gainless = @(Get-PartsWithoutGain $current $data 'sets', 'rank')
+  if ($gainless.Count) { throw "No bonus came out for any entry of: $($gainless -join ', '). The wiki's pages may have changed. supabase-damage.sql was NOT written." }
 }
 Write-Host "Summary (entries in each part; in brackets, in the row now):"
 foreach ($part in $data.Keys) {
   if ($part -eq 'fetched') { continue }
   $now = if ($null -ne $current -and $null -ne $current[$part]) { $current[$part].Count } else { 0 }
-  Write-Host "  ${part}: $($data[$part].Count) ($now)"
+  $line = "  ${part}: $($data[$part].Count) ($now)"
+  if ($part -in 'sets', 'rank', 'permanent') {
+    $gainNow = if ($null -ne $current) { Get-GainCount $current[$part] } else { 0 }
+    $line += ", with a bonus: $(Get-GainCount $data[$part]) ($gainNow)"
+  }
+  Write-Host $line
 }
 $json = $data | ConvertTo-Json -Depth 8 -Compress
 Write-SettingSql 'damage' $json 'supabase-damage.sql'

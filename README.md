@@ -38,11 +38,13 @@ src/lib/supabase.js         fetch calls to Supabase
 src/lib/copy.js             the copy of the database rows kept in the browser
 src/lib/serverFile.js       the whole server as one file: making it and reading it
 src/lib/site.js             what the "site" row decides: which tabs and languages are shown, and which addresses are safe
+src/lib/names.js            item, material and skill names in the page's language
 src/lib/keyOrder.js         fixed orders for things the database does not keep in order
 src/lib/history.js          price history: records to points and SVG paths for the trend lines (no React)
 src/lib/wikiTip.js          the wiki tooltip: item numbers, fetching, cleaning and placing it
 src/components/             small shared pieces: Icon, Yang, Chips, Bill, CommitInput, Header, DbBar, StartScreen (shown
-                            while there is no data), Sparkline, PriceChart (the price history trend line and its big
+                            while there is no data), ErrorBoundary (the message in place of a tab that cannot be
+                            shown), Sparkline, PriceChart (the price history trend line and its big
                             chart) and WikiTip (item tooltips)
 src/tabs/calculator/        Calculator tab
 src/tabs/unlucky/           Bad luck tab: how unlucky an upgrade you already did was
@@ -92,6 +94,8 @@ The rows it needs, in `vz_settings` (one row per key) and `vz_items`:
 Prices are in `vz_prices` and the "fails until guaranteed" numbers in `vz_pity`.
 
 **Starting, and the saved copy.** The browser keeps a copy of the rows it last loaded (IndexedDB database `vz-data`). The page opens from that copy or from the database, whichever answers first, and the database's answer replaces the copy's. There is no built-in data to fall back on. When the database cannot be reached, a returning visitor sees the site as it was saved, under a strip giving the date of the copy and a **Try again** button; a first-time visitor sees only a message that the database could not be reached, with **Try again**. When a required row is missing or malformed and there is no usable copy, the page says the site is not set up yet, and the browser console names the rows.
+
+**When a row holds something unexpected.** An optional row that cannot be used is left out, with what it feeds (without usable damage data there is no Damage tab); a tab that cannot be shown because of its data gives a message in its place while the other tabs keep working; and a required row that is missing or malformed counts as "not set up", as above. The browser console says what was wrong.
 
 **Pictures.** The logo, the icon sheet and the crafting icons are in the public `vz-icons` storage bucket, which takes files of up to 2 MB.
 
@@ -151,7 +155,7 @@ Every script but `fetch-server.ps1` first runs it, so they work from what the da
 
 - `fetch-server.ps1`: downloads the database into `tests/fixtures/verzum.json`.
 - `fetch-vnums.ps1`: looks up wiki item numbers and writes `supabase-vnums.sql`, which replaces the `vnums` row. It never drops a name the row has, writes nothing when a request to the wiki fails, and ends with what would change. Add by hand any it did not find and you need.
-- `fetch-damage.ps1`: reads the damage bonuses from the wiki (many requests) and writes `supabase-damage.sql`, which replaces the `damage` row. It writes nothing when a part the row has comes out empty. Read its summary before running the SQL.
+- `fetch-damage.ps1`: reads the damage bonuses from the wiki (many requests) and writes `supabase-damage.sql`, which replaces the `damage` row. It writes nothing when a part the row has comes out empty, or when no set or no rank has a bonus any more. Read its summary before running the SQL.
 - `fetch-icons.ps1`: adds icons to the sheet. It writes the new sheet to `scripts/out/sprite-<date>-<time>.png` and `supabase-icons.sql`. **First** upload the picture to the `vz-icons` bucket, folder `site`, **then** run the SQL, and do both before running the script again.
 - `fetch-blessing.ps1`: reads the "fails until guaranteed" numbers from the wiki into `supabase-pity-from-wiki.sql`.
 

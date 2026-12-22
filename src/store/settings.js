@@ -16,14 +16,20 @@ export function indexItems(list) {
 
 // Items only the Damage tab prices (rank tokens, elixirs, permanent items): they get a row on
 // the Prices tab like the other extra items. Gaya-priced ones are paid in Gaya and need no row; crafted ones
-// (damage.recipes) give rows to what they are made of.
+// (damage.recipes) give rows to what they are made of. Throws when the data is broken inside: baseData catches it.
 const ALCHEMY_GRADES = [["Mythic", "flawless"], ["Mythic", "brilliant"], ["Mythic", "excellent"]];   // the ones bought (lib/damage/steps.js BUY_FROM)
 export function damageItemNames(damage) {
   if (!damage) return [];
-  const names = [], recipes = damage.recipes;
+  const names = [], recipes = damage.recipes, open = new Set();   // open: the recipes being followed right now
   // a crafted item needs a row for what its recipe uses, not for itself
   const add = n => {
-    if (recipes[n]) { recipes[n].items.forEach(([m]) => add(m)); return; }
+    if (recipes[n]) {
+      if (open.has(n)) throw new Error("the recipe of " + n + " leads back to itself");
+      open.add(n);
+      recipes[n].items.forEach(([m]) => add(m));
+      open.delete(n);
+      return;
+    }
     if (n !== "Yang" && n !== "Gaya" && !names.includes(n)) names.push(n);
   };
   damage.rank.forEach(r => r.fruit.items.forEach(([n]) => add(n)));

@@ -9,8 +9,10 @@ export const data = baseData(rows);
 export const fresh = () => defaultSettings(baseData(rows));   // the settings of a first visit
 
 // What the database answers for an address: the rows of its table, a page at a time as dbGetAll asks for them, and
-// nothing for anything else. For the checks that replace fetch.
+// nothing for anything else. For the checks that replace fetch. It refuses what the page must never ask for: every column
+// of a table, or updated_by (editors' emails).
 export function answerFor(url, from = rows) {
+  if (/select=\*|updated_by/.test(decodeURIComponent(url))) throw new TypeError("the page must not ask for " + url);
   const table = /\/rest\/v1\/vz_(prices|settings|items|pity)\?/.exec(url);
   if (!table) return [];
   const q = new URL(url).searchParams, offset = +q.get("offset") || 0;

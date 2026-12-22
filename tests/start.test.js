@@ -15,16 +15,18 @@ const KEY = "vz-calc-v1", LANG = "vz-lang", DRAFT = "vz-admin-draft", SESSION = 
 const wait = (ms = 300) => new Promise(r => setTimeout(r, ms));
 
 // ----- the stand-in database
-let served = rows, failing = false, failingTable = null, gate = null, open = null;
+let served = rows, failing = false, failingTable = null, failingColumn = null, gate = null, open = null;
 const serve = other => { served = other; };
 const fail = on => { failing = on; };
 const failTable = name => { failingTable = name; };   // only this table's requests fail
+const failColumn = name => { failingColumn = name; };   // only requests that ask for this column fail
 const hold = () => { gate = new Promise(r => { open = r; }); };
 const release = () => { if (open) open(); gate = open = null; };
 globalThis.fetch = async url => {
   if (gate) await gate;
   if (failing) throw new TypeError("Failed to fetch");
   if (failingTable && String(url).includes("/rest/v1/" + failingTable + "?")) return new Response("{}", { status: 500 });
+  if (failingColumn && String(url).includes(failingColumn)) return new Response("{}", { status: 400 });
   return new Response(JSON.stringify(answerFor(String(url), served)), { status: 200, headers: { "Content-Type": "application/json" } });
 };
 const withSetting = (key, change) => ({ ...rows, settings: rows.settings.map(r => (r.key === key ? { ...r, value: change(r.value) } : r)) });
@@ -68,7 +70,7 @@ const blank = () => useApp.setState(s => ({ boot: "starting", data: null, settin
 
 const langBefore = localStorage.getItem(LANG), sessionBefore = localStorage.getItem(SESSION);
 const check = async (name, fn) => {
-  release(); fail(false); failTable(null); serve(rows); messages = [];
+  release(); fail(false); failTable(null); failColumn(null); serve(rows); messages = [];
   await clearCopy(); localStorage.removeItem(KEY); S().setLang("en"); blank();
   try { await fn(); ok(!messages.length, "logged: " + messages.join()); results.push("PASS  " + name); } catch (e) { results.push("FAIL  " + name + ": " + e.message); }
 };
@@ -232,6 +234,28 @@ await check("a load without guarantee numbers says so", async () => {
   ok(S().db.status === "ok" && S().db.noPity === true, "after a load without them: " + S().db.noPity);
   failTable(null); await S().loadShared();
   ok(S().db.status === "ok" && S().db.noPity === false, "after a normal load: " + S().db.noPity);
+});
+await check("a load whose prices lack their dates says so and leaves the saved copy as it is", async () => {
+  for (const column of ["by_editor", "updated_at"]) {
+    failColumn(null); await clearCopy(); await S().start();
+    ok(S().db.status === "ok" && S().db.noPriceDates === false, column + ", a normal load: " + S().db.noPriceDates);
+    const before = await copySaved();
+    failColumn(column); await S().loadShared(); await wait();
+    ok(S().boot === "ready" && S().db.status === "ok" && S().db.noPriceDates === true, column + ", a load without: " + S().db.noPriceDates);
+    const c = await readCopy(); ok(c.at === before.at && c.prices[0].updated_at, "the copy was replaced");
+  }
+});
+await check("the start ends even when IndexedDB cannot be named and the database is away", async () => {
+  const real = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+  Object.defineProperty(globalThis, "indexedDB", { get() { throw new Error("denied"); }, configurable: true });
+  try { fail(true); await S().start(); ok(S().boot === "unreachable", S().boot); }
+  finally { if (real) Object.defineProperty(globalThis, "indexedDB", real); else delete globalThis.indexedDB; }
+});
+await check("the stand-in database refuses a request for every column or for editors' emails", async () => {
+  for (const q of ["select=*", "select=%2A", "select=name,updated_by"]) {
+    let refused = false; try { await fetch("https://x.example/rest/v1/vz_prices?" + q); } catch (e) { refused = true; }
+    ok(refused, q);
+  }
 });
 await check("a price and a rule changed without the database survive a reload without it, and its return", async () => {
   await writeCopy({ v: 1, at: OLD, ...rows }); fail(true); await S().start();

@@ -96,7 +96,8 @@ export const useApp = create((set, get) => {
     settings: null,    // everything the user can change
     // dataAt: when the data on screen was read from the database (the copy's time when it came from there)
     // noPity: the last good load could not read the guarantee numbers
-    db: { on: DB_ON, status: DB_ON ? "loading" : "off", dataAt: null, noPity: false, editor: false, admin: false, saving: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
+    // noPriceDates: the last good load got the prices without when, or by whom, they were saved
+    db: { on: DB_ON, status: DB_ON ? "loading" : "off", dataAt: null, noPity: false, noPriceDates: false, editor: false, admin: false, saving: false, session: DB_ON ? read(SESSION_KEY) : null, note: null },
     lang: wanted,
     // the last 30 days of shared price changes (vz_price_history), fetched when a tab with prices first opens.
     // status: "idle" (not asked yet), "loading", "ok" or "error" (no table yet or no connection: no trend lines)
@@ -128,7 +129,7 @@ export const useApp = create((set, get) => {
     async start() {
       if (!DB_ON) { set({ boot: "notSetUp", missing: ["database"] }); return; }
       if (get().boot !== "ready") set({ boot: "starting", missing: [] });
-      copyRead = readTheCopy();
+      copyRead = readTheCopy().catch(() => {});   // a failed load waits for it, so it must never reject
       await Promise.all([copyRead, get().loadShared()]);
     },
 
@@ -201,15 +202,17 @@ export const useApp = create((set, get) => {
     async loadShared() {
       if (!DB_ON) return;
       patchDb({ status: "loading" });
-      let rows, stamps, editor, admin, noPity = false;
+      let rows, stamps, editor, admin, noPity = false, noPriceDates = false;
       try {
         const session = await freshSession();
         const [prices, settings, items, pity] = await Promise.all([
           // when each price was saved: by_editor only exists once supabase-price-freshness.sql has been run, and
           // a column the database does not have fails the whole request, so ask again with less
           dbGet("vz_prices?select=name,price,updated_at,by_editor", session)
-            .catch(() => dbGet("vz_prices?select=name,price,updated_at", session))
-            .catch(() => dbGet("vz_prices?select=name,price", session)),
+            .catch(() => {
+              noPriceDates = true;
+              return dbGet("vz_prices?select=name,price,updated_at", session).catch(() => dbGet("vz_prices?select=name,price", session));
+            }),
           dbGet("vz_settings?select=key,value", session),
           dbGet("vz_items?select=name,sort,data&order=sort", session),
           // this table only exists once supabase-admin-pity.sql has been run: until then there are simply no numbers
@@ -226,9 +229,9 @@ export const useApp = create((set, get) => {
       const missing = tryAdopt("database", rows, Array.isArray(stamps) ? stamps : []);
       if (missing.length) return loadFailed("notSetUp", missing);
       const at = new Date().toISOString();
-      patchDb({ status: "ok", dataAt: at, noPity, editor, admin });
-      // for the next visit; the page does not wait for it. Without the guarantee numbers an earlier copy is the better one.
-      if (!noPity) writeCopy({ v: 1, at, ...rows });
+      patchDb({ status: "ok", dataAt: at, noPity, noPriceDates, editor, admin });
+      // for the next visit; the page does not wait for it. When this load lacked a part, an earlier copy is the better one.
+      if (!noPity && !noPriceDates) writeCopy({ v: 1, at, ...rows });
     },
     // The price history, once per visit (or again with force, after a save). Never part of loadShared, so the
     // rest of the page does not wait for it.

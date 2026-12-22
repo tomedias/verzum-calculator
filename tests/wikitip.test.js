@@ -70,8 +70,8 @@ check("names translate from the map they are given", () => {
   ok(translateName({ Clam: "Amêijoa" }, "Clam") === "Amêijoa" && translateName(undefined, "Clam") === "Clam" && translateName({ Clam: "Amêijoa" }, "Clam (PvP)") === "Amêijoa (PvP)", "names");
 });
 check("only plain https addresses are used for pictures", () => {
-  ok(safeAddress("https://x.supabase.co/a.png") !== "" && safeAddress("http://localhost:8765/src/assets/sprite.png") !== "", "allowed");
-  ok(safeAddress('https://x/a.png") url(') === "" && safeAddress("javascript:1") === "" && safeAddress("http://elsewhere.example/a.png") === "" && safeAddress(undefined) === "", "refused");
+  ok(safeAddress("https://x.supabase.co/a.png") !== "", "allowed");
+  ok(safeAddress('https://x/a.png") url(') === "" && safeAddress("javascript:1") === "" && safeAddress("http://elsewhere.example/a.png") === "" && safeAddress("http://localhost:8790/src/assets/sprite.png") === "" && safeAddress(undefined) === "", "refused");
 });
 check("placement: below-right of the mouse when there is room", () => {
   const p = placeTip({ x: 100, y: 100 }, null, { width: 200, height: 150 }, { width: 1000, height: 800 });

@@ -6,6 +6,7 @@ const DB = "vz-data", STORE = "copy", KEY = "rows";
 const TIMEOUT_MS = 3000;
 
 // Opens the database, does one operation and closes it again, so two tabs never block each other.
+// idb: undefined for the browser's own, read in here because a browser that blocks storage can throw on the name alone.
 // Resolves { value } when the transaction has completed, null on any failure.
 function run(idb, mode, operation) {
   return new Promise(resolve => {
@@ -20,7 +21,7 @@ function run(idb, mode, operation) {
     const fail = () => finish(null);
     const timer = setTimeout(fail, TIMEOUT_MS);
     try {
-      const open = idb.open(DB, 1);
+      const open = (idb === undefined ? globalThis.indexedDB : idb).open(DB, 1);
       open.onupgradeneeded = () => open.result.createObjectStore(STORE);
       open.onerror = open.onblocked = fail;
       open.onsuccess = () => {
@@ -38,12 +39,12 @@ function run(idb, mode, operation) {
   });
 }
 
-export const readCopy = async (idb = globalThis.indexedDB) =>
+export const readCopy = async idb =>
   (await run(idb, "readonly", s => s.get(KEY)))?.value ?? null;
 
-export const writeCopy = async (value, idb = globalThis.indexedDB) =>
+export const writeCopy = async (value, idb) =>
   await run(idb, "readwrite", s => s.put(value, KEY)) !== null;
 
-export const clearCopy = async (idb = globalThis.indexedDB) => {
+export const clearCopy = async idb => {
   await run(idb, "readwrite", s => s.delete(KEY));
 };
