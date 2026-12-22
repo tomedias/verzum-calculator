@@ -44,8 +44,8 @@ src/lib/history.js          price history: records to points and SVG paths for t
 src/lib/wikiTip.js          the wiki tooltip: item numbers, fetching, cleaning and placing it
 src/components/             small shared pieces: Icon, Yang, Chips, Bill, CommitInput, Header, DbBar, StartScreen (shown
                             while there is no data), ErrorBoundary (the message in place of a tab that cannot be
-                            shown), Sparkline, PriceChart (the price history trend line and its big
-                            chart) and WikiTip (item tooltips)
+                            shown), Overlay (draws a dialog over the whole window), Sparkline, PriceChart (the
+                            price history trend line and its big chart) and WikiTip (item tooltips)
 src/tabs/calculator/        Calculator tab
 src/tabs/unlucky/           Bad luck tab: how unlucky an upgrade you already did was
 src/tabs/Pet.jsx            Pet tab

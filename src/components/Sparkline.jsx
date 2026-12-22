@@ -6,6 +6,7 @@ import { useApp } from "../store/useApp.js";
 import { groupRows, trendSeries, trendSummary, placePoints, stepPath, DAYS } from "../lib/history.js";
 import { useT, useName } from "../i18n/index.jsx";
 import PriceChart from "./PriceChart.jsx";
+import Overlay from "./Overlay.jsx";
 
 // The history grouped by price name, worked out once per download however many rows ask for it.
 let cacheRows = null, cacheGroups = {};
@@ -50,7 +51,7 @@ export default function Sparkline({ name }) {
         </svg>
         {look.text && <span>{look.text}</span>}
       </button>
-      {open && <PriceChart name={name} onClose={() => setOpen(false)} />}
+      {open && <Overlay><PriceChart name={name} onClose={() => setOpen(false)} /></Overlay>}
     </>
   );
 }

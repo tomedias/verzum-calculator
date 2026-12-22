@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../store/useApp.js";
 import Icon from "../../components/Icon.jsx";
+import Overlay from "../../components/Overlay.jsx";
 import { EQUIP_SLOTS, CLASSES, canWear } from "../../lib/damage/steps.js";
 import { useT, useName } from "../../i18n/index.jsx";
 
@@ -97,12 +98,14 @@ export default function EquipPanel() {
         </div>
       </div>
       {alchOpen && (
-        <div className="adm-modal" onClick={e => { if (e.target === e.currentTarget) setAlchOpen(false); }}>
-          <div className="adm-modal-box dmg-alch-box" role="dialog" aria-modal="true" aria-labelledby="dmg-alch-title">
-            <header><h2 id="dmg-alch-title">{t("dmg.alchemy")}</h2><button type="button" ref={closeRef} className="adm-x" aria-label={t("dmg.close")} onClick={() => setAlchOpen(false)}>×</button></header>
-            <div className="pad"><AlchemyPanel /></div>
+        <Overlay>
+          <div className="adm-modal" onClick={e => { if (e.target === e.currentTarget) setAlchOpen(false); }}>
+            <div className="adm-modal-box dmg-alch-box" role="dialog" aria-modal="true" aria-labelledby="dmg-alch-title">
+              <header><h2 id="dmg-alch-title">{t("dmg.alchemy")}</h2><button type="button" ref={closeRef} className="adm-x" aria-label={t("dmg.close")} onClick={() => setAlchOpen(false)}>×</button></header>
+              <div className="pad"><AlchemyPanel /></div>
+            </div>
           </div>
-        </div>
+        </Overlay>
       )}
     </div>
   );
