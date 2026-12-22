@@ -721,6 +721,14 @@ check("the damage columns have their own titles and texts in both languages; the
     for (const sec of SECTIONS.filter(x => !columnsFor("damage").includes(x))) ok(!("dmg.target." + sec in tx) && !("dmg.col." + sec in tx), lang + " has a text for a column that is not shown: " + sec);
   }
 });
+check("sorted by bonus % a step says no damage: the damage line's text is gone from both languages", () => {
+  for (const [lang, tx] of [["en", en], ["pt", pt]]) {
+    ok(!("dmg.dmgLine" in tx), lang + " still has dmg.dmgLine");
+    // the only damage texts left are the damage columns' own
+    const left = Object.keys(tx).filter(k => /^dmg\.(other|otherNone|target|col)\./.test(k)).map(k => k.split(".").pop());
+    ok(left.every(c => columnsFor("damage").includes(c)), lang + ": " + left.join());
+  }
+});
 
 // ----- a chain's next level that is still the best thing to do joins the entry (M3 → M8, not M3 → M5 then M5 → M8)
 check("consecutive best steps of one chain are joined into one entry, up to where something else wins", () => {

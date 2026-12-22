@@ -44,8 +44,8 @@ export default function SectionCard({ section, r, by = "bonus" }) {
     if (e.waitsOn && e.waitsOn.length) parts.push(t("dmg.needs", { list: [...new Set(e.waitsOn.map(gateText))].join(", ") }));
     if (e.step.note) parts.push(t("dmg.kills", e.step.note));
     if (e.step.replaces) parts.push(t("dmg.replaces", { name: n(e.step.replaces) }));
-    if (e.dmg && !byDamage) parts.push(t("dmg.dmgLine", { metins: pctText(e.dmg.metins), bosses: pctText(e.dmg.bosses) }));
-    // sorted by damage the gain beside the name is this column's own: only the other target is left to say
+    // sorted by bonus % a step says nothing about damage; sorted by damage the gain beside the name is this column's
+    // own, so only the other target is left to say
     if (e.dmg && byDamage) for (const c of columnsFor(by).filter(x => x !== section)) parts.push(pctText(e.dmg[c]) === "0" ? t("dmg.otherNone." + c) : t("dmg.other." + c, { pct: pctText(e.dmg[c]) }));
     return parts.join(" · ");
   };

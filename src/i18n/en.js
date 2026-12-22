@@ -316,7 +316,6 @@ export default {
   "dmg.other.bosses": "on bosses: +{pct}%",
   "dmg.otherNone.metins": "on Metins: nothing",
   "dmg.otherNone.bosses": "on bosses: nothing",
-  "dmg.dmgLine": "≈ +{metins}% damage on Metins outside dungeons, +{bosses}% on bosses in dungeons",
   "dmg.gainDmg": "+{pct}% damage",
   "dmg.perPctDmg": "{cost} per 1% damage",
   "dmg.target.metins": "Damage on Metin stones outside dungeons",

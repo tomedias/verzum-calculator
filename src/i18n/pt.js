@@ -316,7 +316,6 @@ export default {
   "dmg.other.bosses": "em bosses: +{pct}%",
   "dmg.otherNone.metins": "em Metins: nada",
   "dmg.otherNone.bosses": "em bosses: nada",
-  "dmg.dmgLine": "≈ +{metins}% de dano em Metins fora de masmorras, +{bosses}% em bosses nas masmorras",
   "dmg.gainDmg": "+{pct}% de dano",
   "dmg.perPctDmg": "{cost} por 1% de dano",
   "dmg.target.metins": "Dano em Pedras Metin fora de masmorras",
