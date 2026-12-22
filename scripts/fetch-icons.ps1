@@ -1,4 +1,6 @@
-# Adds missing item icons to the sprite sheet (src/assets/sprite.png) and their places to src/data/icons.js.
+# Adds missing item icons to the icon sheet (the picture the database's "icons" row names). It writes the new sheet to
+# scripts/out/sprite-<date>-<time>.png and supabase-icons.sql, which points the row at it and says where each icon sits.
+# First upload the picture to the vz-icons bucket, folder "site", then run the SQL in the Supabase SQL Editor.
 # The icons come from the Verzum wiki: every item picture there has the item's English name as its alt text.
 #
 # Run from the project folder, with the names to add and the wiki system pages to look on:
@@ -13,14 +15,24 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
+. (Join-Path $PSScriptRoot 'server-file.ps1')
 $root = Split-Path -Parent $PSScriptRoot
-$spriteFile = Join-Path $root 'src/assets/sprite.png'
-$iconsFile = Join-Path $root 'src/data/icons.js'
-$COLS = 20; $CELLW = 32; $CELLH = 96   # the sprite's grid: 20 columns of 32 x 96 cells (see icons.js). PowerShell names ignore case: keep these distinct
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$iconsText = [IO.File]::ReadAllText($iconsFile)
-$Names = @($Names | Where-Object { $iconsText -notmatch ('"' + [regex]::Escape($_) + '":') })
-if (-not $Names.Count) { 'Every name already has an icon.'; return }
+$server = Get-ServerFile
+$icons = Get-SettingValue $server 'icons'
+$cells = $icons['cells']
+# the sheet's grid: cells of 32 x 96, "cols" to a row. PowerShell names ignore case: keep these distinct
+$COLS = [int]$icons['cols']; $CELLW = 32; $CELLH = 96
+
+# the sheet as it is now
+$answer = Invoke-WebRequest -UseBasicParsing $icons['sheet']
+$old = [System.Drawing.Image]::FromStream((New-Object IO.MemoryStream (, $answer.RawContentStream.ToArray())))
+Write-Host "Current sheet: $($old.Width) x $($old.Height), $($cells.Count) icons"
+
+$Names | Where-Object { $cells.Keys -contains $_ } | ForEach-Object { "Skipped, it already has an icon: $_" }
+$Names = @($Names | Where-Object { $cells.Keys -notcontains $_ })
+if (-not $Names.Count) { 'Nothing to add.'; return }
 
 # picture address per name, from the pages' <img ... src="…" alt="name">
 $src = @{}
@@ -50,19 +62,18 @@ foreach ($n in $Names | Where-Object { -not $src.ContainsKey($_) }) {
   } catch { }
 }
 
-# the next free cell: one past the highest [column, row] in icons.js
+# the next free cell: one past the highest [column, row, height] in the row
 $last = -1
-foreach ($m in [regex]::Matches($iconsText, '\[(\d+), (\d+), \d+\]')) { $i = [int]$m.Groups[2].Value * $COLS + [int]$m.Groups[1].Value; if ($i -gt $last) { $last = $i } }
+foreach ($cell in $cells.Values) { $i = [int]$cell[1] * $COLS + [int]$cell[0]; if ($i -gt $last) { $last = $i } }
 $next = $last + 1
 
-$old = [System.Drawing.Image]::FromFile($spriteFile)
 $need = [Math]::Ceiling(($next + $Names.Count) / $COLS) * $CELLH
 $sheet = New-Object System.Drawing.Bitmap $old.Width, ([Math]::Max($old.Height, $need)), ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $g = [System.Drawing.Graphics]::FromImage($sheet)
 $g.DrawImage($old, 0, 0, $old.Width, $old.Height)
 $old.Dispose()
 
-$added = @()
+$added = 0
 foreach ($n in $Names) {
   if (-not $src.ContainsKey($n)) { "No picture found for: $n"; continue }
   $bytes = (Invoke-WebRequest -UseBasicParsing $src[$n]).Content
@@ -71,17 +82,24 @@ foreach ($n in $Names) {
   $ih = [Math]::Min($img.Height, $CELLH); $iw = [Math]::Min($img.Width, $CELLW)
   $g.DrawImage($img, $col * $CELLW + [Math]::Floor(($CELLW - $iw) / 2), $row * $CELLH, $iw, $ih)
   $img.Dispose()
-  $added += '  "' + $n + '": [' + $col + ', ' + $row + ', ' + $ih + ']'
+  $cells[[string]$n] = @([int]$col, [int]$row, [int]$ih)
+  $added++
   $next++
 }
 $g.Dispose()
-$tmp = $spriteFile + '.new.png'
-$sheet.Save($tmp, [System.Drawing.Imaging.ImageFormat]::Png)
-$sheet.Dispose()
-Move-Item -Force $tmp $spriteFile
+if (-not $added) { $sheet.Dispose(); 'Nothing added.'; return }
 
-if ($added.Count) {
-  $iconsText = $iconsText -replace '\]\s*\r?\n\};\s*$', ("],`n" + ($added -join ",`n") + "`n};`n")
-  [IO.File]::WriteAllText($iconsFile, $iconsText, (New-Object Text.UTF8Encoding $false))
-}
-"Added $($added.Count) icon(s)."
+$name = 'sprite-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.png'
+$outDir = Join-Path $PSScriptRoot 'out'
+New-Item -ItemType Directory -Force $outDir | Out-Null
+$spriteFile = Join-Path $outDir $name
+$sheet.Save($spriteFile, [System.Drawing.Imaging.ImageFormat]::Png)
+$sheet.Dispose()
+
+$config = [IO.File]::ReadAllText((Join-Path $root 'src/config.js'), [Text.Encoding]::UTF8)
+$database = [regex]::Match($config, 'url:\s*"([^"]*)"').Groups[1].Value.TrimEnd('/')
+$icons['sheet'] = "$database/storage/v1/object/public/vz-icons/site/$name"
+Write-SettingSql 'icons' (ConvertTo-ServerJson $icons) 'supabase-icons.sql'
+if ((Get-Item $spriteFile).Length -gt 2MB) { Write-Warning 'The picture is over 2 MB, the most the vz-icons bucket takes.' }
+"Added $added icon(s)."
+"First upload $spriteFile to the vz-icons bucket, folder site. Only then run supabase-icons.sql."

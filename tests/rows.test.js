@@ -9,7 +9,11 @@ import { rows } from "./fixture.js";
 
 const results = [];
 const ok = (cond, what) => { if (!cond) throw new Error(what); };
-const check = (name, fn) => { try { fn(); results.push("PASS  " + name); } catch (e) { results.push("FAIL  " + name + ": " + e.message); } };
+// a check that returns a promise is finished when the promise is: await those
+const check = (name, fn) => {
+  const pass = () => results.push("PASS  " + name), fail = e => results.push("FAIL  " + name + ": " + e.message);
+  try { const r = fn(); return r && r.then ? r.then(pass, fail) : pass(); } catch (e) { fail(e); }
+};
 
 const without = key => ({ ...rows, settings: rows.settings.filter(r => r.key !== key) });
 const withRow = (key, value) => ({ ...rows, settings: rows.settings.filter(r => r.key !== key).concat({ key, value }) });
@@ -74,6 +78,13 @@ check("tabsOf drops damage without its data", () => ok(tabsOf(site, ["calculator
 check("tabsOf never returns nothing", () => ok(tabsOf({ tabs: ["nope"] }, ["calculator", "prices"], true).join() === "calculator", "tabs"));
 check("languagesOf offers only languages the code has", () => ok(languagesOf(site, ["en", "pt"]).join() === "pt" && languagesOf({ languages: [] }, ["en", "pt"]).join() === "en", "languages"));
 check("no interface text names the server", () => { for (const [l, d] of [["en", en], ["pt", pt]]) for (const k in d) ok(!/verzum/i.test(d[k]), l + " " + k); });
+await check("no source file imports built-in game data", async () => {
+  for (const f of ["src/store/useApp.js", "src/store/settings.js", "src/store/shared.js", "src/i18n/index.jsx", "src/components/Icon.jsx", "src/components/Header.jsx", "src/lib/wikiTip.js", "src/lib/damage/steps.js"]) {
+    const text = await (await fetch("../" + f, { cache: "no-store" })).text();
+    ok(!/from "[^"]*(\/data\/|names\.pt|assets\/(logo|sprite))/.test(text), f);
+  }
+  ok((await fetch("../src/data/items.js", { cache: "no-store" })).status === 404, "src/data is still there");
+});
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;
 const summary = (results.length - failed) + " passed, " + failed + " failed";

@@ -38,10 +38,10 @@ export async function dbGetAll(path, session) {
   }
 }
 
-export async function dbUpsert(table, rows, key, session, keepExisting) {
+export async function dbUpsert(table, rows, key, session) {
   const r = await fetch(base() + "/rest/v1/" + table + "?on_conflict=" + key, {
     method: "POST",
-    headers: { ...headers(session), Prefer: "resolution=" + (keepExisting ? "ignore" : "merge") + "-duplicates,return=minimal" },
+    headers: { ...headers(session), Prefer: "resolution=merge-duplicates,return=minimal" },
     body: JSON.stringify(rows),
   });
   if (!r.ok) {

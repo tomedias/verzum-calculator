@@ -1,6 +1,5 @@
 // Checks that nothing the page shows depends on the key order of an object from the database: Postgres `jsonb` does not
 // keep it. No test library: see index.html for how to run them.
-import { builtInRows } from "../src/data/asRows.js";
 import { baseData } from "../src/store/rows.js";
 import { defaultSettings, damageItemNames } from "../src/store/settings.js";
 import { applyShared, makePublished } from "../src/store/shared.js";
@@ -19,7 +18,6 @@ const check = (name, fn) => { try { fn(); results.push("PASS  " + name); } catch
 const keysReversed = v => Array.isArray(v) ? v.map(keysReversed)
   : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).reverse().map(k => [k, keysReversed(v[k])])) : v;
 const value = key => rows.settings.find(r => r.key === key).value;
-const builtIn = builtInRows({ logo: "", sheet: "" });
 
 // Every list must be the same text on both sides; all that differ are named together.
 function sameLists(got, wanted) {
@@ -89,21 +87,12 @@ check("database key order changes nothing the page builds", () => {
   };
   sameLists(lists(reversed), lists(rows));
 });
-check("Damage tab steps from the database come out in the same order as from the built-in files", () => {
-  const db = baseData(rows).damage, own = baseData(builtIn).damage;
-  const lists = damage => ({
-    "allSteps, fresh player": stepText(allSteps(data.extra, damage, fresh(), world)),
-    "allSteps, equipped player": stepText(allSteps(data.extra, damage, dressed(), world)),
-    "equipmentSteps, every item and class": everyEquipment(damage),
-    "rankSection, entries and what they include": ranking(damage),
-    permanentItems: permanentItems(damage).map(x => x.name),
+check("the parts of extra and the rules keep a fixed order", () => {
+  const db = baseData(rows);
+  sameLists({ extra: Object.keys(db.extra), rules: Object.keys(db.defaults.rules) }, {
+    extra: ["tools", "evo", "skills", "skins", "book", "passive", "passives4", "pbooks", "crp", "esp", "mount", "biology"],
+    rules: ["bless", "warMax", "warP", "hb", "nobleMax", "nobleRamp", "magicPity"],
   });
-  sameLists(lists(db), lists(own));
-});
-check("the parts of extra and the rules keep the order of the built-in files", () => {
-  const db = baseData(rows), own = baseData(builtIn), raw = key => builtIn.settings.find(r => r.key === key).value;
-  sameLists({ extra: Object.keys(db.extra), rules: Object.keys(db.defaults.rules) }, { extra: Object.keys(raw("extra")), rules: Object.keys(raw("rules").rules) });
-  sameLists({ extra: Object.keys(own.extra) }, { extra: Object.keys(raw("extra")) });
   // a part or rule this version does not know is kept, after the known ones
   const odd = baseData({ ...rows, settings: rows.settings.map(r => (r.key === "extra" ? { ...r, value: { zz: 1, ...r.value } } : r)) });
   ok(odd.extra.zz === 1 && Object.keys(odd.extra).pop() === "zz", Object.keys(odd.extra).join());

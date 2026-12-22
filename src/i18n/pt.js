@@ -1,6 +1,6 @@
 // Texto da interface em português. Tem de ter as mesmas chaves que en.js.
 // {nome} é substituído por um valor; <b>…</b> fica a negrito e <a>…</a> é uma ligação.
-// Os nomes de itens, materiais e pergaminhos estão em names.pt.js.
+// Os nomes de itens, materiais e pergaminhos vêm da base de dados (a linha `names`).
 export default {
   "app.title": "Calculadora de melhorias",
   "app.fanTool": "Ferramenta não oficial de fãs",

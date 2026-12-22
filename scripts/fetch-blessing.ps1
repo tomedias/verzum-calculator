@@ -1,4 +1,4 @@
-# Reads the wiki's "Fails for Verzum blessing" number for every level of every item in src/data/items.js
+# Reads the wiki's "Fails for Verzum blessing" number for every level of every item in the database
 # and writes:
 #   scripts/out/blessing-raw.csv        one line per item and level, as the wiki gives it
 #   supabase-pity-from-wiki.sql         rows for public.vz_pity, ready for the Supabase SQL Editor
@@ -16,17 +16,15 @@ $root = Split-Path -Parent $PSScriptRoot
 $api = 'https://wiki.verzum.to/api/wiki/tip/{0}?lang=en'
 $delayMs = 200
 
-# --- 1. Items from items.js -------------------------------------------------------------------------------
-$pattern = '"n": "(?<n>(?:[^"\\]|\\.)*)", "id": (?<id>\d+), "cat": "(?<cat>[^"]*)", "cls": "(?<cls>[^"]*)",.*?"mx": (?<mx>\d+)'
-$items = foreach ($line in Get-Content -Encoding UTF8 (Join-Path $root 'src\data\items.js')) {
-  $m = [regex]::Match($line, $pattern)
-  if (-not $m.Success) { continue }
+# --- 1. Items from the database ---------------------------------------------------------------------------
+. (Join-Path $PSScriptRoot 'server-file.ps1')
+$items = foreach ($data in Get-ServerItems (Get-ServerFile)) {
   [pscustomobject]@{
-    Name = $m.Groups['n'].Value -replace '\\(.)', '$1'
-    Id   = [int]$m.Groups['id'].Value
-    Cat  = $m.Groups['cat'].Value
-    Cls  = $m.Groups['cls'].Value
-    Max  = [int]$m.Groups['mx'].Value
+    Name = $data['n']
+    Id   = [int]$data['id']
+    Cat  = $data['cat']
+    Cls  = $data['cls']
+    Max  = $data['steps'].Count
   }
 }
 $skipped = @($items | Where-Object { $_.Id -le 0 })
