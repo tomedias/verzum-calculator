@@ -2,7 +2,7 @@ import { useApp } from "../../store/useApp.js";
 import LevelSelect from "../../components/LevelSelect.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
-import { sectionOf, permanentItems, bonusSections, SECTIONS } from "../../lib/damage/steps.js";
+import { sectionOf, permanentItems, bonusSections, gainLabel, SECTIONS } from "../../lib/damage/steps.js";
 import Icon from "../../components/Icon.jsx";
 import { parseNum, short } from "../../lib/format.js";
 import EquipPanel from "./EquipPanel.jsx";
@@ -90,9 +90,10 @@ export default function HavePanel() {
           <div className="dmg-perms" role="group" aria-label={t("dmg.perms")}>
             {permanentItems(damage).map(x => {
               const have = !!E.perms[x.name], secs = bonusSections(x.gain);
-              const where = secs.length === SECTIONS.length ? t("dmg.allSections") : secs.map(s => t("dmg.sec." + s)).join(", ");
-              // what the tile says: the damage it adds, else the set it belongs to
-              const caption = secs.length ? "+" + x.gain[secs[0]] + "% " + where : x.sets.map(n).join(", ");
+              const everywhere = secs.length === SECTIONS.length && SECTIONS.every(s => s in x.gain);
+              const where = everywhere ? t("dmg.allSections") : secs.map(s => t(gainLabel(s).key, undefined, s)).join(", ");
+              // what the tile says: what it adds (points for a stat, a percentage for the rest), else the set it belongs to
+              const caption = secs.length ? "+" + x.gain[secs[0]] + gainLabel(secs[0]).unit + " " + where : x.sets.map(n).join(", ");
               return (
                 <button type="button" key={x.name} id={"dmg-perm-" + x.vnum} className={"dmg-perm" + (have ? " owned" : "")} aria-pressed={have}
                   aria-label={n(x.name) + ": " + (have ? t("dmg.haveIt") : t("dmg.notYet"))}

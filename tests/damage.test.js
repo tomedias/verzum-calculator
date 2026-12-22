@@ -3,7 +3,7 @@ import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps, stoneTopLevel } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps, stoneTopLevel, gainLabel } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, columnsFor, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
@@ -792,6 +792,18 @@ check("stat steps rank in the damage view only, and your attack and stats are sa
   const m = mergeSettings(d, { ext: { stats: { attack: 2371, str: 90, dex: "x" }, group: 1 } }, data).ext;
   ok(m.stats.attack === 2371 && m.stats.str === 90 && m.stats.dex === 0 && m.group === 1, JSON.stringify(m.stats));
   ok(mergeSettings(d, { ext: { group: 5 } }, data).ext.group === 0, "bad group");
+});
+
+// ----- what a tile or a tooltip says a bonus is
+check("every bonus a permanent item or a dragon stone gives has a caption, and stat points are not a percentage", () => {
+  const keys = new Set();
+  for (const x of permanentItems(damage)) for (const k of Object.keys(x.gain)) keys.add(k);
+  for (const b of Object.values(damage.alchemy || {})) for (const k of Object.keys(b)) keys.add(k);
+  for (const k of ["monsters", "mm", "avg", "str"]) ok(keys.has(k), "the data has no " + k + " bonus: " + [...keys].join());
+  for (const k of keys) for (const [lang, tx] of [["en", en], ["pt", pt]]) ok(typeof tx[gainLabel(k).key] === "string", lang + " has no text for " + gainLabel(k).key);
+  ok(gainLabel("metins").key === "dmg.sec.metins" && gainLabel("mm").key === "dmg.stat.mm" && gainLabel("str").key === "dmg.stat.str", "text keys");
+  for (const k of ["mm", "avg", "bosses"]) ok(gainLabel(k).unit === "%", k + " is a percentage");
+  for (const k of ["str", "int", "dex", "vit"]) ok(gainLabel(k).unit === "", k + " is points, not a percentage");
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

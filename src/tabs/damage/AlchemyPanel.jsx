@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useApp } from "../../store/useApp.js";
 import Icon from "../../components/Icon.jsx";
-import { STONES, alchemyItem, stoneTopLevel, bonusSections } from "../../lib/damage/steps.js";
+import { STONES, alchemyItem, stoneTopLevel, bonusSections, gainLabel } from "../../lib/damage/steps.js";
 import { useT, useName } from "../../i18n/index.jsx";
 import circleArt from "../../assets/alchemy-circle.png";
 
@@ -29,7 +29,7 @@ export default function AlchemyPanel() {
   // the stone's own tooltip: the wiki only has +0 stones, so its name at the top level and the damage bonus it gives
   const tip = (key, g) => {
     const b = (damage.alchemy && damage.alchemy[key]) || {};
-    const lines = bonusSections(b).map(sec => "+" + b[sec][g - 1] + "% " + t("dmg.sec." + sec));
+    const lines = bonusSections(b).map(sec => "+" + b[sec][g - 1] + gainLabel(sec).unit + " " + t(gainLabel(sec).key, undefined, sec));
     return [n(alchemyItem(key, g)) + " +" + stoneTopLevel(g)].concat(lines).join("\n");
   };
 

@@ -21,6 +21,9 @@ export const SECTIONS = ["monsters", "metins", "bosses", "dungeons"];
 // object's keys. Ones the page does not know come last.
 const BONUS_ORDER = [...SECTIONS, "avg", "mm", "str", "int", "dex", "vit"];
 export const bonusSections = gain => BONUS_ORDER.filter(k => k in gain).concat(Object.keys(gain).filter(k => !BONUS_ORDER.includes(k)).sort());
+// How one of those reads on a tile or in a tooltip: the text key of its name (the four sections have short names of
+// their own, everything else is named as in "Your bonuses now") and its unit: stat points (Strength +12) are no percentage.
+export const gainLabel = key => ({ key: (SECTIONS.includes(key) ? "dmg.sec." : "dmg.stat.") + key, unit: STAT_POINTS.has(key) ? "" : "%" });
 export const SKILL_MASTER_LEVEL = 103;   // the Skill Master set opens at this level (from the game, not on the wiki)
 
 // Which of the four sections a bonus text is about, or null; "mm" (magic/melee attack) and "avg" (average damage)
