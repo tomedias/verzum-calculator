@@ -42,6 +42,29 @@ check("old saved settings with unknown names still load", () => {
   // the item the site starts on is shown instead, as it always was
   ok(out.settings.sel.item === rows.settings.find(r => r.key === "site").value.start.item && !("No such material" in out.settings.prices), out.settings.sel.item);
 });
+check("a malformed damage row reads as no damage data", () => {
+  for (const bad of [{ rank: [] }, "x", [], { rank: [], temporary: [], sets: {} }]) {
+    const d = baseData(withRow("damage", bad));
+    ok(d.damage === null, JSON.stringify(bad)); ok(defaultSettings(d).prices, "settings");
+  }
+  ok(baseData(rows).damage, "the fixture has its damage data");
+});
+check("malformed optional rows read as empty", () => {
+  const bad = { names: "x", vnums: 5, damageRecipes: [], crafts: {} };
+  const d = baseData(Object.entries(bad).reduce((r, [key, value]) => ({ ...r, settings: r.settings.filter(x => x.key !== key).concat({ key, value }) }), rows));
+  const empty = (v, what) => ok(JSON.stringify(v) === "{}", what + " " + JSON.stringify(v));
+  empty(d.names, "names"); empty(d.vnums, "vnums"); empty(d.damage.recipes, "recipes");
+  ok(Array.isArray(d.damage.leftOut) && !d.damage.leftOut.length && Array.isArray(d.crafts) && !d.crafts.length, "lists");
+  empty(baseData(withRow("names", { pt: "x" })).names.pt, "names.pt");
+  const r = baseData(withRow("damageRecipes", { recipes: [], leftOut: "x" })).damage;
+  empty(r.recipes, "recipes inside"); ok(Array.isArray(r.leftOut) && !r.leftOut.length, "leftOut inside");
+  ok(defaultSettings(d).prices, "settings");
+});
+check("extra whose mount has no skills list counts as missing", () => {
+  const extra = rows.settings.find(r => r.key === "extra").value;
+  for (const mount of [{}, { skills: {} }]) ok(missingRows(withRow("extra", { ...extra, mount })).includes("extra"), JSON.stringify(mount));
+  ok(missingRows(rows).length === 0, "the fixture lacks nothing");
+});
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;
 const summary = (results.length - failed) + " passed, " + failed + " failed";
