@@ -29,6 +29,7 @@ src/store/shared.js         converting between the page's data and database rows
 src/lib/logic.js            the upgrade maths (no React)
 src/lib/format.js           number parsing and formatting
 src/lib/bills.js            adding up items and Yang for the Pet and Passives tabs
+src/lib/passiveTable.js     the Passives tab's tables of what each level gives: which levels to show
 src/lib/mount.js            mount levelling rules: which evolutions a level range needs
 src/lib/pity.js             the "fails until guaranteed" numbers: database rows, a visitor's temporary numbers, typed input
 src/lib/unlucky.js          the Bad luck maths: chance of that many fails, what the player paid, and a simulation of other players

@@ -1,6 +1,7 @@
 import { useApp } from "../store/useApp.js";
 import { priceOf, bill, lineCost, cheapestRecipe, PASSIVE_LEVELS, readings, bookPassiveLines } from "../lib/bills.js";
-import { short, qty } from "../lib/format.js";
+import { passiveTables, levelRows, currentRow } from "../lib/passiveTable.js";
+import { short, qty, full } from "../lib/format.js";
 import Icon from "../components/Icon.jsx";
 import Yang from "../components/Yang.jsx";
 import Chips from "../components/Chips.jsx";
@@ -23,11 +24,39 @@ function LevelPair({ skill, from, to }) {
   );
 }
 
+// What one passive gives at each level that adds something, with the player's level marked.
+function BonusTable({ table, skill, level }) {
+  const t = useT();
+  const n = useName();
+  const lang = useApp(s => s.lang);
+  const rows = levelRows(table), now = currentRow(rows, level);
+  const title = n(skill.name) + (table.solo === undefined ? "" : " (" + t(table.solo ? "pas.solo" : "pas.group") + ")");
+  return (
+    <section className="pas-gives" aria-label={title}>
+      <h3><Icon name={skill.icon} size={24} />{title}</h3>
+      <div className="scrollx">
+        <table>
+          <thead><tr><th>{t("pas.level")}</th>{table.rows.map(r => <th key={r.name} className="num">{(r.names && r.names[lang]) || n(r.name)}</th>)}</tr></thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.level} className={r.level === now ? "pas-now" : ""} aria-current={r.level === now ? "true" : undefined}>
+                <td><b>{PASSIVE_LEVELS[r.level]}</b></td>
+                {r.values.map((v, k) => <td key={k} className={"num" + (r.changed[k] ? "" : " pas-same")}>+{full(v)}{table.rows[k].pct ? "%" : ""}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 export default function Passives() {
   const t = useT();
   const n = useName();
   const settings = useApp(s => s.settings);
   const X = useApp(s => s.data.extra);
+  const gives = passiveTables(useApp(s => s.data.damage)).filter(g => X.passives4.some(p => p.key === g.key));
   const E = settings.ext, px = priceOf(settings);
   const lines = [];   // everything selected; the bill adds it up
 
@@ -96,6 +125,12 @@ export default function Passives() {
               </table>
             </div>
           </section>
+
+          {gives.length > 0 && <section className="card" id="pas-gives">
+            <div className="toolhead"><h2>{t("pas.givesTitle")}</h2></div>
+            <p className="pad mute" style={{ paddingTop: 0, paddingBottom: 0, margin: 0, maxWidth: "85ch" }}>{t("pas.givesHelp")}</p>
+            {gives.map((g, i) => <BonusTable key={i} table={g} skill={X.passives4.find(p => p.key === g.key)} level={E[g.key][0]} />)}
+          </section>}
 
           <section className="card">
             <div className="toolhead"><h2>{t("pas.profTitle")}</h2></div>

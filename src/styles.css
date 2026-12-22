@@ -279,6 +279,11 @@ tr.got .have{border-color:var(--good);color:var(--good)}
 .linkbtn:hover{color:var(--gold-hi)}
 .sel{padding:5px 8px;border:1px solid var(--line2);border-radius:3px;background:var(--well)}
 .row-off td{opacity:.55}
+.pas-gives{padding:12px 14px 0}.pas-gives:last-child{padding-bottom:14px}
+.pas-gives h3{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:16px;color:var(--gold)}
+.pas-gives th{white-space:normal;vertical-align:bottom}
+.pas-same{color:var(--mute);opacity:.6}
+.pas-now td{background:var(--wine)}
 td input[type=checkbox]{accent-color:var(--gold-deep);width:16px;height:16px}
 .toolhead{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 14px}
 .toolhead h2{font-size:20px;margin-right:auto}

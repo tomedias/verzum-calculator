@@ -106,6 +106,32 @@ foreach ($t in $tables) {
     $passives[$k][$sec] = Expand-Levels $labels $row[1..($row.Count - 1)]
   }
 }
+# every bonus of every passive at the levels the wiki lists, for the Passives tab. The Portuguese page has the same
+# tables in the same order, and gives the bonuses' Portuguese names.
+function Get-LevelTables($all) { @($all | Where-Object { $_.rows.Count -ge 2 -and $_.rows[0].Count -ge 3 -and $_.rows[0][1] -eq '1' -and $_.rows[0][-1] -eq 'P' }) }
+$levelTables = Get-LevelTables $tables
+$levelTablesPt = Get-LevelTables @(Get-Tables (Get-Wiki 'https://wiki.verzum.to/pt/systems/passive_skills'))
+if ($levelTablesPt.Count -ne $levelTables.Count) { throw "The Portuguese passive page has $($levelTablesPt.Count) tables, the English one $($levelTables.Count)." }
+$passiveTables = @()
+for ($i = 0; $i -lt $levelTables.Count; $i++) {
+  $t = $levelTables[$i]; $pt = $levelTablesPt[$i]
+  $name = $keys.Keys | Where-Object { $t.before -match ([regex]::Escape($_) + '( In a group)?$') } | Select-Object -First 1
+  $solo = $t.before.EndsWith('Solo')
+  if ($solo) { $name = 'Leadership' }
+  if (-not $name) { throw "No passive found for the table after: $($t.before)" }
+  $cols = $t.rows[0].Count - 1
+  if ($pt.rows.Count -ne $t.rows.Count) { throw "The Portuguese table of $name has other rows than the English one." }
+  $rows = @()
+  for ($r = 1; $r -lt $t.rows.Count; $r++) {
+    $cells = $t.rows[$r][1..$cols]
+    # "+1.239" is 1239: the wiki writes thousands with a point
+    $values = @($cells | ForEach-Object { $x = $_ -replace '[+%\s]', ''; if ($x -match '^\d+(\.\d{3})+$') { $x = $x -replace '\.', '' }; [double]$x })
+    $rows += [ordered]@{ name = $t.rows[$r][0]; names = @{ pt = $pt.rows[$r][0] }; pct = [bool]($cells[0] -match '%'); values = $values }
+  }
+  $entry = [ordered]@{ key = $keys[$name]; levels = @($t.rows[0][1..$cols] | ForEach-Object { Get-LevelIndex $_ }); rows = $rows }
+  if ($name -eq 'Leadership') { $entry.solo = $solo }
+  $passiveTables += $entry
+}
 # set bonuses: section 4 of the page; "Set bonus: ..." follows each set's table
 $setText = Clean($html.Substring($html.IndexOf('4. Passive set bonuses')))
 $sets = @()
@@ -253,7 +279,7 @@ foreach ($set in $sets) { foreach ($n in @($set.items)) { $c = $cards | Where-Ob
 
 $data = [ordered]@{
   fetched = (Get-Date -Format 'yyyy-MM-dd')
-  passives = $passives; sets = $sets; rank = $rank; temporary = $temporary; permanent = $permanent; equipment = $equipment; equipClasses = $equipClasses; alchemy = $alchemy; itemVnums = $itemVnums
+  passives = $passives; passiveTables = $passiveTables; sets = $sets; rank = $rank; temporary = $temporary; permanent = $permanent; equipment = $equipment; equipClasses = $equipClasses; alchemy = $alchemy; itemVnums = $itemVnums
 }
 $current = Get-SettingValue $server 'damage' -Optional
 if ($null -ne $current) {
