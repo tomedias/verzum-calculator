@@ -5,7 +5,7 @@ import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
 import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps, stoneTopLevel } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
-import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
+import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, columnsFor, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
 import { data, fresh } from "./fixture.js";
 
@@ -701,6 +701,25 @@ check("stats and the sort choice are saved and checked", () => {
   const m = mergeSettings(d, { ext: { stats: { monsters: 161, metins: "x", avg: -5, junk: 3 }, sortBy: "damage" } }, data).ext;
   ok(m.stats.monsters === 161 && m.stats.metins === 0 && m.stats.avg === -5 && !("junk" in m.stats) && m.sortBy === "damage", JSON.stringify(m.stats) + m.sortBy);
   ok(mergeSettings(d, { ext: { sortBy: "fast" } }, data).ext.sortBy === "bonus", "bad sort");
+});
+check("sorting by damage gives two columns, Metins and bosses; sorting by bonus % gives the four sections", () => {
+  ok(columnsFor("bonus").join() === "monsters,metins,bosses,dungeons" && columnsFor("bonus").join() === SECTIONS.join(), "bonus %: " + columnsFor("bonus").join());
+  ok(columnsFor("damage").join() === "metins,bosses", "damage: " + columnsFor("damage").join());
+  ok(columnsFor(undefined).join() === SECTIONS.join(), "nothing saved: the four sections");
+  for (const c of columnsFor("damage")) ok(TARGETS[c], "a damage column is a target: " + c);
+  // a damage column ranks as the section of the same name does: same steps, same order, same numbers
+  const steps = [mk("a", 1, { metins: 10 }), mk("b", 1, { monsters: 10 }), mk("c", 3, { bosses: 5, dungeons: 5 })];
+  const got = Object.fromEntries(columnsFor("damage").map(c => [c, rankSection(steps, c, tpx, 0, { by: "damage", stats: { metins: 300 } }).ranked.map(e => e.step.id).join()]));
+  ok(got.metins === "b,a" && got.bosses === "b,c", JSON.stringify(got));
+});
+check("the damage columns have their own titles and texts in both languages; the sections keep theirs", () => {
+  ok(en["dmg.col.metins"] === "Metins" && en["dmg.col.bosses"] === "Bosses", en["dmg.col.metins"] + ", " + en["dmg.col.bosses"]);
+  ok(en["dmg.sec.metins"] === "Metin stones", "bonus % keeps Metin stones");
+  for (const [lang, tx] of [["en", en], ["pt", pt]]) {
+    for (const sec of columnsFor("bonus")) ok(tx["dmg.sec." + sec], lang + " dmg.sec." + sec);
+    for (const c of columnsFor("damage")) for (const k of ["dmg.col.", "dmg.target.", "dmg.other.", "dmg.otherNone."]) ok(tx[k + c], lang + " " + k + c);
+    for (const sec of SECTIONS.filter(x => !columnsFor("damage").includes(x))) ok(!("dmg.target." + sec in tx) && !("dmg.col." + sec in tx), lang + " has a text for a column that is not shown: " + sec);
+  }
 });
 
 // ----- a chain's next level that is still the best thing to do joins the entry (M3 → M8, not M3 → M5 then M5 → M8)

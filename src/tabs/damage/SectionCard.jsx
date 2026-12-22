@@ -1,5 +1,5 @@
 import { short } from "../../lib/format.js";
-import { bundleRuns, equipRange, levelRange } from "../../lib/damage/rank.js";
+import { bundleRuns, equipRange, levelRange, columnsFor } from "../../lib/damage/rank.js";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
 import Yang from "../../components/Yang.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
@@ -21,11 +21,13 @@ export function useStepLabel() {
 
 const pctText = v => String(Math.round(v * 100) / 100);
 
-// One of the four sections: what to do next and the rest, from rankSection's result (lib/damage/rank.js).
+// One column: what to do next and the rest, from rankSection's result (lib/damage/rank.js). Sorted by bonus % it is
+// one of the four sections; sorted by damage, one of the two targets (Metins, bosses).
 export default function SectionCard({ section, r, by = "bonus" }) {
   const t = useT();
   const label = useStepLabel();
   const n = useName();
+  const byDamage = by === "damage", title = t((byDamage ? "dmg.col." : "dmg.sec.") + section);
   const gateText = g => t("dmg.gate." + g.kind, { need: g.need });
   const extraText = e => {
     const parts = [];
@@ -42,7 +44,9 @@ export default function SectionCard({ section, r, by = "bonus" }) {
     if (e.waitsOn && e.waitsOn.length) parts.push(t("dmg.needs", { list: [...new Set(e.waitsOn.map(gateText))].join(", ") }));
     if (e.step.note) parts.push(t("dmg.kills", e.step.note));
     if (e.step.replaces) parts.push(t("dmg.replaces", { name: n(e.step.replaces) }));
-    if (e.dmg) parts.push(t("dmg.dmgLine", { metins: pctText(e.dmg.metins), bosses: pctText(e.dmg.bosses) }));
+    if (e.dmg && !byDamage) parts.push(t("dmg.dmgLine", { metins: pctText(e.dmg.metins), bosses: pctText(e.dmg.bosses) }));
+    // sorted by damage the gain beside the name is this column's own: only the other target is left to say
+    if (e.dmg && byDamage) for (const c of columnsFor(by).filter(x => x !== section)) parts.push(pctText(e.dmg[c]) === "0" ? t("dmg.otherNone." + c) : t("dmg.other." + c, { pct: pctText(e.dmg[c]) }));
     return parts.join(" · ");
   };
   // an equipment entry reads as its whole range ("+3 → +9"), not as its last step
@@ -57,8 +61,8 @@ export default function SectionCard({ section, r, by = "bonus" }) {
     if (r.transmute) return r.to > 0 ? t("dmg.step.transmuteTo", { name: n(r.transmute.labelArgs.name), next: n(r.transmute.labelArgs.next), to: r.to }) : label(r.transmute);
     return t("dmg.step.equip", { name: n(r.name), from: r.from, to: r.to });
   };
-  const gainText = v => t(by === "damage" ? "dmg.gainDmg" : "dmg.gain", { pct: pctText(v) });
-  const perText = v => t(by === "damage" ? "dmg.perPctDmg" : "dmg.perPct", { cost: short(v) });
+  const gainText = v => t(byDamage ? "dmg.gainDmg" : "dmg.gain", { pct: pctText(v) });
+  const perText = v => t(byDamage ? "dmg.perPctDmg" : "dmg.perPct", { cost: short(v) });
   const entry = (e, cls) => (
     <li key={e.step.id} className={cls}>
       <span className="dmg-what"><b>{titleOf(e)}</b> <span className="dmg-gain">{gainText(e.gain)}</span>
@@ -71,9 +75,9 @@ export default function SectionCard({ section, r, by = "bonus" }) {
   const empty = !next && !r.over.length && !r.blocked.length && !r.later.length && !r.temporary.length;
 
   return (
-    <section className="card dmg-sec" aria-label={t("dmg.sec." + section)}>
-      <h2>{t("dmg.sec." + section)}</h2>
-      {by === "damage" && <p className="sub dmg-target">{t("dmg.target." + section)}</p>}
+    <section className="card dmg-sec" aria-label={title}>
+      <h2>{title}</h2>
+      {byDamage && <p className="sub dmg-target">{t("dmg.target." + section)}</p>}
       <div className="pad">
         {next && <><h3 className="dmg-next">{t("dmg.next")}</h3><ul className="dmg-list">{entry(next, "dmg-top")}</ul></>}
         {rest.length > 0 && <><h3>{t("dmg.then")}</h3><ul className="dmg-list">{rest.slice(0, SHOWN - 1).map(e => entry(e))}</ul></>}

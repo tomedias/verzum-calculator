@@ -1,6 +1,7 @@
 // Ranks the Damage tab's steps (lib/damage/steps.js) for one section by Yang per 1%. Pure functions.
 
 import { lineCost } from "../bills.js";
+import { SECTIONS } from "./steps.js";
 
 // What a step costs at the current prices, and the items in it that have no price (they would make it look free).
 export function stepCost(step, px) {
@@ -121,13 +122,18 @@ export function levelRange(entry) {
 export const gainIn = (step, section) => (step.gain[section] || 0) + (step.gain.avg || 0) + (step.gain.mm || 0);
 
 // Damage view: the bonuses that hit each section's target in the game (each group multiplies, confirmed in game).
-// Monsters and Metins are outside dungeons; bosses and dungeons (monsters) are inside one.
+// Monsters and Metins are outside dungeons; bosses and dungeons (monsters) are inside one. The page shows two of
+// them, Metins and bosses (columnsFor below).
 export const TARGETS = {
   monsters: ["mm", "monsters", "avg"],
   metins: ["mm", "monsters", "metins", "avg"],
   bosses: ["mm", "monsters", "bosses", "dungeons", "avg"],
   dungeons: ["mm", "monsters", "dungeons", "avg"],
 };
+// The columns the page shows for a sort choice. Bonus %: the four sections. Damage: only the two targets a player
+// measures damage on, Metins outside dungeons and bosses inside one (the ones every entry's dmg has).
+export const DAMAGE_COLUMNS = ["metins", "bosses"];
+export const columnsFor = by => (by === "damage" ? DAMAGE_COLUMNS : SECTIONS);
 // Attack value from stat points (original game): Warrior and Sura 2 per STR; Ninja (4 STR + 2 DEX) / 3; Shaman
 // (4 STR + 2 INT) / 3. who: { cls: 0-3 (-1 any: counted as a Warrior) }.
 export function statAttack(g, who = {}) {
@@ -191,7 +197,7 @@ const addGains = list => {
 export function rankSection(steps, section, px, budget = 0, opts = {}) {
   const byDamage = opts.by === "damage", stats = opts.stats || {}, who = opts.who || {};
   const measure = g => (byDamage ? damageGain(stats, g, section, who) : SECTION_GAIN(g, section));
-  const dmgOf = g => ({ metins: damageGain(stats, g, "metins", who), bosses: damageGain(stats, g, "bosses", who) });
+  const dmgOf = g => Object.fromEntries(DAMAGE_COLUMNS.map(c => [c, damageGain(stats, g, c, who)]));
   const byId = new Map(steps.map(s => [s.id, s]));
   const costs = new Map();
   const costOf = s => { if (!costs.has(s.id)) costs.set(s.id, stepCost(s, px)); return costs.get(s.id); };
