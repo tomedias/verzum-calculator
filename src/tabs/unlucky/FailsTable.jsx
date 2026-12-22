@@ -1,5 +1,5 @@
 import { Fragment } from "react";
-import { scrolls as S } from "../../data/defaults.js";
+import { useApp } from "../../store/useApp.js";
 import { pct } from "../../lib/format.js";
 import { luckWord, oneIn, isUnlucky, canFail } from "../../lib/unlucky.js";
 import Icon from "../../components/Icon.jsx";
@@ -30,6 +30,7 @@ export const wordClass = w => (isUnlucky(w) ? (w === "unlucky" ? "lw bad1" : "lw
 export default function FailsTable({ segs, mine, sim, blocked, onFail, onWon }) {
   const t = useT();
   const n = useName();
+  const S = useApp(s => s.data.scrolls);
   const many = segs.length > 1;
   return (
     <table id="luck-fails">

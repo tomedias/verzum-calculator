@@ -1,6 +1,6 @@
 // The Damage tab's steps: every single thing a player can do next for more damage against monsters, Metin stones,
-// bosses or in dungeons, built from the site's own data (`extra` in data/defaults.js), the wiki-only numbers
-// (data/damage.js) and what the player says they have (settings.ext). Pure functions, no React and no DOM.
+// bosses or in dungeons, built from the site's own data (`extra`), the wiki-only numbers and
+// crafting recipes (`damage`), all from the database, and what the player says they have (settings.ext). Pure functions, no React and no DOM.
 //
 // A step: { id, system, chain, label, labelArgs, gain: { section: % }, lines: [bill lines], requires: [step ids],
 //   gates: [{ kind, need, have }], note?, kind: "permanent" | "temporary", hours?, done }.
@@ -9,15 +9,18 @@
 
 import { bookPassiveLines, priceOf } from "../bills.js";
 import { missionPlan } from "../biology.js";
-import { recipes } from "../../data/damageRecipes.js";
 import { computeChain, evoChain, bonusOf } from "../logic.js";
 import { effectivePity } from "../pity.js";
 
-// What one of an item costs: its crafting recipe when there is one (data/damageRecipes.js), else the item itself.
-const itemLine = name => (recipes[name] ? { ...recipes[name] } : { yang: 0, items: [[name, 1]] });
+// What one of an item costs: its crafting recipe when there is one (damage.recipes), else the item itself.
+const itemLine = (recipes, name) => (recipes[name] ? { ...recipes[name] } : { yang: 0, items: [[name, 1]] });
 
 const STAT_POINTS = new Set(["str", "int", "dex", "vit"]);
 export const SECTIONS = ["monsters", "metins", "bosses", "dungeons"];
+// The sections (and stats) a bonus map has something for, in this order: the database does not keep the order of an
+// object's keys. Ones the page does not know come last.
+const BONUS_ORDER = [...SECTIONS, "avg", "mm", "str", "int", "dex", "vit"];
+export const bonusSections = gain => BONUS_ORDER.filter(k => k in gain).concat(Object.keys(gain).filter(k => !BONUS_ORDER.includes(k)).sort());
 export const SKILL_MASTER_LEVEL = 103;   // the Skill Master set opens at this level (from the game, not on the wiki)
 
 // Which of the four sections a bonus text is about, or null; "mm" (magic/melee attack) and "avg" (average damage)
@@ -135,9 +138,11 @@ export function existingSteps(extra, damage, settings) {
   // passive sets. Passive Master follows the passive levels; Herbalist and Blessing of the Sea are made of their
   // permanent items (perm:… steps, see newSteps), so only the missing ones are paid; Skill Master is ticked by the
   // player (ext.sets) and opens at level 103 (from the game, not on the wiki).
+  // its needs are listed in the passives' own order, not in the order of the object's keys
+  const passiveAt = k => { const i = extra.passives4.findIndex(p => p.key === k); return i < 0 ? extra.passives4.length : i; };
   damage.sets.forEach((s, i) => {
     const needs = s.needs || {}, items = s.items || [];
-    const requires = Object.entries(needs).map(([k, L]) => `passive:${k}:${L}`).concat(items.map(n => `perm:${n}`));
+    const requires = Object.keys(needs).sort((a, b) => passiveAt(a) - passiveAt(b)).map(k => `passive:${k}:${needs[k]}`).concat(items.map(n => `perm:${n}`));
     const gates = s.needsText ? [{ kind: "text", need: s.needsText, have: false }, levelGate(SKILL_MASTER_LEVEL, level)] : [];
     const done = s.needsText ? !!(E.sets && E.sets[s.name])
       : Object.entries(needs).every(([k, L]) => ((E[k] && E[k][0]) || 0) >= L) && items.every(n => !!(E.perms && E.perms[n]));
@@ -171,7 +176,7 @@ export function newSteps(damage, settings) {
   for (const x of permanentItems(damage)) {
     out.push({
       id: `perm:${x.name}`, system: "perm", chain: `perm:${x.name}`, label: "dmg.step.item", labelArgs: { name: x.name },
-      gain: { ...x.gain }, lines: [itemLine(x.name)], requires: [], gates: [],
+      gain: { ...x.gain }, lines: [itemLine(damage.recipes, x.name)], requires: [], gates: [],
       kind: "permanent", done: !!perms[x.name],
     });
   }
@@ -180,7 +185,7 @@ export function newSteps(damage, settings) {
   damage.temporary.forEach((b, i) => {
     out.push({
       id: `temp:${i}`, system: "temp", chain: `temp:${i}`, label: "dmg.step.item", labelArgs: { name: b.name },
-      gain: { [b.section]: b.pct }, lines: [itemLine(b.name)], requires: [], gates: [],
+      gain: { [b.section]: b.pct }, lines: [itemLine(damage.recipes, b.name)], requires: [], gates: [],
       kind: "temporary", hours: b.hours, done: false,
     });
   });
@@ -216,7 +221,7 @@ export const EQUIP_SLOTS = [
 // The four classes, in the order of the wiki tooltip's "classes" list. -1 means none chosen.
 export const CLASSES = ["Warrior", "Ninja", "Sura", "Shaman"];
 
-// Whether class number cls may wear the item (data/damage.js equipClasses, from the wiki). Unknown items, or no class
+// Whether class number cls may wear the item (damage.equipClasses, from the wiki). Unknown items, or no class
 // chosen, are allowed.
 export function canWear(damage, name, cls) {
   const c = damage.equipClasses && damage.equipClasses[name];
@@ -225,7 +230,7 @@ export function canWear(damage, name, cls) {
 
 // world: { byName, allm, pity } (the page's data). Each step costs the Calculator's average for its range, with the
 // player's scroll picks, the shared guarantee numbers and any chance bonus; its gain is the change in the item's
-// section bonus (data/damage.js equipment, one map per level).
+// section bonus (damage.equipment, one map per level).
 export function equipmentSteps(world, damage, settings) {
   const E = ext(settings), out = [], eq = damage.equipment || {}, level = E.level || 1;
   if (!world || !world.byName || !E.equip) return out;
@@ -269,7 +274,7 @@ export function equipmentSteps(world, damage, settings) {
       let from = ci === 0 ? Math.max(0, Math.min(start | 0, it.mx)) : 0;
       // every level that raises a section bonus over the level before (levels that add nothing are passed through);
       // the top level too when a transmutation follows, since that needs the item at its top level
-      const same = (x, y) => JSON.stringify(worn(it.n, x)) === JSON.stringify(worn(it.n, y));
+      const same = (x, y) => !Object.keys(diff(worn(it.n, x), worn(it.n, y))).length;
       const targets = [];
       for (let l = from + 1; l <= it.mx; l++) if (!same(l, l - 1)) targets.push(l);
       if (chain[ci + 1] && it.mx > from && !targets.includes(it.mx)) targets.push(it.mx);

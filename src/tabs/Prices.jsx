@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../store/useApp.js";
-import { mats } from "../data/defaults.js";
 import { parseNum, full, short } from "../lib/format.js";
 import { ageOf, isStale } from "../lib/freshness.js";
 import Icon from "../components/Icon.jsx";
@@ -65,6 +64,7 @@ export default function Prices() {
   const n = useName();
   const prices = useApp(s => s.settings.prices);
   const gaya = useApp(s => s.settings.gaya);
+  const mats = useApp(s => s.data.mats);
   const allX = useApp(s => s.data.xmats);
   // the perfect dragon stones get a section of their own (the Damage tab buys them on the market)
   const isStone = m => /^(Legendary|Mythic) dragon \w+ \(\w+\)$/.test(m);

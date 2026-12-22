@@ -1,6 +1,5 @@
 import { Fragment } from "react";
 import { useApp } from "../../store/useApp.js";
-import { scrolls as S } from "../../data/defaults.js";
 import { full, short, pct } from "../../lib/format.js";
 import Icon from "../../components/Icon.jsx";
 import Yang from "../../components/Yang.jsx";
@@ -12,7 +11,7 @@ import { useName } from "../../i18n/index.jsx";
 import { vnumFor } from "../../lib/wikiTip.js";
 
 // Why a row deserves a remark, and how serious it is: "n2" impossible (red), "n1" expensive (orange), "" plain.
-function noteFor(x, r, it, R, t, n) {
+function noteFor(x, r, it, R, S, t, n) {
   if (x.flag === 2) return ["n2", x.pick === 1 ? t("plan.note.warLimit", { max: R.warMax, rec: n(S[x.rec]) }) : t("plan.note.nobleLimit", { max: R.nobleMax, rec: n(S[x.rec]) })];
   if (x.flag === 1) return ["n1", t("plan.note.expensive", { extra: full(x.extra), rec: n(S[x.rec]) })];
   if (x.pity >= 1 && !x.pcase) return ["", t(R.magicPity ? "plan.note.pityNobleMagic" : "plan.note.pityNoble")];
@@ -31,6 +30,8 @@ export default function PlanTable({ result: R0, onPity }) {
   const { togglePick } = useApp.getState();
   const mats = useApp(s => s.data.allm);
   const byName = useApp(s => s.data.byName);
+  const vnums = useApp(s => s.data.vnums);
+  const S = useApp(s => s.data.scrolls);
   const named = list => list.map(([i, q]) => [mats[i], q]);
   const many = R0.segs.length > 1;
 
@@ -48,13 +49,13 @@ export default function PlanTable({ result: R0, onPity }) {
                 <tr className="seghead"><td colSpan={11}><span className="name"><Icon name={it.n} size={26} /><b>{n(it.n)}</b></span></td></tr>
               )}
               {r.rows.map(x => {
-                const j = x.j, [noteClass, note] = noteFor(x, r, it, R, t, n), dim = x.N > 0 ? "" : " dim";
+                const j = x.j, [noteClass, note] = noteFor(x, r, it, R, S, t, n), dim = x.N > 0 ? "" : " dim";
                 return (
                   <Fragment key={j}>
                     <tr className={(note ? "haznote" : "") + dim}>
                       <td style={{ whiteSpace: "nowrap" }}>
                         {/* hovering (or tabbing to) the step shows the wiki tooltip of the level it reaches */}
-                        <b className="tiplv" data-tip={vnumFor(it.n, j + 1, byName) || undefined} tabIndex={vnumFor(it.n, j + 1, byName) ? 0 : undefined}>+{j} → +{j + 1}</b>
+                        <b className="tiplv" data-tip={vnumFor(it.n, j + 1, byName, vnums) || undefined} tabIndex={vnumFor(it.n, j + 1, byName, vnums) ? 0 : undefined}>+{j} → +{j + 1}</b>
                         {it.need && <span className="sub">{t("plan.need." + it.needLabel, { n: it.need[j] }, it.need[j] + " " + it.needLabel.replace(" needed", "").toLowerCase())}</span>}
                       </td>
                       <td className="num">{pct(x.p)}</td>

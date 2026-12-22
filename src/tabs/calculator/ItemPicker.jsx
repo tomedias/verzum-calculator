@@ -21,7 +21,7 @@ function FilterChips({ id, label, options, value, onPick, prefix }) {
 // The searchable item list on the left.
 export default function ItemPicker() {
   const t = useT();
-  const { items, cats, byName } = useApp(s => s.data);
+  const { items, cats, byName, vnums } = useApp(s => s.data);
   const filt = useApp(s => s.settings.filt);
   const selected = useApp(s => s.settings.sel.item);
   const { update, selectItem } = useApp.getState();
@@ -41,7 +41,7 @@ export default function ItemPicker() {
       </div>
       <div className="ilist" id="item-list">
         {rows.length ? rows.map(i => (
-          <button key={i.n} type="button" className="irow" aria-current={i.n === selected} onClick={() => selectItem(i.n)} data-tip={vnumFor(i.n, 0, byName) || undefined}>
+          <button key={i.n} type="button" className="irow" aria-current={i.n === selected} onClick={() => selectItem(i.n)} data-tip={vnumFor(i.n, 0, byName, vnums) || undefined}>
             <Icon name={i.n} size={32} tip={false} />
             <span>
               <b>{n(i.n)}</b>

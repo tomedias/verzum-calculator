@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useApp } from "../../store/useApp.js";
-import { scrolls as S } from "../../data/defaults.js";
 import { full, short, qty } from "../../lib/format.js";
 import { luckWord, oneIn, sharePct, shareText, isUnlucky } from "../../lib/unlucky.js";
 import { makeSave, addSave, MAX_SAVES } from "../../lib/luckSaves.js";
@@ -27,6 +26,7 @@ export default function LuckVerdict({ item, chain, result, mine, sim, cmp, anyTy
   const n = useName();
   const lang = useApp(s => s.lang);
   const mats = useApp(s => s.data.allm);
+  const S = useApp(s => s.data.scrolls);
   const [naming, setNaming] = useState(null);   // the name being typed, or null when the save form is closed
   const [msg, setMsg] = useState(null);         // { text, bad, copy }
 

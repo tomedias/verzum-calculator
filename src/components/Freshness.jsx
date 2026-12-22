@@ -1,7 +1,8 @@
 import { useApp } from "../store/useApp.js";
 import { ageOf, isStale, stalePrices, ago } from "../lib/freshness.js";
-import { PRICES_AS_OF } from "../data/defaults.js";
 import { useT } from "../i18n/index.jsx";
+
+const PRICES_AS_OF = "2026-12-16";   // when the built-in prices were taken from the game
 
 // How old the shared prices are, shown on the Prices tab and next to the totals. Nothing is shown unless the
 // shared prices loaded: built-in prices have no date (the Prices tab says so once, with BuiltInNote).

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useApp } from "./store/useApp.js";
 import Header, { TABS } from "./components/Header.jsx";
 import Atmosphere from "./components/Atmosphere.jsx";
@@ -16,6 +16,7 @@ import Hit from "./tabs/Hit.jsx";
 import Prices from "./tabs/Prices.jsx";
 import Scrolls from "./tabs/Scrolls.jsx";
 import Admin from "./tabs/Admin.jsx";
+import { safeAddress } from "./lib/site.js";
 import { useT } from "./i18n/index.jsx";
 
 const VIEWS = { calculator: Calculator, unlucky: Unlucky, pet: Pet, mount: Mount, biology: Biology, craft: Craft, passives: Passives, damage: Damage, hit: Hit, prices: Prices, scrolls: Scrolls, admin: Admin };
@@ -25,6 +26,10 @@ export default function App() {
   const t = useT();
   const lang = useApp(s => s.lang);
   useEffect(() => { document.documentElement.lang = lang; document.title = "Verzum: " + t("app.title"); }, [lang, t]);
+
+  // The icon sheet every icon is cut from (.ico i in styles.css), set before the first paint.
+  const sheet = safeAddress(useApp(s => s.data.icons.sheet));
+  useLayoutEffect(() => { document.documentElement.style.setProperty("--sheet", sheet ? `url("${sheet}")` : "none"); }, [sheet]);
 
   // The open tab follows the address: #calculator, #unlucky, #pet, #mount, #biology, #craft, #passives, #damage, #hit, #prices, #scrolls,
   // and #admin (shown in the tabs to admins only).

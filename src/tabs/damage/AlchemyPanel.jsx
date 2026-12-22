@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { useApp } from "../../store/useApp.js";
 import Icon from "../../components/Icon.jsx";
-import { STONES, alchemyItem, stoneTopLevel } from "../../lib/damage/steps.js";
-import { damage } from "../../data/damage.js";
+import { STONES, alchemyItem, stoneTopLevel, bonusSections } from "../../lib/damage/steps.js";
 import { useT, useName } from "../../i18n/index.jsx";
 import circleArt from "../../assets/alchemy-circle.png";
 
@@ -23,13 +22,14 @@ export default function AlchemyPanel() {
   const t = useT();
   const n = useName();
   const A = useApp(s => s.settings.ext.alchemy);
+  const damage = useApp(s => s.data.damage);
   const { update } = useApp.getState();
   const [open, setOpen] = useState("jade");
   const grades = [0, 1, 2, 3, 4, 5, 6];
   // the stone's own tooltip: the wiki only has +0 stones, so its name at the top level and the damage bonus it gives
   const tip = (key, g) => {
     const b = (damage.alchemy && damage.alchemy[key]) || {};
-    const lines = Object.entries(b).map(([sec, v]) => "+" + v[g - 1] + "% " + t("dmg.sec." + sec));
+    const lines = bonusSections(b).map(sec => "+" + b[sec][g - 1] + "% " + t("dmg.sec." + sec));
     return [n(alchemyItem(key, g)) + " +" + stoneTopLevel(g)].concat(lines).join("\n");
   };
 

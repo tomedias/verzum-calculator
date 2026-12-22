@@ -3,11 +3,10 @@ import { useCallback } from "react";
 import { useApp } from "../store/useApp.js";
 import en from "./en.js";
 import pt from "./pt.js";
-import namesPt from "./names.pt.js";
+import { translateName } from "../lib/names.js";
 
 export const LANGUAGES = { en: "English", pt: "Português" };
 const dictionaries = { en, pt };
-const names = { pt: namesPt };   // English needs none: the data is already in English
 
 // The text for a key in a language. Falls back to English, then to `fallback`, then to the key itself.
 export function translate(lang, key, vars, fallback) {
@@ -22,21 +21,11 @@ export function useT() {
   return useCallback((key, vars, fallback) => translate(lang, key, vars, fallback), [lang]);
 }
 
-// The name of an item, material, scroll, skill or bonus in a language. Unknown names stay as they are.
-// Also copes with "X (PvP)", "X / Y" (several items) and bonuses such as "Strength against monsters +2%".
-export function translateName(lang, name) {
-  const map = names[lang];
-  if (!map || typeof name !== "string") return name;
-  if (map[name]) return map[name];
-  if (name.includes(" / ")) return name.split(" / ").map(x => translateName(lang, x)).join(" / ");
-  const m = name.match(/^(.*?)( \(PvP\)| [+-]?\d[\d.,]*%?)$/);
-  return m && map[m[1]] ? map[m[1]] + m[2] : name;
-}
-
+// The name of an item, material, scroll, skill or bonus in the page's language (see lib/names.js).
 // In a component: const n = useName();  then  n(item.n).
 export function useName() {
-  const lang = useApp(s => s.lang);
-  return useCallback(name => translateName(lang, name), [lang]);
+  const names = useApp(s => s.data.names[s.lang]);
+  return useCallback(name => translateName(names, name), [names]);
 }
 
 // Shows translated text that contains <b>bold</b> parts or one <a>link</a> (give the link's address as href).

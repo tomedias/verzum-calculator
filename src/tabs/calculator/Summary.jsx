@@ -1,5 +1,4 @@
 import { useApp } from "../../store/useApp.js";
-import { scrolls as S } from "../../data/defaults.js";
 import { qty, short } from "../../lib/format.js";
 import HaveInput, { clearHave } from "../../components/HaveInput.jsx";
 import Icon from "../../components/Icon.jsx";
@@ -59,6 +58,7 @@ export function MaterialsTable({ result: r }) {
 // How many of each scroll the plan uses on average.
 export function ScrollsTable({ result: r }) {
   const t = useT();
+  const S = useApp(s => s.data.scrolls);
   const n = useName();
   return (
     <table id="use">

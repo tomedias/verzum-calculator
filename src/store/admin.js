@@ -12,6 +12,7 @@ import { create } from "zustand";
 import { useApp } from "./useApp.js";
 import { clone } from "./settings.js";
 import { DB_ON, dbUpsert, dbDelete } from "../lib/supabase.js";
+import { dbKeys } from "../lib/keyOrder.js";
 
 const KEY = "vz-admin-draft";
 const HISTORY = 100;
@@ -73,7 +74,8 @@ export function diffList(draft, published) {
     if (same(a, b)) return;
     const isObj = v => v && typeof v === "object";
     if (isObj(a) && isObj(b) && Array.isArray(a) === Array.isArray(b)) {
-      const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+      // the parts of extra already have an order of their own (see baseData in rows.js)
+      const keys = new Set([...(section === "extra" && !path.length ? Object.keys(a) : dbKeys(a)), ...Object.keys(b)]);
       for (const k of keys) walk(section, path.concat(k), a[k], b[k]);
     } else out.push({ section, path, from: a, to: b });
   };

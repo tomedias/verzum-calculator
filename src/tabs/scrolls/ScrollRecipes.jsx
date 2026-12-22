@@ -1,5 +1,4 @@
 import { useApp } from "../../store/useApp.js";
-import { scrolls as S } from "../../data/defaults.js";
 import { scrollCosts } from "../../lib/logic.js";
 import { parseNum, short } from "../../lib/format.js";
 import Icon from "../../components/Icon.jsx";
@@ -13,6 +12,7 @@ import { useName } from "../../i18n/index.jsx";
 export default function ScrollRecipes() {
   const t = useT();
   const n = useName();
+  const S = useApp(st => st.data.scrolls);
   const s = useApp(st => st.settings);
   const { update } = useApp.getState();
   const cost = scrollCosts({ prices: s.prices, gaya: s.gaya, recipes: s.recipes, rules: s.rules, own: s.own });

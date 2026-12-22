@@ -3,6 +3,7 @@ import { indexItems, damageItemNames } from "./settings.js";
 import { GAYA_ROW, itemFromDb } from "./shared.js";
 import { pityFromRows } from "../lib/pity.js";
 import { priceAgeFrom, freshnessFrom } from "../lib/freshness.js";
+import { inOrder } from "../lib/keyOrder.js";
 
 const isObject = v => !!v && typeof v === "object" && !Array.isArray(v);
 const isText = v => typeof v === "string" && v !== "";
@@ -44,6 +45,11 @@ function namesFrom(value) {
   return "pt" in names ? { ...names, pt: objectOr(names.pt) } : names;
 }
 
+// The parts of `extra` and the rules in a fixed order, since the database does not keep one: the Admin tab's review
+// lists changes in the first, and the user's saved settings hold the second.
+const EXTRA_PARTS = ["tools", "evo", "skills", "skins", "book", "passive", "passives4", "pbooks", "crp", "esp", "mount", "biology"];
+const RULES = ["bless", "warMax", "warP", "hb", "nobleMax", "nobleRamp", "magicPity"];
+
 // Everything the page shows that is not a user setting. Check missingRows first: it expects every required row.
 // allm is every priced material, mats (equipment upgrades) then xmats: item steps refer to materials by their position in it.
 // pity is the "fails until guaranteed" numbers, { item: { level: fails } }.
@@ -70,7 +76,7 @@ export function baseData(rows) {
   const defaults = {
     prices: Object.fromEntries(allm.map(n => [n, priceOf[n] || 0])),
     gaya: priceOf[GAYA_ROW] || 0,
-    rules: cfg.rules.rules,
+    rules: inOrder(cfg.rules.rules, RULES),
     thr: +cfg.rules.thr || 0,
     recipes: cfg.recipes,
     sel: { item: first.n, frm: 0, to: first.mx, evo: false },
@@ -78,7 +84,7 @@ export function baseData(rows) {
   };
   const { sheet, cols, cells } = cfg.icons;
   return {
-    ...indexed, mats, xmats, allm, extra: cfg.extra, pity: pityFromRows(rows.pity),
+    ...indexed, mats, xmats, allm, extra: inOrder(cfg.extra, EXTRA_PARTS), pity: pityFromRows(rows.pity),
     crafts: listOr(cfg.crafts),
     priceAge: priceAgeFrom(rows.prices, [], GAYA_ROW), freshness: freshnessFrom(cfg.freshness),
     site: cfg.site, scrolls: cfg.scrolls, icons: { sheet, cols, cells }, names: namesFrom(cfg.names), vnums: objectOr(cfg.vnums),

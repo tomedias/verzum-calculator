@@ -8,6 +8,8 @@ import { useApp } from "../store/useApp.js";
 import { fetchTip, placeTip } from "../lib/wikiTip.js";
 import { useT } from "../i18n/index.jsx";
 
+// the tooltip's pictures may only come from here
+const images = () => { const { wiki } = useApp.getState().data.site; return wiki && wiki.images; };
 const target = e => (e.target instanceof Element ? e.target.closest("[data-tip]") : null);
 
 export default function WikiTip() {
@@ -37,7 +39,7 @@ export default function WikiTip() {
       cur.current = el;
       mouse.current = at;
       setOpen({ el, vnum, data: undefined });
-      fetchTip(vnum, useApp.getState().lang).then(data => { if (cur.current === el) setOpen({ el, vnum, data }); });
+      fetchTip(vnum, useApp.getState().lang, images()).then(data => { if (cur.current === el) setOpen({ el, vnum, data }); });
     };
     const onDown = e => { touch.current = e.pointerType === "touch" || e.pointerType === "pen"; if (cur.current && !target(e)) close(); };
     const onMove = e => {
@@ -83,7 +85,7 @@ export default function WikiTip() {
   useEffect(() => {
     if (!open) return;
     const { el, vnum } = open;
-    fetchTip(vnum, lang).then(data => { if (cur.current === el) setOpen({ el, vnum, data }); });
+    fetchTip(vnum, lang, images()).then(data => { if (cur.current === el) setOpen({ el, vnum, data }); });
   }, [lang]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   useLayoutEffect(place, [open]);

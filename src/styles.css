@@ -18,7 +18,7 @@ button,input,select{font:inherit;color:inherit}
 a{color:var(--gold)}
 :focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
 .ico{position:relative;display:inline-block;width:var(--s,32px);height:var(--s,32px);flex:none;vertical-align:middle}
-.ico i{position:absolute;left:50%;top:50%;width:32px;background-image:url(./assets/sprite.png);background-repeat:no-repeat}
+.ico i{position:absolute;left:50%;top:50%;width:32px;background-image:var(--sheet);background-repeat:no-repeat}
 .num{text-align:right;white-space:nowrap}
 .mute{color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

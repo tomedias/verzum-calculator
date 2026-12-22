@@ -317,6 +317,8 @@ check("steps pay the recipe, not a price for the item", () => {
   ok(itemsOf(dga.lines[0])["Plant Chest"] === 2500, JSON.stringify(dga.lines));
   const red = st.find(x => x.id === "perm:Red dew (Permanent)");
   ok(itemsOf(red.lines[0])["Plant Chest"] === 2160, "a set item pays its recipe");
+  const bare = newSteps({ ...damage, recipes: {} }, fresh()).find(x => x.id === "perm:Red dew (Permanent)");
+  ok(bare.lines[0].items.join() === "Red dew (Permanent),1", "without a recipe the item itself: " + JSON.stringify(bare.lines));
 });
 check("price rows: Plant Chest and Gold Herb in, the crafted items out", () => {
   const d = data;

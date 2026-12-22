@@ -1,7 +1,6 @@
 // Admin: the scroll recipes, and the recipes of the crafted helpers and books (Passives tab).
 import { useApp } from "../../store/useApp.js";
 import { useAdmin, current } from "../../store/admin.js";
-import { scrolls as S } from "../../data/defaults.js";
 import { priceOf } from "../../lib/bills.js";
 import Icon from "../../components/Icon.jsx";
 import Yang from "../../components/Yang.jsx";
@@ -38,6 +37,7 @@ function RecipeList({ opts, was, onChange, px, idBase, label = i => "ABCDEFGH"[i
 
 export function ScrollRecipes() {
   const t = useT();
+  const S = useApp(s => s.data.scrolls);
   const n = useName();
   const draft = useAdmin(s => s.draft);
   const published = useApp(s => s.published);

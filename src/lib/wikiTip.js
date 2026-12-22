@@ -2,30 +2,35 @@
 // placing the box. No React. The tooltip comes from the Verzum wiki through the "wiki-tip" Supabase Edge Function
 // (supabase/functions/wiki-tip), because the wiki does not let other sites call it directly.
 import { DB } from "../config.js";
-import { vnums } from "../data/vnums.js";
+import { safeAddress } from "./site.js";
 
 // The wiki item number for a name, or 0 when there is none.
 // Equipment: its "id" (the +0 item) plus the upgrade level, as on the wiki (Copper earrings 17020, +5 is 17025).
-// Anything else: the number in vnums.js. `byName` is the page's items by name.
-export function vnumFor(name, level, byName) {
+// Anything else: the number in `vnums` (the database's wiki numbers by name). `byName` is the page's items by name.
+export function vnumFor(name, level, byName, vnums) {
   const it = byName && byName[name];
   if (it && +it.id > 0) return +it.id + Math.max(0, Math.min(+level || 0, it.mx || 0));
-  return vnums[name] || lower[String(name).toLowerCase()] || 0;
+  return vnums[name] || lowerOf(vnums)[String(name).toLowerCase()] || 0;
 }
 // the data spells some names in two ways ("Blessing Scroll" and "Blessing scroll")
-const lower = Object.fromEntries(Object.entries(vnums).map(([k, v]) => [k.toLowerCase(), v]));
+const lowered = new WeakMap();   // worked out once per set of numbers: every icon asks
+function lowerOf(vnums) {
+  if (!lowered.has(vnums)) lowered.set(vnums, Object.fromEntries(Object.entries(vnums).map(([k, v]) => [k.toLowerCase(), v])));
+  return lowered.get(vnums);
+}
 
 export const tipUrl = (vnum, lang) =>
   DB.url ? DB.url.replace(/\/$/, "") + "/functions/v1/wiki-tip?vnum=" + encodeURIComponent(vnum) + "&lang=" + (lang === "pt" ? "pt" : "en") : "";
 
 // One fetch per number and language; a failed one is forgotten so the next hover tries again.
+// images: where the wiki's pictures are; one from anywhere else is not shown.
 const cache = new Map();
-export function fetchTip(vnum, lang, get = url => fetch(url).then(r => (r.ok ? r.json() : null))) {
+export function fetchTip(vnum, lang, images, get = url => fetch(url).then(r => (r.ok ? r.json() : null))) {
   const key = vnum + ":" + lang;
   if (cache.has(key)) return cache.get(key);
   const url = tipUrl(vnum, lang);
   const p = (url ? get(url) : Promise.resolve(null))
-    .then(j => (j && j.ok && j.tip ? { name: String(j.tip.name || ""), lines: cleanLines(j.tip.lines, j.iconTpl), icon: safeImg(j.icon) } : null))
+    .then(j => (j && j.ok && j.tip ? { name: String(j.tip.name || ""), lines: cleanLines(j.tip.lines, j.iconTpl, images), icon: safeImg(j.icon, images) } : null))
     .catch(() => null);
   cache.set(key, p);
   p.then(v => { if (!v) cache.delete(key); });
@@ -34,11 +39,12 @@ export function fetchTip(vnum, lang, get = url => fetch(url).then(r => (r.ok ? r
 export const clearTipCache = () => cache.clear();
 
 const color = c => { const m = /^#?([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(String(c || "")); return m ? "#" + m[1] : ""; };
-const safeImg = u => (typeof u === "string" && /^https:\/\/images\.verzum\.to\//.test(u) ? u : "");
+const safeImg = (u, images) => (images && typeof u === "string" && u.startsWith(images) ? safeAddress(u) : "");
 
 // The wiki's lines, kept to what the box draws: { text, color, title, gap, bar, runs: [{ text, color } | { img }] }.
-// Lines with nothing to show are dropped. iconTpl ("https://images.verzum.to/item/{vnum}.png") gives small icons in runs.
-export function cleanLines(lines, iconTpl) {
+// Lines with nothing to show are dropped. iconTpl ("https://images.verzum.to/item/{vnum}.png") gives small icons in runs,
+// kept only when their address starts with `images`.
+export function cleanLines(lines, iconTpl, images) {
   if (!Array.isArray(lines)) return [];
   const out = [];
   lines.forEach((d, i) => {
@@ -50,7 +56,7 @@ export function cleanLines(lines, iconTpl) {
       for (const r of d.runs) {
         if (r && r.text !== undefined) line.runs.push({ text: String(r.text), color: color(r.color) });
         else if (r && r.icon && /^\d+$/.test(String(r.icon))) {
-          const img = safeImg(String(iconTpl || "").replace("{vnum}", r.icon));
+          const img = safeImg(String(iconTpl || "").replace("{vnum}", r.icon), images);
           if (img) line.runs.push({ img });
         }
       }

@@ -2,7 +2,7 @@ import { useApp } from "../../store/useApp.js";
 import LevelSelect from "../../components/LevelSelect.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
-import { sectionOf, permanentItems, SECTIONS } from "../../lib/damage/steps.js";
+import { sectionOf, permanentItems, bonusSections, SECTIONS } from "../../lib/damage/steps.js";
 import Icon from "../../components/Icon.jsx";
 import { parseNum, short } from "../../lib/format.js";
 import EquipPanel from "./EquipPanel.jsx";
@@ -17,12 +17,13 @@ const raise = (pair, v) => { pair[0] = v; if (pair[1] < v) pair[1] = v; };   // 
 const STAT_KEYS = ["monsters", "metins", "bosses", "dungeons", "avg", "mm"];
 const POINT_KEYS = ["attack", "str", "int", "dex", "vit"];   // not %: attack value and stat points
 
-export default function HavePanel({ damage }) {
+export default function HavePanel() {
   const t = useT();
   const n = useName();
   const E = useApp(s => s.settings.ext);
   const budget = useApp(s => s.settings.budget);
   const X = useApp(s => s.data.extra);
+  const damage = useApp(s => s.data.damage);
   const { update } = useApp.getState();
   const whole = (lo, hi, set) => text => { const v = Math.floor(+text); if (v >= lo && v <= hi) update(s => set(s.ext, v)); };
   const row = (label, control, key) => <label className="dmg-field" key={key}><span>{label}</span>{control}</label>;
@@ -88,7 +89,7 @@ export default function HavePanel({ damage }) {
           {/* one icon per item: click to say you have it (✓) or not (✗); hovering shows the wiki tooltip */}
           <div className="dmg-perms" role="group" aria-label={t("dmg.perms")}>
             {permanentItems(damage).map(x => {
-              const have = !!E.perms[x.name], secs = Object.keys(x.gain);
+              const have = !!E.perms[x.name], secs = bonusSections(x.gain);
               const where = secs.length === SECTIONS.length ? t("dmg.allSections") : secs.map(s => t("dmg.sec." + s)).join(", ");
               // what the tile says: the damage it adds, else the set it belongs to
               const caption = secs.length ? "+" + x.gain[secs[0]] + "% " + where : x.sets.map(n).join(", ");

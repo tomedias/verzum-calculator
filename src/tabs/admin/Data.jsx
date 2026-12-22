@@ -6,7 +6,7 @@ import { useApp } from "../../store/useApp.js";
 import { useAdmin, current } from "../../store/admin.js";
 import { priceOf } from "../../lib/bills.js";
 import Icon from "../../components/Icon.jsx";
-import { icons } from "../../data/icons.js";
+import { dbKeys } from "../../lib/keyOrder.js";
 import { useT, useName } from "../../i18n/index.jsx";
 import { NumField, TextField, BoolField, Ingredients, CardTools, moveIn } from "./fields.jsx";
 
@@ -23,7 +23,7 @@ const titleOf = (v, i, n) => {
   }
   return "#" + (i + 1);
 };
-const iconOf = v => (v && typeof v === "object" && !Array.isArray(v) ? [v.icon, v.item, v.name, v.book].find(x => typeof x === "string" && icons[x]) : null);
+const iconOf = (v, cells) => (v && typeof v === "object" && !Array.isArray(v) ? [v.icon, v.item, v.name, v.book].find(x => typeof x === "string" && cells[x]) : null);
 // a fresh entry for a list: a copy of its last entry
 const fresh = list => (list.length ? JSON.parse(JSON.stringify(list[list.length - 1])) : 0);
 
@@ -54,10 +54,10 @@ function Node({ k, value, was, onChange, px, depth, path }) {
     }
     return <CardList value={value} was={Array.isArray(was) ? was : undefined} onChange={onChange} px={px} depth={depth} path={path} n={n} />;
   }
-  // an object: one row per field
+  // an object: one row per field, in the order the database keeps them
   return (
     <div className="adm-fields">
-      {Object.keys(value).map(key => (
+      {dbKeys(value).map(key => (
         <div className="adm-row" key={key}>
           <span className="adm-label">{key}</span>
           <span className="adm-ctl">
@@ -71,6 +71,7 @@ function Node({ k, value, was, onChange, px, depth, path }) {
 
 function CardList({ value, was, onChange, px, depth, path, n }) {
   const t = useT();
+  const cells = useApp(s => s.data.icons.cells);
   const [open, setOpen] = useState(() => new Set());
   const toggle = i => setOpen(s => { const x = new Set(s); if (x.has(i)) x.delete(i); else x.add(i); return x; });
   return (
@@ -78,7 +79,7 @@ function CardList({ value, was, onChange, px, depth, path, n }) {
       {value.map((v, i) => {
         const w = was && was[i];
         const changed = w === undefined || !same(v, w);
-        const ic = iconOf(v);
+        const ic = iconOf(v, cells);
         return (
           <div className={"adm-node" + (open.has(i) ? " open" : "") + (changed ? " changed" : "")} key={i}>
             <div className="adm-node-head">

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../store/useApp.js";
 import Icon from "../../components/Icon.jsx";
 import { EQUIP_SLOTS, CLASSES, canWear } from "../../lib/damage/steps.js";
-import { damage } from "../../data/damage.js";
 import { useT, useName } from "../../i18n/index.jsx";
 
 import windowArt from "../../assets/equip-window.png";
@@ -31,6 +30,7 @@ export default function EquipPanel() {
   const cls = useApp(s => s.settings.ext.cls);
   const items = useApp(s => s.data.items);
   const byName = useApp(s => s.data.byName);
+  const damage = useApp(s => s.data.damage);
   const { update } = useApp.getState();
   const [open, setOpen] = useState("earrings");
   // the alchemy opens in an overlay over the page; the green gem stays lit while it is open

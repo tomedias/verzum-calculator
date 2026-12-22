@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../store/useApp.js";
 import { useAdmin, countChanges, diffList } from "../store/admin.js";
-import { scrolls as S } from "../data/defaults.js";
 import { full } from "../lib/format.js";
 import { useT, useName } from "../i18n/index.jsx";
 import { ScrollRecipes, CraftedRecipes } from "./admin/Recipes.jsx";
@@ -40,11 +39,11 @@ function showValue(v) {
 }
 
 // A changed value's place, in words: "Scroll of War › Recipe A › Citrine Gemstone (quantity)".
-function placeOf(d, recipes, crafts, n, t) {
+function placeOf(d, recipes, crafts, scrolls, n, t) {
   const p = d.path;
   if (d.section === "recipes" && p.length >= 1) {
     const r = recipes[p[0]];
-    const parts = [r ? n(S[r.s]) : "#" + p[0]];
+    const parts = [r ? n(scrolls[r.s]) : "#" + p[0]];
     if (p[1] === "opts" && p[2] !== undefined) parts.push(t("scr.recipeN", { letter: "ABCDEFGH"[p[2]] }));
     if (p[3] !== undefined) {
       const ing = r && r.opts[p[2]] && r.opts[p[2]][p[3]];
@@ -68,6 +67,7 @@ function Review({ onClose }) {
   const draft = useAdmin(s => s.draft);
   const publishing = useAdmin(s => s.publishing);
   const published = useApp(s => s.published);
+  const scrolls = useApp(s => s.data.scrolls);
   const { publish, revert, edit } = useAdmin.getState();
   const diffs = useMemo(() => diffList(draft, published), [draft, published]);
   const recipes = draft.recipes || published.recipes;
@@ -116,7 +116,7 @@ function Review({ onClose }) {
                 <ul>
                   {list.slice(0, 60).map((d, i) => (
                     <li key={i}>
-                      <span className="adm-place">{placeOf(d, recipes, crafts, n, t)}</span>
+                      <span className="adm-place">{placeOf(d, recipes, crafts, scrolls, n, t)}</span>
                       <span className="adm-from">{showValue(d.from)}</span>
                       <span className="adm-arrow">→</span>
                       <span className="adm-to">{showValue(d.to)}</span>
