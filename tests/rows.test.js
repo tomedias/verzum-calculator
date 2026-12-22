@@ -80,7 +80,9 @@ check("languagesOf offers only languages the code has", () => ok(languagesOf(sit
 check("no interface text names the server", () => { for (const [l, d] of [["en", en], ["pt", pt]]) for (const k in d) ok(!/verzum/i.test(d[k]), l + " " + k); });
 await check("no source file imports built-in game data", async () => {
   for (const f of ["src/store/useApp.js", "src/store/settings.js", "src/store/shared.js", "src/i18n/index.jsx", "src/components/Icon.jsx", "src/components/Header.jsx", "src/lib/wikiTip.js", "src/lib/damage/steps.js"]) {
-    const text = await (await fetch("../" + f, { cache: "no-store" })).text();
+    const res = await fetch("../" + f, { cache: "no-store" });
+    ok(res.ok, f + " is not there");
+    const text = await res.text();
     ok(!/from "[^"]*(\/data\/|names\.pt|assets\/(logo|sprite))/.test(text), f);
   }
   ok((await fetch("../src/data/items.js", { cache: "no-store" })).status === 404, "src/data is still there");

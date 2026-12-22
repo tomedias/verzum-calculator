@@ -18,6 +18,7 @@ $delayMs = 200
 
 # --- 1. Items from the database ---------------------------------------------------------------------------
 . (Join-Path $PSScriptRoot 'server-file.ps1')
+Remove-OldSql 'supabase-pity-from-wiki.sql'
 $items = foreach ($data in Get-ServerItems (Get-ServerFile)) {
   [pscustomobject]@{
     Name = $data['n']

@@ -3,12 +3,15 @@
 # The shop recipes of the boost items (the "damageRecipes" row) are kept by hand and are not touched.
 #
 # Run from the project folder:  powershell -ExecutionPolicy Bypass -File scripts/fetch-damage.ps1
-# Run the SQL in the Supabase SQL Editor; then scripts/fetch-server.ps1 and tests/damage.html check the result.
+# Safe order: run this script, read the summary it ends with, and only then run the SQL in the Supabase SQL Editor.
+# After that, scripts/fetch-server.ps1 refreshes the checks' data, for tests/damage.html. When a part the row has now
+# comes out empty (the wiki's pages may have changed), nothing is written.
 # Re-run whenever the wiki's numbers change.
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'server-file.ps1')
+Remove-OldSql 'supabase-damage.sql'
 $server = Get-ServerFile   # first, so a database that cannot be read stops the script before the wiki is asked
 $base = 'https://wiki.verzum.to/en/systems/'
 
@@ -250,6 +253,17 @@ foreach ($set in $sets) { foreach ($n in @($set.items)) { $c = $cards | Where-Ob
 $data = [ordered]@{
   fetched = (Get-Date -Format 'yyyy-MM-dd')
   passives = $passives; sets = $sets; rank = $rank; temporary = $temporary; permanent = $permanent; equipment = $equipment; equipClasses = $equipClasses; alchemy = $alchemy; itemVnums = $itemVnums
+}
+$current = Get-SettingValue $server 'damage' -Optional
+if ($null -ne $current) {
+  $emptied = @(Get-EmptiedParts $current $data)
+  if ($emptied.Count) { throw "Nothing came out for: $($emptied -join ', '). The wiki's pages may have changed. supabase-damage.sql was NOT written." }
+}
+Write-Host "Summary (entries in each part; in brackets, in the row now):"
+foreach ($part in $data.Keys) {
+  if ($part -eq 'fetched') { continue }
+  $now = if ($null -ne $current -and $null -ne $current[$part]) { $current[$part].Count } else { 0 }
+  Write-Host "  ${part}: $($data[$part].Count) ($now)"
 }
 $json = $data | ConvertTo-Json -Depth 8 -Compress
 Write-SettingSql 'damage' $json 'supabase-damage.sql'

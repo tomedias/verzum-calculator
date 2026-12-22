@@ -130,12 +130,29 @@ The wiki does not let other sites call it, so the page asks the Supabase Edge Fu
 
 ## Scripts
 
-Run from the repo folder with `powershell -ExecutionPolicy Bypass -File scripts\<name>.ps1`. The last four first run `fetch-server.ps1`, so they work from what the database holds now (and rewrite `tests/fixtures/verzum.json`). None of them writes to the database: they write `.sql` files (git-ignored) in the repo folder, for you to read and run in the Supabase SQL Editor.
+Run them from the repo folder in Windows PowerShell:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\fetch-server.ps1
+powershell -ExecutionPolicy Bypass -File scripts\fetch-vnums.ps1
+powershell -ExecutionPolicy Bypass -File scripts\fetch-damage.ps1
+powershell -ExecutionPolicy Bypass -File scripts\fetch-blessing.ps1
+```
+
+`fetch-icons.ps1` takes lists, which `-File` cannot pass, so call it from inside PowerShell:
+
+```
+Set-ExecutionPolicy -Scope Process Bypass -Force    # once per window
+& .\scripts\fetch-icons.ps1 -Names "Rank Token","Love bracelet" -Pages rank,buffi_system
+& .\scripts\fetch-icons.ps1 -Names "Love bracelet" -Vnums @{ "Love bracelet" = 12345 }    # the wiki item number, when no page shows the item
+```
+
+Every script but `fetch-server.ps1` first runs it, so they work from what the database holds now (and rewrite `tests/fixtures/verzum.json`). None of them writes to the database: they write `.sql` files (git-ignored) in the repo folder, for you to read and run in the Supabase SQL Editor. Each removes its own earlier `.sql` file when it starts, so a file that is there comes from the last run that succeeded.
 
 - `fetch-server.ps1`: downloads the database into `tests/fixtures/verzum.json`.
-- `fetch-vnums.ps1`: looks up wiki item numbers and writes `supabase-vnums.sql`, which replaces the `vnums` row. Add by hand any it did not find and you need.
-- `fetch-damage.ps1`: reads the damage bonuses from the wiki (many requests) and writes `supabase-damage.sql`, which replaces the `damage` row.
-- `fetch-icons.ps1 -Names "Rank Token"`: adds icons to the sheet. It writes the new sheet to `scripts/out/sprite-<date>-<time>.png` and `supabase-icons.sql`. **First** upload the picture to the `vz-icons` bucket, folder `site`, **then** run the SQL, and do both before running the script again.
+- `fetch-vnums.ps1`: looks up wiki item numbers and writes `supabase-vnums.sql`, which replaces the `vnums` row. It never drops a name the row has, writes nothing when a request to the wiki fails, and ends with what would change. Add by hand any it did not find and you need.
+- `fetch-damage.ps1`: reads the damage bonuses from the wiki (many requests) and writes `supabase-damage.sql`, which replaces the `damage` row. It writes nothing when a part the row has comes out empty. Read its summary before running the SQL.
+- `fetch-icons.ps1`: adds icons to the sheet. It writes the new sheet to `scripts/out/sprite-<date>-<time>.png` and `supabase-icons.sql`. **First** upload the picture to the `vz-icons` bucket, folder `site`, **then** run the SQL, and do both before running the script again.
 - `fetch-blessing.ps1`: reads the "fails until guaranteed" numbers from the wiki into `supabase-pity-from-wiki.sql`.
 
 `server-file.ps1` is the code they share.

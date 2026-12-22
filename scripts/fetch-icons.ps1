@@ -16,6 +16,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 . (Join-Path $PSScriptRoot 'server-file.ps1')
+Remove-OldSql 'supabase-icons.sql'
 $root = Split-Path -Parent $PSScriptRoot
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
@@ -30,8 +31,9 @@ $answer = Invoke-WebRequest -UseBasicParsing $icons['sheet']
 $old = [System.Drawing.Image]::FromStream((New-Object IO.MemoryStream (, $answer.RawContentStream.ToArray())))
 Write-Host "Current sheet: $($old.Width) x $($old.Height), $($cells.Count) icons"
 
-$Names | Where-Object { $cells.Keys -contains $_ } | ForEach-Object { "Skipped, it already has an icon: $_" }
-$Names = @($Names | Where-Object { $cells.Keys -notcontains $_ })
+# capitals count here: the page looks an icon up by the exact name
+$Names | Where-Object { $cells.ContainsKey($_) } | ForEach-Object { "Skipped, it already has an icon: $_" }
+$Names = @($Names | Where-Object { -not $cells.ContainsKey($_) })
 if (-not $Names.Count) { 'Nothing to add.'; return }
 
 # picture address per name, from the pages' <img ... src="…" alt="name">
