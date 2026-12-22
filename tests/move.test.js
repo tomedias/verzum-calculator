@@ -34,7 +34,40 @@ check("a second run plans nothing", () => {
   const l = live(), p = planMove(B, l);
   l.settings = l.settings.filter(r => !p.patch.some(x => x.key === r.key)).concat(p.add, p.patch);
   const again = planMove(B, l);
-  ok(!again.add.length && !again.patch.length, JSON.stringify(again));
+  ok(!again.add.length && !again.patch.length && again.filled.length === 0, JSON.stringify(again));
+});
+
+check("the move lists the paths it fills", () => {
+  const f = planMove(B, live()).filled;
+  ok(f.includes("rules.rules.nobleRamp") && f.includes("extra.mount"), f.join());
+  ok(!f.includes("rules.thr") && !f.includes("rules.rules.warMax") && !f.includes("extra.skills"), f.join());
+  const want = Object.keys(row(B, "rules").rules).filter(k => k !== "warMax").map(k => "rules.rules." + k)
+    .concat(Object.keys(row(B, "extra")).filter(k => k !== "skills").map(k => "extra." + k));
+  ok(f.slice().sort().join() === want.sort().join(), f.join());
+});
+const KEPT = " (the database's value is kept)";
+check("the report names the values left alone", () => {
+  const r = planMove(B, live()).report;
+  for (const path of ["rules.thr", "rules.rules.warMax", "extra.skills"]) ok(r.includes(path + " differs from the code" + KEPT), path + " in " + r.join(" | "));
+  ok(!r.some(l => l.startsWith("recipes")), "same recipes");
+  const l = live();
+  l.settings.find(x => x.key === "recipes").value = row(B, "recipes").slice(1);
+  ok(planMove(B, l).report.includes("recipes differs from the code" + KEPT), "other recipes");
+});
+// the same value with every object's keys in the opposite order, as a database may return it
+const reordered = v => (Array.isArray(v) ? v.map(reordered) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).reverse().map(([k, x]) => [k, reordered(x)])) : v);
+const changed = it => ({ ...it, data: { ...it.data, steps: it.data.steps.map((s, i) => (i ? s : { ...s, yang: s.yang + 1 })) } });
+check("the report names items whose data differs, whatever the key order", () => {
+  const l = live();
+  l.items = [{ ...B.items[1], sort: 999, data: reordered(B.items[1].data) }, changed(B.items[2])];
+  const lines = planMove(B, l).report.filter(x => x.startsWith("Item data differs"));
+  ok(lines.length === 1 && lines[0] === "Item data differs from the code: " + B.items[2].name + KEPT, lines.join(" | "));
+});
+check("a long list of differing items is cut after 20", () => {
+  const l = live();
+  l.items = B.items.slice(0, 23).map(changed);
+  const line = planMove(B, l).report.find(x => x.startsWith("Item data differs"));
+  ok(line === "Item data differs from the code: " + B.items.slice(0, 20).map(x => x.name).join(", ") + " and 3 more" + KEPT, line);
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

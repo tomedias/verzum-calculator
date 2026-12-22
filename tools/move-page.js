@@ -20,10 +20,11 @@ async function liveRows(session) {
 
 const planFor = (live, assets) => planMove(builtInRows(assets), live);
 
-function show(plan) {
-  const keys = rows => (rows.length ? rows.map(r => "  " + r.key).join("\n") : "  nothing");
-  el("out").textContent = "Rows to add (" + plan.add.length + "):\n" + keys(plan.add) +
-    "\n\nRows to fill in (" + plan.patch.length + "):\n" + keys(plan.patch) +
+// `written` is what a press of the button has just written, shown above the plan.
+function show(plan, written = "") {
+  const lines = names => (names.length ? names.map(n => "  " + n).join("\n") : "  nothing");
+  el("out").textContent = written + "Rows to add (" + plan.add.length + "):\n" + lines(plan.add.map(r => r.key)) +
+    "\n\nRows to fill in (" + plan.patch.length + "):\n" + lines(plan.filled) +
     "\n\nReport (left as it is):\n" + (plan.report.length ? plan.report.map(l => "  " + l).join("\n") : "  no differences");
 }
 
@@ -45,12 +46,16 @@ async function move(email, password) {
   const adding = new Set(planFor(live, assets).add.map(r => r.key));
   if (adding.has("icons")) assets.sheet = await upload("../src/assets/sprite.png", "image/png", session);
   if (adding.has("site")) assets.logo = await upload("../src/assets/logo.svg", "image/svg+xml", session);
-  const { add, patch } = planFor(live, assets);
+  const { add, patch, filled } = planFor(live, assets);
   if (add.length) await dbUpsert("vz_settings", add, "key", session, true);
   if (patch.length) await dbUpsert("vz_settings", patch, "key", session);
 
+  // said at once, so it is not lost if reading the database again fails
+  const written = "Added: " + (add.map(r => r.key).join(", ") || "nothing") + "\nFilled in: " + (filled.join(", ") || "nothing") + "\n\n";
+  el("out").textContent = written;
+
   const after = planFor(await liveRows(session), assets);
-  show(after);
+  show(after, written);
   const done = !after.add.length && !after.patch.length;
   say(done ? "Done: the database has everything. The report is below." : "Something is still missing: see below.", !done);
 }
