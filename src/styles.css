@@ -166,7 +166,7 @@ a{color:var(--gold)}
 .dmg-dim{opacity:.75}
 .dmg-foot{margin:12px 2px 0;max-width:95ch}
 /* "Calculate from what you have": the test under the card */
-.dmg-now-button{display:block;margin:6px 0 2px;text-align:left}
+.dmg-now-button{display:block;margin:10px 0 8px}
 .dmg-now{border-top:1px solid var(--line)}
 .dmg-now h3{font-size:15px;color:var(--gold);margin:0 0 4px}
 .dmg-now-body{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:flex-start;margin-top:8px}
