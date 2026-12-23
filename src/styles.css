@@ -165,6 +165,22 @@ a{color:var(--gold)}
 .dmg-cost{flex:0 0 auto;text-align:right;white-space:nowrap}
 .dmg-dim{opacity:.75}
 .dmg-foot{margin:12px 2px 0;max-width:95ch}
+/* "Calculate from what you have": the test under the card */
+.dmg-now-button{display:block;margin:6px 0 2px;text-align:left}
+.dmg-now{border-top:1px solid var(--line)}
+.dmg-now h3{font-size:15px;color:var(--gold);margin:0 0 4px}
+.dmg-now-body{display:flex;flex-wrap:wrap;gap:14px 40px;align-items:flex-start;margin-top:8px}
+.dmg-now-table{flex:0 1 auto;width:auto;min-width:min(440px,100%);border-collapse:collapse;font-size:14px}
+.dmg-now-table th,.dmg-now-table td{padding:4px 12px 4px 0}
+.dmg-now-table td.num,.dmg-now-table th.num{text-align:right;padding:4px 0 4px 18px}
+.dmg-now-table tbody th{color:var(--ink);white-space:normal}
+.dmg-now-calc{color:var(--gold-hi);font-weight:600}
+.dmg-now-table td.bad{color:var(--warn)}
+.dmg-now-from{flex:1 1 300px;min-width:0;font-size:14px}
+.dmg-now-from h4{font:500 14px var(--body);color:var(--gold-deep);margin:0 0 6px;padding-bottom:6px;border-bottom:1px solid var(--line2)}
+.dmg-now-from ul{list-style:none;margin:0;padding:0}
+.dmg-now-from li{display:flex;flex-wrap:wrap;gap:2px 10px;padding:3px 0;border-bottom:1px solid var(--line)}
+.dmg-now-from li b{flex:0 0 150px;font-weight:500;color:var(--mute)}
 /* Compare tab, and "Copy my code" on the Damage tab */
 .cmp-card{margin:12px 0 16px}
 .cmp-share{border-top:1px solid var(--line)}

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useApp } from "../../store/useApp.js";
 import LevelSelect from "../../components/LevelSelect.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
@@ -7,6 +8,7 @@ import Icon from "../../components/Icon.jsx";
 import { parseNum, short } from "../../lib/format.js";
 import EquipPanel from "./EquipPanel.jsx";
 import CopyCode from "../../components/CopyCode.jsx";
+import NowPanel from "./NowPanel.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
 
 const SKILL_LEVELS = k => [k].concat(Array.from({ length: 10 }, (_, i) => String(i + 1)));
@@ -27,6 +29,7 @@ export default function HavePanel() {
   const damage = useApp(s => s.data.damage);
   const canCompare = useApp(s => s.data.site.tabs.includes("compare"));   // the site offers the Compare tab
   const { update } = useApp.getState();
+  const [showNow, setShowNow] = useState(false);   // the test that adds the bonuses up (NowPanel), under the card
   const whole = (lo, hi, set) => text => { const v = Math.floor(+text); if (v >= lo && v <= hi) update(s => set(s.ext, v)); };
   const row = (label, control, key) => <label className="dmg-field" key={key}><span>{label}</span>{control}</label>;
   const choice = (id, value, labels, set) => <LevelSelect id={id} labels={labels} value={value} onChange={v => update(s => set(s.ext, v))} />;
@@ -52,6 +55,8 @@ export default function HavePanel() {
           <p className="sub dmg-extra">{t("dmg.statsHelp")}</p>
           {STAT_KEYS.map(k => row(t("dmg.stat." + k), <span className="dmg-pct"><CommitInput id={"dmg-stat-" + k} type="number" step="any" value={E.stats[k]}
             onCommit={text => { const v = +text; if (text !== "" && isFinite(v)) update(s => { s.ext.stats[k] = v; }); }} /> %</span>, k))}
+          {/* a test: the same six bonuses added up from the rest of the card, shown under it */}
+          <button type="button" className="linkbtn dmg-now-button" id="dmg-now-button" aria-expanded={showNow} aria-controls="dmg-now" onClick={() => setShowNow(v => !v)}>{t(showNow ? "dmg.now.hide" : "dmg.now.button")}</button>
           {/* attack and stat points: stat items (fish, jewellery) turn into attack and hit rating from these */}
           <p className="sub dmg-extra">{t("dmg.pointsHelp")}</p>
           {POINT_KEYS.map(k => row(t("dmg.stat." + k), <CommitInput id={"dmg-stat-" + k} type="number" step="1" min="0" value={E.stats[k]}
@@ -116,6 +121,7 @@ export default function HavePanel() {
           ))}
         </div>
       </div>
+      {showNow && <NowPanel />}
       {/* everything above as one line of text, for another player to paste on their Compare tab */}
       {canCompare && (
         <div className="pad cmp-share">

@@ -7,6 +7,7 @@ import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanen
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, columnsFor, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
+import { bonusesNow, NOW_KEYS, NOW_SOURCES } from "../src/lib/damage/now.js";
 import { data, fresh } from "./fixture.js";
 
 const { damage, extra } = data, { recipes } = damage, names = data.names.pt, icons = data.icons.cells;
@@ -812,6 +813,75 @@ check("a tile shows an item's name without its note in brackets", () => {
   ok(tileName("Fish (Small) (Permanent)") === "Fish (Small)", "only the last note goes");
   // every item that adds nothing by itself (it only counts towards a set) has a name left to show
   for (const x of permanentItems(damage)) if (!Object.keys(x.gain).length) ok(tileName(x.name).length > 0 && x.sets.length > 0, x.name);
+});
+
+// ----- "Calculate from what you have": the bonuses the page can add up (lib/damage/now.js)
+const now = s => bonusesNow(extra, damage, s, { byName: data.byName });
+const part = (r, source) => (r.parts.find(p => p.source === source) || { gain: {} }).gain;
+const same = (a, b) => JSON.stringify(Object.entries(a).filter(([, v]) => v).sort()) === JSON.stringify(Object.entries(b).filter(([, v]) => v).sort());
+check("added up, a first visit has only what the passives give at their first level", () => {
+  const r = now(fresh());
+  ok(r.parts.length === 1 && r.parts[0].source === "passive", r.parts.map(p => p.source).join());
+  ok(same(r.total, { metins: damage.passives.brave.metins[0], dungeons: damage.passives.champ.dungeons[0], monsters: damage.passives.champ.monsters[0], avg: damage.passives.dragon.avg[0] }), JSON.stringify(r.total));
+  ok(same(Object.keys(r.total), NOW_KEYS), "every bonus has a total, even 0: " + Object.keys(r.total).join());
+});
+check("added up, each thing the player has counts under its own source", () => {
+  const s = fresh(), E = s.ext, P = damage.passives;
+  E.rank = 2;
+  ok(same(part(now(s), "rank"), { monsters: damage.rank[1].gain.monsters }), "rank: " + JSON.stringify(part(now(s), "rank")));
+  const helm = data.items.find(i => i.cat === "Helmet" && damage.equipment[i.n]);
+  E.equip.helmet = { item: helm.n, lv: helm.mx };
+  const worn = Object.fromEntries(Object.entries(damage.equipment[helm.n][helm.mx]).filter(([k]) => NOW_KEYS.includes(k)));
+  ok(Object.keys(worn).length > 0 && same(part(now(s), "equip"), worn), "equipment: " + JSON.stringify(part(now(s), "equip")));
+  E.alchemy.jade = 5;
+  ok(same(part(now(s), "alch"), { dungeons: damage.alchemy.jade.dungeons[4] }), "one stone: " + JSON.stringify(part(now(s), "alch")));
+  for (const { key } of STONES) E.alchemy[key] = Math.max(E.alchemy[key], 2);
+  const v = damage.alchemy.jade.dungeons[4];
+  ok(part(now(s), "alch").dungeons === v + Math.floor(v * 0.2), "the set adds 20%, rounded down: " + part(now(s), "alch").dungeons);
+  const sk = extra.skills.findIndex(x => sectionOf(x.bonus) === "monsters");
+  E.skills[sk] = [10, 10];
+  ok(same(part(now(s), "pet"), { monsters: pctOf(extra.skills[sk].levels[9].value) }), "pet skill: " + JSON.stringify(part(now(s), "pet")));
+  const skin = extra.skins.findIndex(x => sectionOf(x.bonus));
+  E.ownSkins[skin] = true;
+  ok(same(part(now(s), "skin"), { [sectionOf(extra.skins[skin].bonus)]: pctOf(extra.skins[skin].bonus) }), "skin: " + JSON.stringify(part(now(s), "skin")));
+  const ms = extra.mount.skills.findIndex(x => sectionOf(x.bonus));
+  E.mount.skills[ms] = [10, 10];
+  ok(same(part(now(s), "mount"), { [sectionOf(extra.mount.skills[ms].bonus)]: pctOf(extra.mount.skills[ms].levels[9].value) }), "mount skill: " + JSON.stringify(part(now(s), "mount")));
+  E.bio.from = 3;
+  ok(same(part(now(s), "bio"), { monsters: 3, metins: 3, bosses: 3 }), "biologist: " + JSON.stringify(part(now(s), "bio")));
+  for (const p of extra.passives4) E[p.key] = [40, 40];
+  ok(same(part(now(s), "passive"), { metins: P.brave.metins[40], monsters: P.champ.monsters[40], dungeons: P.champ.dungeons[40], avg: P.dragon.avg[40] }), "passives: " + JSON.stringify(part(now(s), "passive")));
+  ok(part(now(s), "set").monsters === damage.sets.find(x => x.name === "Passive Master").gain.monsters, "Passive Master follows");
+  E.perms["Monster Fish (Permanent)"] = true; E.perms["Strength Fish (Permanent)"] = true;
+  ok(same(part(now(s), "perm"), { monsters: 8 }), "permanent items, without stat points: " + JSON.stringify(part(now(s), "perm")));
+  const r = now(s);
+  ok(same(r.parts.map(p => p.source), NOW_SOURCES.filter(x => r.parts.some(p => p.source === x))) && r.parts.length === 10, "sources in the card's order: " + r.parts.map(p => p.source).join());
+  for (const k of NOW_KEYS) near(r.total[k], r.parts.reduce((t, p) => t + (p.gain[k] || 0), 0), 1e-9, "total " + k);
+  ok(Object.keys(r.total).every(k => NOW_KEYS.includes(k)), "only the six percentages: " + Object.keys(r.total).join());
+});
+check("added up, doing a step the tab offers raises the total by what the step says", () => {
+  const world = { byName: data.byName, allm: data.allm, pity: data.pity };
+  const did = { "pet": (E, st) => { const [, i, L] = st.id.split(":"); E.skills[i] = [+L, +L]; }, "skin": (E, st) => { E.ownSkins[+st.id.split(":")[1]] = true; },
+    "bio": (E, st) => { E.bio.from = +st.id.split(":")[1] + 1; }, "rank": (E, st) => { E.rank = +st.id.split(":")[1] + 1; }, "perm": (E, st) => { E.perms[st.id.slice(5)] = true; },
+    "alch": (E, st) => { const [, key, g] = st.id.split(":"); E.alchemy[key] = +g; }, "equip": (E, st) => { const [, slot, , to] = st.id.split(":"); E.equip[slot].lv = +to; } };
+  const s0 = fresh();
+  s0.ext.level = 120; s0.ext.petLevel = 120; s0.ext.alchemy.sapphire = 3;
+  const helm = data.items.find(i => i.cat === "Helmet" && damage.equipment[i.n]);
+  s0.ext.equip.helmet = { item: helm.n, lv: 0 };
+  const before = now(s0).total, seen = new Set();
+  for (const st of allSteps(extra, damage, s0, world)) {
+    // a first step of its chain that needs nothing else, for each kind of thing
+    if (st.done || st.requires.length || !did[st.system] || seen.has(st.chain) || /^(eqsw|alch:set)/.test(st.id) || /:evo$/.test(st.id)) continue;
+    seen.add(st.chain);
+    const s = structuredClone(s0);
+    did[st.system](s.ext, st);
+    const after = now(s).total;
+    for (const k of NOW_KEYS) near(after[k] - before[k], st.gain[k] || 0, 1e-9, st.id + " " + k);
+  }
+  for (const system of Object.keys(did)) ok([...seen].some(c => c.startsWith(system === "equip" ? "eq:" : system)), "no " + system + " step was tried: " + [...seen].join());
+});
+check("added up, every source has a name in both languages", () => {
+  for (const src of NOW_SOURCES) for (const [lang, tx] of [["en", en], ["pt", pt]]) ok(typeof tx["dmg.now.src." + src] === "string", lang + " has no dmg.now.src." + src);
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;

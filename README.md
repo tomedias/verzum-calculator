@@ -41,6 +41,7 @@ src/lib/serverFile.js       the whole server as one file: making it and reading 
 src/lib/site.js             what the "site" row decides: which tabs and languages are shown, and which addresses are safe
 src/lib/names.js            item, material and skill names in the page's language
 src/lib/keyOrder.js         fixed orders for things the database does not keep in order
+src/lib/damage/now.js       a test: the player's bonuses added up from what they say they have ("Calculate from what you have")
 src/lib/compare.js          a player's code (what the Damage tab's card holds, as one line of text) and the comparison of two players
 src/lib/history.js          price history: records to points and SVG paths for the trend lines (no React)
 src/lib/wikiTip.js          the wiki tooltip: item numbers, fetching, cleaning and placing it

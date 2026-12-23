@@ -327,16 +327,21 @@ export const stoneTopLevel = g => [0, 4, 4, 4, 4, 5, 6][g] || 0;
 const SET_MYTHIC = 2;   // the set needs every stone mythic (any clarity)
 export const BUY_FROM = 4;   // only mythic flawless, brilliant and excellent are priced and bought
 
+const setExtra = v => Math.floor(v * 0.2);
+// Whether the stones the player has (ext.alchemy) make the set, and what one stone of grade g gives: { section: % }.
+export const alchemySetOn = alchemy => STONES.every(st => ((alchemy || {})[st.key] || 0) >= SET_MYTHIC);
+export function stoneBonus(damage, key, g, set) {
+  const table = (damage.alchemy || {})[key] || {}, o = {};
+  for (const sec in table) { const v = g >= 1 ? table[sec][g - 1] : 0; if (v) o[sec] = v + (set ? setExtra(v) : 0); }
+  return o;
+}
+
 export function alchemySteps(damage, settings) {
-  const A = ext(settings).alchemy || {}, data = damage.alchemy || {}, out = [];
+  const A = ext(settings).alchemy || {}, out = [];
   const grade = key => A[key] || 0;
-  const setOn = STONES.every(st => grade(st.key) >= SET_MYTHIC);
-  const extra = v => Math.floor(v * 0.2);
-  const bonus = (key, g, set) => {
-    const o = {};
-    for (const sec in data[key] || {}) { const v = g >= 1 ? data[key][sec][g - 1] : 0; if (v) o[sec] = v + (set ? extra(v) : 0); }
-    return o;
-  };
+  const setOn = alchemySetOn(A);
+  const extra = setExtra;
+  const bonus = (key, g, set) => stoneBonus(damage, key, g, set);
   const diff = (a, b) => { const g = {}; for (const s of new Set(Object.keys(a).concat(Object.keys(b)))) { const d = (a[s] || 0) - (b[s] || 0); if (d) g[s] = d; } return g; };
   for (const st of STONES) {
     for (let g = Math.max(grade(st.key) + 1, BUY_FROM); g <= 6; g++) {

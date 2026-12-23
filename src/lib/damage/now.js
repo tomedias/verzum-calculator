@@ -1,0 +1,45 @@
+// A try at working out the player's bonuses ("Your bonuses now") instead of asking for them: everything the Damage
+// tab knows the player has, added up per bonus. Pure functions, no React and no DOM.
+//
+// It can only be a floor. The page does not know the random bonuses rolled on items, the weapon, costumes, the pouch,
+// ring, gloves and emblem, temporary items (the free Bronze ones included), guild skills or anything else the
+// character window adds; so the window should show at least this much, never less.
+import { existingSteps, newSteps, stoneBonus, alchemySetOn, EQUIP_SLOTS, STONES } from "./steps.js";
+
+// The bonuses added up, in the order they are shown: the six percentages of "Your bonuses now".
+export const NOW_KEYS = ["monsters", "metins", "bosses", "dungeons", "avg", "mm"];
+// Where a bonus comes from, in the order of the "What you have" card.
+export const NOW_SOURCES = ["rank", "equip", "alch", "pet", "skin", "mount", "bio", "passive", "set", "perm"];
+
+const add = (into, gain) => { for (const k in gain) if (NOW_KEYS.includes(k) && gain[k]) into[k] = (into[k] || 0) + gain[k]; };
+const tidy = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100) / 100]));
+
+// { total: { key: % }, parts: [{ source, gain: { key: % } }] }: every source that gives something, and their sum.
+// world: { byName } (the page's data), for the equipment.
+export function bonusesNow(extra, damage, settings, world) {
+  const E = settings.ext || {}, by = Object.fromEntries(NOW_SOURCES.map(s => [s, {}]));
+  // what the player has done already of the page's own steps: pet and mount skills, skins, biologist missions, sets,
+  // rank and permanent items. Passives are counted below, since their first level gives something too.
+  for (const st of existingSteps(extra, damage, settings).concat(newSteps(damage, settings)))
+    if (st.done && st.kind === "permanent" && by[st.system] && st.system !== "passive") add(by[st.system], st.gain);
+  for (const p of extra.passives4) {
+    const table = damage.passives[p.key] || {}, have = Math.min((E[p.key] && E[p.key][0]) || 0, 40);
+    add(by.passive, Object.fromEntries(Object.keys(table).map(sec => [sec, table[sec][have] || 0])));
+  }
+  // equipment: what the item in each slot gives at its level (damage.equipment, one map per level)
+  for (const { slot } of EQUIP_SLOTS) {
+    const cur = (E.equip || {})[slot], item = cur && world.byName[cur.item], levels = item && (damage.equipment || {})[item.n];
+    if (levels) add(by.equip, levels[Math.max(0, Math.min(cur.lv | 0, item.mx))] || {});
+  }
+  // dragon stones, with the set bonus when all six are mythic
+  const set = alchemySetOn(E.alchemy);
+  for (const { key } of STONES) add(by.alch, stoneBonus(damage, key, (E.alchemy || {})[key] || 0, set));
+
+  const total = Object.fromEntries(NOW_KEYS.map(k => [k, 0])), parts = [];
+  for (const source of NOW_SOURCES) {
+    if (!Object.keys(by[source]).length) continue;
+    add(total, by[source]);
+    parts.push({ source, gain: tidy(by[source]) });
+  }
+  return { total: tidy(total), parts };
+}
