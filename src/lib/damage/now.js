@@ -12,10 +12,15 @@ export const NOW_KEYS = ["monsters", "metins", "bosses", "dungeons", "avg", "mm"
 // Where a bonus comes from, in the order of the "What you have" card.
 export const NOW_SOURCES = ["rank", "equip", "weapon", "stone", "talisman", "alch", "skill", "pet", "skin", "mount", "bio", "passive", "set", "perm"];
 
-const add = (into, gain) => { for (const k in gain) if (NOW_KEYS.includes(k) && gain[k]) into[k] = (into[k] || 0) + gain[k]; };
+// A source may also give a plain attack value (Leadership's "Attack value (PvM)"). It is no percentage and the
+// character window does not show it, so it is listed with its source and has no total to compare.
+export const NOW_FLAT = "attack";
+
+const add = (into, gain, keys = [...NOW_KEYS, NOW_FLAT]) => { for (const k in gain) if (keys.includes(k) && gain[k]) into[k] = (into[k] || 0) + gain[k]; };
 const tidy = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100) / 100]));
 
-// { total: { key: % }, parts: [{ source, gain: { key: % } }] }: every source that gives something, and their sum.
+// { total: { key: % }, parts: [{ source, gain: { key: %, attack?: value } }] }: every source that gives something,
+// and the sum of the percentages.
 // world: { byName } (the page's data), for the equipment.
 export function bonusesNow(extra, damage, settings, world) {
   const E = settings.ext || {}, by = Object.fromEntries(NOW_SOURCES.map(s => [s, {}]));
@@ -51,7 +56,7 @@ export function bonusesNow(extra, damage, settings, world) {
   const total = Object.fromEntries(NOW_KEYS.map(k => [k, 0])), parts = [];
   for (const source of NOW_SOURCES) {
     if (!Object.keys(by[source]).length) continue;
-    add(total, by[source]);
+    add(total, by[source], NOW_KEYS);
     parts.push({ source, gain: tidy(by[source]) });
   }
   return { total: tidy(total), parts };

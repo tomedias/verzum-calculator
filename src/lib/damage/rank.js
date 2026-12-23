@@ -160,18 +160,19 @@ export function statEffects(g, who = {}) {
 export const hitRating = (dex, level) => (Math.min(90, (4 * (dex || 0) + 2 * (level || 1)) / 6) + 210) / 300;
 
 // How much more damage (%) a gain gives on a target, from the player's current stats (all in %, plus attack and
-// stat points): the % bonuses that hit the target multiply; stat points add attack over the player's attack (none
-// counted while no attack is typed) and change the hit rating; the group's buffs at P add their monster strength
-// and magic/melee like any other bonus. who: { level, cls, group }.
+// stat points): the % bonuses that hit the target multiply; stat points and a plain attack value (gain.attack:
+// Leadership's) add attack over the player's attack (none counted while no attack is typed), and DEX changes the hit
+// rating; the group's buffs at P add their monster strength and magic/melee like any other bonus.
+// who: { level, cls, group }.
 export function damageGain(stats, gain, target, who = {}) {
   let f = 1;
   const eff = gain.str || gain.int || gain.dex ? statEffects(gain, who) : null;
   const all = eff ? { ...gain, monsters: (gain.monsters || 0) + eff.monsters, mm: (gain.mm || 0) + eff.mm } : gain;
   for (const k of TARGETS[target]) { const s = (stats && +stats[k]) || 0, g = all[k] || 0; if (g) f *= (100 + s + g) / (100 + s); }
-  const atk = (stats && +stats.attack) || 0;
-  if (atk > 0 && eff) {
-    f *= (atk + eff.attack) / atk;
-    if (gain.dex) { const d = (stats && +stats.dex) || 0; f *= hitRating(d + gain.dex, who.level) / hitRating(d, who.level); }
+  const atk = (stats && +stats.attack) || 0, more = (+gain.attack || 0) + (eff ? eff.attack : 0);
+  if (atk > 0) {
+    if (more) f *= (atk + more) / atk;
+    if (eff && gain.dex) { const d = (stats && +stats.dex) || 0; f *= hitRating(d + gain.dex, who.level) / hitRating(d, who.level); }
   }
   return (f - 1) * 100;
 }

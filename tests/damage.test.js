@@ -7,7 +7,7 @@ import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanen
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, columnsFor, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
-import { bonusesNow, NOW_KEYS, NOW_SOURCES } from "../src/lib/damage/now.js";
+import { bonusesNow, NOW_KEYS, NOW_SOURCES, NOW_FLAT } from "../src/lib/damage/now.js";
 import { data, fresh } from "./fixture.js";
 
 const { damage, extra } = data, { recipes } = damage, names = data.names.pt, icons = data.icons.cells;
@@ -23,7 +23,7 @@ check("damage data has every part", () => {
 });
 check("passive tables have 41 levels and never fall", () => {
   for (const [key, secs] of Object.entries(damage.passives)) for (const [sec, arr] of Object.entries(secs)) {
-    ok(SECTIONS.includes(sec) || sec === "avg" || sec === "mm", sec); ok(arr.length === 41, key + " " + arr.length);
+    ok(SECTIONS.includes(sec) || sec === "avg" || sec === "mm" || sec === "attack", sec); ok(arr.length === 41, key + " " + arr.length);
     for (let i = 1; i < 41; i++) ok(arr[i] >= arr[i - 1], key + " falls at " + i);
   }
 });
@@ -784,6 +784,38 @@ check("damage from stats: extra attack over your attack, times the hit rating ch
   ok(damageGain({ attack: 0 }, { str: 10 }, "metins", who) === 0, "no attack typed: stats count nothing");
   ok(damageGain({ attack: 2000 }, { vit: 50 }, "metins", who) === 0, "VIT: nothing");
 });
+// ----- a plain attack value (Leadership): the damage row lists it per level like any other passive bonus
+const LEAD = [14, 15, 17, 18, 20, 22, 24, 25, 27, 29, 31, 33, 35, 37, 39, 41, 44, 46, 48, 51, 53, 55, 57, 59, 61, 63, 66, 68, 71, 73, 82, 85, 87, 90, 93, 96, 100, 103, 107, 111, 120];
+const led = { ...damage, passives: { ...damage.passives, lead: { attack: LEAD } } };
+check("an attack value counts over your attack, alone or with the attack stat points give", () => {
+  const who = { level: 91, cls: 0 };
+  near(damageGain({ attack: 2000 }, { attack: 20 }, "metins", who), 1);
+  near(damageGain({ attack: 2000 }, { attack: 20 }, "bosses", who), 1);
+  near(damageGain({ attack: 2000, dex: 200 }, { attack: 20, str: 10 }, "metins", who), 57.5 / 2000 * 100);   // 20 + the 37.5 of 10 STR
+  near(damageGain({ attack: 2000, metins: 50 }, { attack: 20, metins: 15 }, "metins", who), (165 / 150 * 1.01 - 1) * 100);
+  ok(damageGain({ attack: 0 }, { attack: 20 }, "metins", who) === 0 && damageGain({}, { attack: 20 }, "metins", who) === 0, "no attack typed: nothing");
+  ok(damageGain({ attack: 2000 }, { attack: "x" }, "metins", who) === 0, "not a number");
+  ok(gainIn({ gain: { attack: 20 } }, "metins") === 0, "it is no percentage of a section");
+});
+check("Leadership: each level adds its attack value, ranked in the damage view only", () => {
+  const s = fresh(), lead = extra.passives4.find(p => p.key === "lead");
+  ok(lead && LEAD.length === 41, "the fixture has Leadership");
+  const st = existingSteps(extra, led, s).filter(x => x.chain === "passive:lead");
+  ok(st.length === 40 && st.every((x, i) => (x.gain.attack || 0) === LEAD[i + 1] - LEAD[i] && Object.keys(x.gain).every(k => k === "attack")), JSON.stringify(st.map(x => x.gain)));
+  near(st.reduce((t, x) => t + (x.gain.attack || 0), 0), LEAD[40] - LEAD[0]);
+  ok(existingSteps(extra, damage, s).filter(x => x.chain === "passive:lead").every(x => Object.keys(x.gain).length === 0), "nothing while the data lists none");
+  // one made-up price for everything, so that no step is left out for a missing one
+  const px = n => (n === "Yang" ? 1 : 1000), opts = by => ({ by, stats: { attack: 2000 }, who: { level: 91, cls: 0 } });
+  const all = existingSteps(extra, led, s), mine = r => r.ranked.concat(r.over, r.blocked, r.later).filter(e => e.step.chain === "passive:lead");
+  ok(mine(rankSection(all, "metins", px, 0, opts("bonus"))).length === 0, "bonus view: Leadership adds to no section");
+  const e = mine(rankSection(all, "metins", px, 0, opts("damage")));
+  ok(e.length === 1 && e[0].gain > 0 && e[0].cost > 0, "damage view: " + e.length);
+  const to = e[0].step.labelArgs.lv, want = (LEAD[to] - LEAD[0]) / 2000 * 100;
+  near(e[0].gain, want, 1e-9, "the whole climb from level 1"); near(e[0].dmg.bosses, want, 1e-9, "the same on bosses");
+  ok(mine(rankSection(all, "metins", px, 0, { ...opts("damage"), stats: {} })).length === 0, "no attack typed: not ranked");
+  s.ext.lead = [40, 40];
+  ok(mine(rankSection(existingSteps(extra, led, s), "metins", px, 0, opts("damage"))).length === 0, "at P: nothing left");
+});
 check("stat steps rank in the damage view only, and your attack and stats are saved", () => {
   const st = [mk("s", 1, { str: 10 })];
   ok(rankSection(st, "metins", tpx, 0, { by: "bonus", stats: { attack: 2000 } }).ranked.length === 0, "bonus view: no stat steps");
@@ -897,6 +929,17 @@ check("added up, each thing the player has counts under its own source", () => {
   ok(same(r.parts.map(p => p.source), NOW_SOURCES) && r.parts.length === 14, "every source, in the card's order: " + r.parts.map(p => p.source).join());
   for (const k of NOW_KEYS) near(r.total[k], r.parts.reduce((t, p) => t + (p.gain[k] || 0), 0), 1e-9, "total " + k);
   ok(Object.keys(r.total).every(k => NOW_KEYS.includes(k)), "only the six percentages: " + Object.keys(r.total).join());
+});
+check("added up, Leadership's attack value is listed under the passives and stays out of the percentages", () => {
+  const s = fresh(), P = damage.passives;
+  ok(NOW_FLAT === "attack" && !NOW_KEYS.includes(NOW_FLAT), NOW_FLAT);
+  let r = now(s, led);
+  ok(part(r, "passive").attack === LEAD[0] && !("attack" in r.total), "level 1: " + JSON.stringify(part(r, "passive")));
+  s.ext.lead = [25, 25];
+  r = now(s, led);
+  ok(part(r, "passive").attack === LEAD[25] && part(r, "passive").metins === P.brave.metins[0], "M6: " + JSON.stringify(part(r, "passive")));
+  ok(same(r.total, now(s).total), "the six totals are the same with and without it");
+  ok(!("attack" in part(now(s), "passive")), "nothing while the data lists none");
 });
 check("added up, doing a step the tab offers raises the total by what the step says", () => {
   const world = { byName: data.byName, allm: data.allm, pity: data.pity };

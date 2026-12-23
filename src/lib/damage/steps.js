@@ -123,8 +123,9 @@ export function existingSteps(extra, damage, settings) {
     });
   });
 
-  // book passives: every level index 1..40 is a step; only Brave warrior and Champion of the dungeons give
-  // section bonuses, but every passive's levels are steps because the Passive Master set needs them at P
+  // book passives: every level index 1..40 is a step. What each gives is in damage.passives (section bonuses, or
+  // "attack": Leadership's attack value, which counts in the damage view); a passive with nothing there still has
+  // its levels as steps, because the Passive Master set needs them at P
   for (const p of extra.passives4) {
     const table = damage.passives[p.key] || {}, have = (E[p.key] && E[p.key][0]) || 0;
     for (let L = 1; L <= 40; L++) {

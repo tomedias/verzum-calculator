@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useApp } from "../../store/useApp.js";
-import { bonusesNow, NOW_KEYS } from "../../lib/damage/now.js";
+import { bonusesNow, NOW_KEYS, NOW_FLAT } from "../../lib/damage/now.js";
 import { gainLabel } from "../../lib/damage/steps.js";
 import { useT } from "../../i18n/index.jsx";
 
@@ -48,7 +48,8 @@ export default function NowPanel() {
               {now.parts.map(p => (
                 <li key={p.source} id={"dmg-now-src-" + p.source}>
                   <b>{t("dmg.now.src." + p.source)}</b>
-                  <span>{NOW_KEYS.filter(k => p.gain[k]).map(k => "+" + num(p.gain[k]) + "% " + name(k)).join(", ")}</span>
+                  {/* the attack value is no percentage: "+120 Attack value (PvM)" */}
+                  <span>{NOW_KEYS.filter(k => p.gain[k]).map(k => "+" + num(p.gain[k]) + "% " + name(k)).concat(p.gain[NOW_FLAT] ? ["+" + num(p.gain[NOW_FLAT]) + " " + t("dmg.now.attack")] : []).join(", ")}</span>
                 </li>
               ))}
             </ul>
