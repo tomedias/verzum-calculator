@@ -356,15 +356,13 @@ check("fishing points and the tear get price rows, icons and Portuguese names", 
   ok(!d.xmats.includes("Boss Fish (Permanent)"), "crafted fish has no row");
 });
 
-check("the grid has every permanent dew, potion and fish, in game order, each with its wiki number", () => {
+check("the grid has every permanent strike, dew, potion and fish, in game order, each with its wiki number", () => {
   const list = permanentItems(damage);
   const order = list.map(x => x.name.replace(" (Permanent)", "")).join(" | ");
-  ok(order === "Dragon god attack | Dragon god intelligence | Red dew | Pink dew | Yellow dew | Green dew | Blue dew | White dew | Cyan dew | Grey dew | Green potion | Purple potion | Vitality Fish | Strength Fish | Dexterity Fish | Intelligence Fish | Attack Fish | Monster Fish | Element Resistance Fish | Metin Fish | Boss Fish", order);
+  ok(order === "Dragon god attack | Dragon god intelligence | Critical strike | Red dew | Pink dew | Yellow dew | Green dew | Blue dew | White dew | Cyan dew | Grey dew | Green potion | Purple potion | Vitality Fish | Strength Fish | Dexterity Fish | Intelligence Fish | Attack Fish | Monster Fish | Element Resistance Fish | Metin Fish | Boss Fish", order);
   for (const x of list) ok(x.vnum > 0, "vnum " + x.name);
   ok(list.find(x => x.name === "Boss Fish (Permanent)").gain.bosses === 8 && !Object.keys(list.find(x => x.name === "Pink dew (Permanent)").gain).length, "gains");
-  // the strikes sit between the dragon god items and the dews
-  const withStrike = permanentItems({ ...damage, permanent: damage.permanent.concat([{ name: "Critical strike", vnum: 202174, gain: { crit: 5 } }]) }).map(x => x.name);
-  ok(withStrike.indexOf("Critical strike") === withStrike.indexOf("Dragon god intelligence") + 1, withStrike.slice(0, 4).join(" | "));
+  ok(list.find(x => x.name === "Critical strike").gain.crit === 5, "the strike counts what it adds over its free Bronze version");
 });
 check("Skill Master needs level 103", () => {
   const st = existingSteps(extra, damage, fresh()).find(x => x.id === "set:0");
