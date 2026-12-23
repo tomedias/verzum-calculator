@@ -3,7 +3,7 @@ import { useApp } from "../../store/useApp.js";
 import Icon from "../../components/Icon.jsx";
 import Overlay from "../../components/Overlay.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
-import { EQUIP_SLOTS, CLASSES, canWear, canWield, weaponStones, WEAPON_CAT, WEAPON_AVG } from "../../lib/damage/steps.js";
+import { EQUIP_SLOTS, CLASSES, canWear, canWield, weaponSquares, weaponStones, WEAPON_CAT, WEAPON_AVG } from "../../lib/damage/steps.js";
 import { useT, useName } from "../../i18n/index.jsx";
 
 import windowArt from "../../assets/equip-window.png";
@@ -21,7 +21,7 @@ const PLACE = {
   shield: [136, 65, 57, 56], bracelet: [136, 121, 57, 56],
   earrings: [208, 65, 56, 56], necklace: [208, 121, 56, 56],
 };
-const WEAPON = [11, 9, 56, 168];   // the weapon: three squares, one on top of the other
+const WEAPON = [11, 9, 56, 168];   // the weapon: three squares, one on top of the other; a weapon takes 1, 2 or 3 of them, from the top
 const GEM = [136, 191, 57, 56];   // the green gem: opens the alchemy page
 const placeStyle = ([x, y, w, h]) => ({
   left: (x / ART.w) * 100 + "%", top: (y / ART.h) * 100 + "%", width: (w / ART.w) * 100 + "%", height: (h / ART.h) * 100 + "%",
@@ -72,6 +72,7 @@ export default function EquipPanel() {
   // the weapon keeps the average damage typed for it while its item or level changes
   const set = v => update(s => { if (isWeapon) s.ext.weapon = { ...s.ext.weapon, ...v }; else s.ext.equip[slot.slot] = v; });
   const wornWeapon = byName[weapon.item];
+  const squares = useApp(s => weaponSquares(s.data.icons.cells[weapon.item]));
 
   return (
     <div className="dmg-equip" role="group" aria-label={t("dmg.equip")}>
@@ -90,7 +91,8 @@ export default function EquipPanel() {
           })}
           <button type="button" id="dmg-slot-weapon" className={"dmg-slot tall3" + (isWeapon ? " on" : "") + (wornWeapon ? " filled" : "")} style={placeStyle(WEAPON)}
             aria-pressed={isWeapon} aria-label={t("dmg.slot.weapon") + ": " + (wornWeapon ? n(wornWeapon.n) + " +" + weapon.lv : t("dmg.none"))} onClick={() => setOpen("weapon")}>
-            {wornWeapon && <><Icon name={wornWeapon.n} size={120} level={weapon.lv} /><span className="dmg-slot-lv">+{weapon.lv}</span></>}
+            {/* at the size of the other slots' pictures, in as many squares as it takes */}
+            {wornWeapon && <span className="dmg-weapon-in" style={{ height: (squares / 3) * 100 + "%" }}><Icon name={wornWeapon.n} size={40 * squares} level={weapon.lv} /><span className="dmg-slot-lv">+{weapon.lv}</span></span>}
           </button>
           <button type="button" ref={gemRef} id="dmg-slot-alchemy" className={"dmg-slot dmg-gem" + (alchOpen ? " on" : "")} style={placeStyle(GEM)}
             aria-haspopup="dialog" aria-expanded={alchOpen} aria-label={t("dmg.alchemy")} title={t("dmg.alchemy")} onClick={() => setDialog("alchemy")} />

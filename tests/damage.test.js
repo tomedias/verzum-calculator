@@ -3,7 +3,7 @@ import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, canWield, weaponOf, WEAPON_CAT, WEAPON_AVG, STONES, TALISMANS, talismanData, talismanSet, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, canWield, weaponOf, weaponSquares, WEAPON_CAT, WEAPON_AVG, STONES, TALISMANS, talismanData, talismanSet, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, columnsFor, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
@@ -971,6 +971,13 @@ check("the weapon: only the classes on the item may use it, and the saved one is
   const helm = data.items.find(i => i.cat === "Helmet");
   for (const bad of [{ item: helm.n, lv: 1, avg: 5 }, { item: "A weapon of another server", lv: 1, avg: 5 }, "x", null, 5])
     ok(mergeSettings(s, { ext: { weapon: bad } }, data).ext.weapon.item === "", "not a weapon: " + JSON.stringify(bad));
+  // the squares a weapon takes in its slot, from its picture: 1, 2 or 3
+  ok(weaponSquares([0, 0, 32]) === 1 && weaponSquares([0, 0, 64]) === 2 && weaponSquares([0, 0, 96]) === 3, "32, 64 and 96 pixels high");
+  ok(weaponSquares(undefined) === 3 && weaponSquares([0, 0]) === 3 && weaponSquares([0, 0, 0]) === 3 && weaponSquares([0, 0, 500]) === 3 && weaponSquares([0, 0, 10]) === 1, "no picture, or an odd height");
+  const sq = w => weaponSquares(data.icons.cells[w.n]);
+  ok(weapons.every(w => data.icons.cells[w.n]), "every weapon has a picture");
+  ok(weapons.filter(w => /\b(bell|fan)$/i.test(w.n)).every(w => sq(w) === 1) && weapons.filter(w => /bow$/i.test(w.n)).every(w => sq(w) === 2), "bells and fans take 1 square, bows 2");
+  ok([1, 2, 3].every(k => weapons.some(w => sq(w) === k)), "weapons of 1, 2 and 3 squares: " + weapons.map(sq).join());
   const w = weaponOf({ weapon: { item: sword.n, lv: 99, avg: 20 } }, data.byName);
   ok(w && w.item === data.byName[sword.n] && w.lv === sword.mx && w.avg === 20, "the weapon as the calculation reads it");
 });

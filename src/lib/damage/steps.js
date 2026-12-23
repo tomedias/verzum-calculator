@@ -244,6 +244,13 @@ export function canWield(item, cls) {
   const list = item && typeof item.cls === "string" ? item.cls.split(",").map(x => x.trim()).filter(Boolean) : [];
   return !(cls >= 0) || !list.length || list.includes(CLASSES[cls]);
 }
+// How many of the slot's three squares a weapon takes, from the top: its picture is 32 pixels high per square
+// (icons.cells: [column, row, height]), so daggers, bells and fans take 1, one-handed swords and bows 2 and
+// two-handed weapons 3. A weapon without a picture takes all three.
+export function weaponSquares(cell) {
+  const h = Array.isArray(cell) ? +cell[2] : NaN;
+  return h > 0 ? Math.max(1, Math.min(3, Math.round(h / 32))) : 3;
+}
 // The weapon the player has: { item (the site's item), lv, avg }, or null while none is chosen.
 export function weaponOf(ext, byName) {
   const w = ext && ext.weapon, item = w && byName[w.item];
