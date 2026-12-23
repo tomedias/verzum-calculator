@@ -123,7 +123,11 @@ a{color:var(--gold)}
 .dmg-slot.tall3::before,.dmg-slot.tall3::after{clip-path:polygon(22% 0,78% 0,100% 6%,100% 94%,78% 100%,22% 100%,0 94%,0 6%)}
 .dmg-slot.tall .ico,.dmg-slot.tall3 .ico{width:100%;height:100%}
 .dmg-slot.tall3{align-items:flex-start}   /* the weapon sits in the top 1, 2 or 3 squares */
-.dmg-weapon-in{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:100%}   /* the double-size armour picture, centred in its tall slot */
+.dmg-slot.tall3.filled::before{background:transparent}   /* only the squares the weapon takes go dark (below) */
+.dmg-weapon-in{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:100%}
+.dmg-weapon-in::before{content:"";position:absolute;inset:4px;z-index:-1;background:#0b0807;pointer-events:none;clip-path:polygon(22% 0,78% 0,100% 6%,100% 94%,78% 100%,22% 100%,0 94%,0 6%)}
+.dmg-weapon-in.sq2::before{clip-path:polygon(22% 0,78% 0,100% 9%,100% 91%,78% 100%,22% 100%,0 91%,0 9%)}
+.dmg-weapon-in.sq1::before{clip-path:polygon(22% 0,78% 0,100% 22%,100% 78%,78% 100%,22% 100%,0 78%,0 22%)}   /* the double-size armour picture, centred in its tall slot */
 .dmg-slot-lv{position:absolute;z-index:1;right:7px;bottom:5px;font-size:11px;font-weight:700;color:var(--gold-hi);text-shadow:0 1px 2px #000}
 .dmg-alch{margin-top:2px}
 .dmg-alch-box{width:min(520px,100%);overflow:auto}

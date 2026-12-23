@@ -91,8 +91,9 @@ export default function EquipPanel() {
           })}
           <button type="button" id="dmg-slot-weapon" className={"dmg-slot tall3" + (isWeapon ? " on" : "") + (wornWeapon ? " filled" : "")} style={placeStyle(WEAPON)}
             aria-pressed={isWeapon} aria-label={t("dmg.slot.weapon") + ": " + (wornWeapon ? n(wornWeapon.n) + " +" + weapon.lv : t("dmg.none"))} onClick={() => setOpen("weapon")}>
-            {/* at the size of the other slots' pictures, in as many squares as it takes */}
-            {wornWeapon && <span className="dmg-weapon-in" style={{ height: (squares / 3) * 100 + "%" }}><Icon name={wornWeapon.n} size={40 * squares} level={weapon.lv} /><span className="dmg-slot-lv">+{weapon.lv}</span></span>}
+            {/* as in the game: the picture fills the squares it takes (double size, like the armour), and the squares
+                under a short weapon keep the window's own outline */}
+            {wornWeapon && <span className={"dmg-weapon-in sq" + squares} style={{ height: (squares / 3) * 100 + "%" }}><Icon name={wornWeapon.n} size={64 * squares} level={weapon.lv} /><span className="dmg-slot-lv">+{weapon.lv}</span></span>}
           </button>
           <button type="button" ref={gemRef} id="dmg-slot-alchemy" className={"dmg-slot dmg-gem" + (alchOpen ? " on" : "")} style={placeStyle(GEM)}
             aria-haspopup="dialog" aria-expanded={alchOpen} aria-label={t("dmg.alchemy")} title={t("dmg.alchemy")} onClick={() => setDialog("alchemy")} />
