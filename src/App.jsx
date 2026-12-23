@@ -15,13 +15,14 @@ import Craft from "./tabs/Craft.jsx";
 import Passives from "./tabs/Passives.jsx";
 import Damage from "./tabs/damage/Damage.jsx";
 import Hit from "./tabs/Hit.jsx";
+import Compare from "./tabs/Compare.jsx";
 import Prices from "./tabs/Prices.jsx";
 import Scrolls from "./tabs/Scrolls.jsx";
 import Admin from "./tabs/Admin.jsx";
 import { safeAddress, tabsOf } from "./lib/site.js";
 import { useT } from "./i18n/index.jsx";
 
-const VIEWS = { calculator: Calculator, unlucky: Unlucky, pet: Pet, mount: Mount, biology: Biology, craft: Craft, passives: Passives, damage: Damage, hit: Hit, prices: Prices, scrolls: Scrolls, admin: Admin };
+const VIEWS = { calculator: Calculator, unlucky: Unlucky, pet: Pet, mount: Mount, biology: Biology, craft: Craft, passives: Passives, damage: Damage, hit: Hit, compare: Compare, prices: Prices, scrolls: Scrolls, admin: Admin };
 const hashNow = () => location.hash.slice(1);
 
 export default function App() {
@@ -62,7 +63,7 @@ function Page() {
     return () => worker.removeEventListener("controllerchange", again);
   }, [sheet, logo]);
 
-  // The open tab follows the address: #calculator, #unlucky, #pet, #mount, #biology, #craft, #passives, #damage, #hit, #prices, #scrolls,
+  // The open tab follows the address: #calculator, #unlucky, #pet, #mount, #biology, #craft, #passives, #damage, #hit, #compare, #prices, #scrolls,
   // and #admin (shown in the tabs to admins only). Which of them there are is the site's choice; an address naming
   // another one opens the first.
   const hasDamage = useApp(s => !!s.data.damage);

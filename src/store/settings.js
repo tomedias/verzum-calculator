@@ -1,6 +1,7 @@
 // The user's settings: starting values, and reading saved settings back in safely.
 import { HIT_DEFAULTS, WEAPONS } from "../lib/hit.js";
 import { STONES } from "../lib/damage/steps.js";
+import { cleanOthers } from "../lib/compare.js";
 
 export const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -85,6 +86,7 @@ export function defaultSettings(data) {
     sel: d.sel,        // { item, frm, to, evo }
     plans: d.plans,    // per item: { picks: { level: scroll } }
     filt: { cat: "", cls: "", q: "" },
+    others: [],        // the Compare tab's other players: [{ name, code }] (lib/compare.js)
   };
 }
 
@@ -192,6 +194,7 @@ export function mergeSettings(current, saved, data) {
     state.over = {};
     for (const k in saved.over) if (isFinite(+saved.over[k])) state.over[k] = +saved.over[k];
   }
+  state.others = cleanOthers(saved.others);
   state.localCfg = !!saved.localCfg;
   if (!data.byName[state.sel.item]) state.sel = d.sel;
   return state;

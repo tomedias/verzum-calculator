@@ -5,9 +5,9 @@
 export const safeAddress = u => (typeof u === "string" && /^https:\/\/[^\s"'()\\]+$/.test(u) ? u : "");
 
 // The tabs to offer: the site's own list, in its order, cut to those the code has. `admin` is never one of them (the
-// header adds it for admins), and Damage needs its data. Never empty: the code's first tab at least.
+// header adds it for admins), and Damage and Compare need the damage data. Never empty: the code's first tab at least.
 export function tabsOf(site, known, hasDamage) {
-  const tabs = site.tabs.filter(id => known.includes(id) && id !== "admin" && (id !== "damage" || hasDamage));
+  const tabs = site.tabs.filter(id => known.includes(id) && id !== "admin" && ((id !== "damage" && id !== "compare") || hasDamage));
   return tabs.length ? tabs : [known[0]];
 }
 

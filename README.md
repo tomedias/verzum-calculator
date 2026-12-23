@@ -41,17 +41,19 @@ src/lib/serverFile.js       the whole server as one file: making it and reading 
 src/lib/site.js             what the "site" row decides: which tabs and languages are shown, and which addresses are safe
 src/lib/names.js            item, material and skill names in the page's language
 src/lib/keyOrder.js         fixed orders for things the database does not keep in order
+src/lib/compare.js          a player's code (what the Damage tab's card holds, as one line of text) and the comparison of two players
 src/lib/history.js          price history: records to points and SVG paths for the trend lines (no React)
 src/lib/wikiTip.js          the wiki tooltip: item numbers, fetching, cleaning and placing it
 src/components/             small shared pieces: Icon, Yang, Chips, Bill, CommitInput, Header, DbBar, StartScreen (shown
                             while there is no data), ErrorBoundary (the message in place of a tab that cannot be
-                            shown), Overlay (draws a dialog over the whole window), Sparkline, PriceChart (the
+                            shown), Overlay (draws a dialog over the whole window), CopyCode (the "Copy my code" button), Sparkline, PriceChart (the
                             price history trend line and its big chart) and WikiTip (item tooltips)
 src/tabs/calculator/        Calculator tab
 src/tabs/unlucky/           Bad luck tab: how unlucky an upgrade you already did was
 src/tabs/Pet.jsx            Pet tab
 src/tabs/Mount.jsx          Mount tab
 src/tabs/Passives.jsx       Passives tab
+src/tabs/Compare.jsx        Compare tab: what you have next to what another player has, from the code they copied on their Damage tab
 src/tabs/Prices.jsx         Prices tab
 src/tabs/Scrolls.jsx        Scrolls and rules tab (parts in src/tabs/scrolls/)
 src/tabs/Admin.jsx          Admin tab, admins only (sections in src/tabs/admin/, draft and publish in src/store/admin.js)
@@ -88,7 +90,7 @@ The rows it needs, in `vz_settings` (one row per key) and `vz_items`:
 | `vz_items` | the items and their upgrade steps (at least one) | required |
 | `names` | Portuguese names | optional |
 | `vnums` | wiki item numbers of materials, scrolls and books | optional |
-| `damage`, `damageRecipes` | the Damage tab's bonuses and shop recipes (without `damage` the tab is not shown) | optional |
+| `damage`, `damageRecipes` | the Damage tab's bonuses and shop recipes (without `damage` the Damage and Compare tabs are not shown) | optional |
 | `crafts` | the items on the Crafting tab | optional |
 | `freshness` | after how many days a price is marked as old | optional |
 

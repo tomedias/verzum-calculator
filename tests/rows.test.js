@@ -120,6 +120,7 @@ check("damage data that cannot be used costs only the Damage tab", () => {
 const site = { tabs: ["prices", "damage", "nope", "admin", "calculator"], languages: ["pt", "xx"] };
 check("tabsOf keeps the site's order and only tabs the code has", () => ok(tabsOf(site, ["calculator", "prices", "damage", "admin"], true).join() === "prices,damage,calculator", "tabs"));
 check("tabsOf drops damage without its data", () => ok(tabsOf(site, ["calculator", "prices", "damage"], false).join() === "prices,calculator", "tabs"));
+check("tabsOf drops compare without the damage data", () => ok(tabsOf({ tabs: ["prices", "compare"] }, ["prices", "compare"], false).join() === "prices" && tabsOf({ tabs: ["prices", "compare"] }, ["prices", "compare"], true).join() === "prices,compare", "tabs"));
 check("tabsOf never returns nothing", () => ok(tabsOf({ tabs: ["nope"] }, ["calculator", "prices"], true).join() === "calculator", "tabs"));
 check("languagesOf offers only languages the code has", () => ok(languagesOf(site, ["en", "pt"]).join() === "pt" && languagesOf({ languages: [] }, ["en", "pt"]).join() === "en", "languages"));
 check("no interface text names the server", () => { for (const [l, d] of [["en", en], ["pt", pt]]) for (const k in d) ok(!/verzum/i.test(d[k]), l + " " + k); });

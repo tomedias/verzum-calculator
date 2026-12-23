@@ -31,8 +31,9 @@ a{color:var(--gold)}
 .brand img{height:38px;width:auto;display:block}
 .brand h1{font-size:22px;line-height:1.1;color:var(--ink)}
 .brand small{display:block;font:400 13px/1.2 var(--body);color:var(--mute)}
-.tabs{display:flex;gap:2px;align-self:flex-end}
-.tabs a{padding:9px 16px 11px;text-decoration:none;color:var(--mute);font-weight:500;font-size:16px;border-bottom:3px solid transparent}
+/* the tabs go onto a second line when the window is too narrow for them all; a tab's name stays on one line */
+.tabs{display:flex;flex-wrap:wrap;gap:2px;align-self:flex-end;min-width:0}
+.tabs a{padding:9px 16px 11px;white-space:nowrap;text-decoration:none;color:var(--mute);font-weight:500;font-size:16px;border-bottom:3px solid transparent}
 .tabs a:hover{color:var(--ink)}
 .tabs a[aria-current="page"]{color:var(--gold-hi);border-bottom-color:var(--gold)}
 .save{margin-left:auto;font-size:13px;color:var(--mute);padding-bottom:12px}
@@ -164,6 +165,45 @@ a{color:var(--gold)}
 .dmg-cost{flex:0 0 auto;text-align:right;white-space:nowrap}
 .dmg-dim{opacity:.75}
 .dmg-foot{margin:12px 2px 0;max-width:95ch}
+/* Compare tab, and "Copy my code" on the Damage tab */
+.cmp-card{margin:12px 0 16px}
+.cmp-share{border-top:1px solid var(--line)}
+.cmp-share h3{font-size:15px;color:var(--gold);margin:0 0 4px}
+.cmp-copy{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:6px}
+.cmp-code{flex:1 1 260px;min-width:0;max-width:560px;padding:6px 8px;border:1px solid var(--line2);border-radius:3px;background:var(--well);color:var(--mute);font:13px/1.4 ui-monospace,Consolas,monospace}
+.cmp-add{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px}
+.cmp-field{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--mute)}
+.cmp-field-code{flex:1 1 320px;min-width:0;max-width:640px}
+.cmp-field textarea,.cmp-field input{box-sizing:border-box;width:100%;padding:6px 8px;border:1px solid var(--line2);border-radius:3px;background:var(--well);color:var(--ink)}
+.cmp-field textarea{resize:vertical;min-height:54px;font:13px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.cmp-field input{width:190px;font:inherit}
+.cmp-note{flex:1 1 100%;margin:0;min-height:1.4em;font-size:14px;color:var(--good)}
+.cmp-note.bad{color:var(--warn)}
+.cmp-players{list-style:none;display:flex;flex-wrap:wrap;gap:8px 12px;margin:0 0 10px;padding:0}
+.cmp-players li{display:inline-flex;align-items:stretch}
+.cmp-players .chip{font-size:15px;padding:4px 12px;border-radius:3px 0 0 3px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmp-x{border:1px solid var(--line);border-left:0;border-radius:0 3px 3px 0;background:none;color:var(--mute);padding:0 9px;font-size:16px;line-height:1;cursor:pointer}
+.cmp-x:hover{color:var(--bad);border-color:var(--bad)}
+.cmp-summary{margin:0 0 10px;font-size:16px}
+.cmp-scroll{overflow-x:auto}
+.cmp-table{width:100%;max-width:980px;border-collapse:collapse;font-size:14px}
+.cmp-table th,.cmp-table td{padding:5px 10px;text-align:left;vertical-align:middle;white-space:normal;border-top:1px solid var(--line);border-bottom:0}
+.cmp-table thead th{border-top:0;color:var(--gold-hi);font-size:15px;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.cmp-table thead th:first-child{color:var(--mute);font-weight:500}
+.cmp-table tbody th{font-weight:500;color:var(--mute);width:34%}
+.cmp-table td{width:33%}
+.cmp-group th{padding-top:14px;border-top:0;color:var(--gold);font-size:15px;font-weight:600}
+.cmp-label,.cmp-value{display:flex;align-items:center;gap:7px;min-width:0}
+.cmp-label .ico,.cmp-value .ico,.cmp-mark{flex:0 0 auto}
+.cmp-diff th{color:var(--ink)}
+.cmp-diff td{background:rgba(227,185,138,.07)}
+.cmp-same td{color:var(--mute)}
+.cmp-table td.cmp-ahead{background:rgba(120,170,90,.16);color:var(--ink);font-weight:600}
+.cmp-mark{color:var(--good);font-size:11px}
+.cmp-yes{color:var(--good);font-weight:700}
+.cmp-no{color:var(--bad)}
+/* on a phone the three columns share the width, so both players stay in view without scrolling sideways */
+@media (max-width:620px){.cmp-table{table-layout:fixed;font-size:13px}.cmp-table th,.cmp-table td{padding:5px 6px;overflow-wrap:anywhere}.cmp-table thead th:first-child{width:28%}.cmp-label,.cmp-value{gap:5px}}
 .hit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;align-items:start}
 .hit-grid h3{font-size:15px;color:var(--gold);margin:12px 0 4px}
 .hit-grid .pad>h3:first-child{margin-top:0}

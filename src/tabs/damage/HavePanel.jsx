@@ -6,6 +6,7 @@ import { sectionOf, permanentItems, bonusSections, gainLabel, tileName, SECTIONS
 import Icon from "../../components/Icon.jsx";
 import { parseNum, short } from "../../lib/format.js";
 import EquipPanel from "./EquipPanel.jsx";
+import CopyCode from "../../components/CopyCode.jsx";
 import { useT, useName } from "../../i18n/index.jsx";
 
 const SKILL_LEVELS = k => [k].concat(Array.from({ length: 10 }, (_, i) => String(i + 1)));
@@ -24,6 +25,7 @@ export default function HavePanel() {
   const budget = useApp(s => s.settings.budget);
   const X = useApp(s => s.data.extra);
   const damage = useApp(s => s.data.damage);
+  const canCompare = useApp(s => s.data.site.tabs.includes("compare"));   // the site offers the Compare tab
   const { update } = useApp.getState();
   const whole = (lo, hi, set) => text => { const v = Math.floor(+text); if (v >= lo && v <= hi) update(s => set(s.ext, v)); };
   const row = (label, control, key) => <label className="dmg-field" key={key}><span>{label}</span>{control}</label>;
@@ -114,6 +116,14 @@ export default function HavePanel() {
           ))}
         </div>
       </div>
+      {/* everything above as one line of text, for another player to paste on their Compare tab */}
+      {canCompare && (
+        <div className="pad cmp-share">
+          <h3>{t("cmp.share")}</h3>
+          <p className="sub dmg-extra">{t("cmp.shareHelp")} <a className="linkbtn" href="#compare">{t("tab.compare")}</a></p>
+          <CopyCode />
+        </div>
+      )}
     </section>
   );
 }
