@@ -3,7 +3,7 @@ import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, TALISMANS, talismanData, talismanSet, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, columnsFor, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
@@ -817,7 +817,10 @@ check("a tile shows an item's name without its note in brackets", () => {
 
 // ----- "Calculate from what you have": the bonuses the page can add up (lib/damage/now.js)
 // the fixture's damage row with the weapon stones a server lists (one that gives a bonus, one that does not)
-const stoned = { ...damage, stones: [{ name: "Stone of monsters +4", vnum: 28437, gain: { monsters: 8 } }, { name: "Stone of attack +4", vnum: 28440, gain: {} }, null, { name: 5 }] };
+// and the talismans: which item is each element's, and the set bonuses by set level (out of order, as a database may give them)
+const talismanRow = { items: { fire: "Fire talisman", ice: "Ice talisman", lightning: "Lightning talisman", wind: "Wind talisman", dark: "Dark talisman", earth: "Earth talisman" },
+  sets: [{ level: 15, gain: { metins: 5 } }, { level: 5, gain: {} }, { level: 10, gain: { monsters: 5 } }, { level: 25, gain: { mm: 5 } }, { level: 20, gain: { bosses: 5 } }, null, { level: "x", gain: {} }] };
+const stoned = { ...damage, talismans: talismanRow, stones: [{ name: "Stone of monsters +4", vnum: 28437, gain: { monsters: 8 } }, { name: "Stone of attack +4", vnum: 28440, gain: {} }, null, { name: 5 }] };
 const now = (s, d = stoned) => bonusesNow(extra, d, s, { byName: data.byName });
 const part = (r, source) => (r.parts.find(p => p.source === source) || { gain: {} }).gain;
 const same = (a, b) => JSON.stringify(Object.entries(a).filter(([, v]) => v).sort()) === JSON.stringify(Object.entries(b).filter(([, v]) => v).sort());
@@ -862,6 +865,11 @@ check("added up, each thing the player has counts under its own source", () => {
   E.stones["Stone of monsters +4"] = true;
   ok(same(part(now(s), "stone"), { monsters: 8 }), "the monster stone: " + JSON.stringify(part(now(s), "stone")));
   ok(same(part(now(s, damage), "stone"), {}) && same(part(now(s, { ...damage, stones: "x" }), "stone"), {}), "no list of stones in the data");
+  // the talisman set: at the lowest level of the six
+  for (const k of TALISMANS) E.talismans[k] = 25;
+  E.talismans.wind = 16;
+  ok(same(part(now(s), "talisman"), { monsters: 5, metins: 5 }), "talismans, lowest +16: " + JSON.stringify(part(now(s), "talisman")));
+  ok(same(part(now(s, damage), "talisman"), {}), "no talismans in the data");
   // the skill group's buffs at P, from the stat points typed: nothing without a class, or in a group without one
   E.stats.int = 200; E.stats.str = 100; E.stats.dex = 50;
   ok(same(part(now(s), "skill"), {}), "no class chosen: " + JSON.stringify(part(now(s), "skill")));
@@ -872,7 +880,7 @@ check("added up, each thing the player has counts under its own source", () => {
   E.cls = 3;
   ok(same(part(now(s), "skill"), { monsters: 15, mm: 6 }), "Shaman, Healing, 200 INT: " + JSON.stringify(part(now(s), "skill")));
   const r = now(s);
-  ok(same(r.parts.map(p => p.source), NOW_SOURCES) && r.parts.length === 12, "every source, in the card's order: " + r.parts.map(p => p.source).join());
+  ok(same(r.parts.map(p => p.source), NOW_SOURCES) && r.parts.length === 13, "every source, in the card's order: " + r.parts.map(p => p.source).join());
   for (const k of NOW_KEYS) near(r.total[k], r.parts.reduce((t, p) => t + (p.gain[k] || 0), 0), 1e-9, "total " + k);
   ok(Object.keys(r.total).every(k => NOW_KEYS.includes(k)), "only the six percentages: " + Object.keys(r.total).join());
 });
@@ -896,6 +904,33 @@ check("added up, doing a step the tab offers raises the total by what the step s
     for (const k of NOW_KEYS) near(after[k] - before[k], st.gain[k] || 0, 1e-9, st.id + " " + k);
   }
   for (const system of Object.keys(did)) ok([...seen].some(c => c.startsWith(system === "equip" ? "eq:" : system)), "no " + system + " step was tried: " + [...seen].join());
+});
+check("talismans: the data is used only with all six items, and the set levels come in order", () => {
+  const tal = talismanData(stoned, data.byName);
+  ok(tal && same(Object.keys(tal.items), TALISMANS) && TALISMANS.every(k => data.byName[tal.items[k]].cat === "Talisman" && tal.top[k] === 25), JSON.stringify(tal && tal.items));
+  ok(tal.sets.map(x => x.level).join() === "5,10,15,20,25", "set levels: " + tal.sets.map(x => x.level).join());
+  ok(talismanData(damage, data.byName) === null && talismanData({ talismans: "x" }, data.byName) === null && talismanData({ talismans: { items: [] } }, data.byName) === null, "no usable data");
+  ok(talismanData({ talismans: { ...talismanRow, items: { ...talismanRow.items, wind: "Talisman of another server" } } }, data.byName) === null, "an item this site does not have");
+  ok(same(talismanData({ talismans: { items: talismanRow.items } }, data.byName).sets, []), "no set list");
+});
+check("talismans: the set counts at the lowest of the six, and each level reached adds to the ones below", () => {
+  const tal = talismanData(stoned, data.byName), all = lv => Object.fromEntries(TALISMANS.map(k => [k, lv]));
+  ok(talismanSet(tal, all(-1)).level === -1 && same(talismanSet(tal, all(-1)).gain, {}), "none");
+  ok(same(talismanSet(tal, { ...all(25), dark: -1 }).gain, {}) && talismanSet(tal, { ...all(25), dark: -1 }).level === -1, "five of six");
+  ok(same(talismanSet(tal, all(0)).gain, {}) && talismanSet(tal, all(0)).level === 0, "all six at +0");
+  ok(same(talismanSet(tal, all(9)).gain, {}), "+9");
+  ok(same(talismanSet(tal, all(10)).gain, { monsters: 5 }), "+10");
+  ok(same(talismanSet(tal, { ...all(20), ice: 14 }).gain, { monsters: 5 }) && talismanSet(tal, { ...all(20), ice: 14 }).level === 14, "five at +20, one at +14");
+  ok(same(talismanSet(tal, all(15)).gain, { monsters: 5, metins: 5 }), "+15");
+  ok(same(talismanSet(tal, all(25)).gain, { monsters: 5, metins: 5, bosses: 5, mm: 5 }), "+25");
+  ok(same(talismanSet(tal, undefined).gain, {}) && same(talismanSet(tal, { fire: "9" }).gain, {}) && same(talismanSet(null, all(25)).gain, {}), "nothing typed, or no data");
+});
+check("the talisman levels typed are kept with the saved settings", () => {
+  const s = fresh();
+  ok(same(Object.keys(s.ext.talismans), TALISMANS) && Object.values(s.ext.talismans).every(v => v === -1), "a first visit has none: " + JSON.stringify(s.ext.talismans));
+  const m = mergeSettings(s, { ext: { talismans: { fire: 15, ice: 0, lightning: 25, wind: 26, dark: -3, earth: "7", water: 9 } } }, data);
+  ok(JSON.stringify(m.ext.talismans) === '{"fire":15,"ice":0,"lightning":25,"wind":-1,"dark":-1,"earth":-1}', JSON.stringify(m.ext.talismans));
+  ok(same(mergeSettings(s, { ext: { talismans: 5 } }, data).ext.talismans, s.ext.talismans), "broken");
 });
 check("the weapon stones ticked are kept with the saved settings", () => {
   const s = fresh();

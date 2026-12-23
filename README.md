@@ -62,7 +62,7 @@ src/i18n/en.js, pt.js        every piece of interface text, one file per languag
 src/i18n/index.jsx          the t() and n() helpers and the list of languages
 supabase/functions/wiki-tip the Edge Function that passes on the wiki's item tooltips
 scripts/                    PowerShell scripts that download the data and read the wiki (see Scripts below)
-src/assets/                 the pictures behind the Damage tab and the browser tab icons
+src/assets/                 the pictures behind the Damage tab (equipment window, alchemy page, talisman panel) and the browser tab icons
 tests/                      checks for the parts that need no page (see Checks below)
 tests/fixtures/             verzum.json, a copy of the database that the checks run against
 ```

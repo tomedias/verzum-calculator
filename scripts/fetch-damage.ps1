@@ -277,11 +277,31 @@ foreach ($t in (Get-Tables (Get-Page 'alchemy'))) {
 # 28443; no wiki page lists them). Only those that give a section bonus (Stone of monsters +4).
 $stones = @()
 foreach ($v in 28430..28443) {
-  $tip = Get-Tip $v
+  # some numbers in the range are no item: the wiki answers "not found" for those
+  $tip = $null
+  try { $tip = Get-Tip $v } catch { if ("$_" -notmatch '(?i)not found|404') { throw }; continue }
   if (-not $tip -or -not $tip.name) { continue }
   $g = Get-ItemGain $tip
   if ($g.Count) { $stones += [ordered]@{ name = [string]$tip.name; vnum = $v; gain = $g } }
 }
+
+# ----- talismans: which item is each element's (the server's own Talisman items, by the element in the name), and
+# the set bonuses by set level (the page's "Set level | Bonus" table; levels with no damage bonus keep an empty one).
+$talismanItems = [ordered]@{}
+$elementWords = [ordered]@{ fire = 'fire'; ice = 'ice'; lightning = 'lightning'; wind = 'wind'; dark = 'dark'; earth = 'earth' }
+foreach ($k in $elementWords.Keys) {
+  $it = $itemList | Where-Object { $_.cat -eq 'Talisman' -and $_.n -match ('(?i)^' + $elementWords[$k] + '\b') } | Select-Object -First 1
+  if ($it) { $talismanItems[$k] = [string]$it.n }
+}
+$talismanSets = @()
+foreach ($t in (Get-Tables (Get-Page 'talisman_system'))) {
+  if (-not ($t.rows.Count -ge 2 -and $t.rows[0].Count -ge 2 -and $t.rows[0][0] -match '(?i)^set level')) { continue }
+  foreach ($row in $t.rows[1..($t.rows.Count - 1)]) {
+    if ($row[0] -notmatch '^\+?(\d+)$') { continue }
+    $talismanSets += [ordered]@{ level = [int]$Matches[1]; gain = (Get-Gain $row[1]) }
+  }
+}
+$talismans = [ordered]@{ items = $talismanItems; sets = $talismanSets }
 
 # wiki item numbers of every set item (for the page's icons and tooltips)
 $itemVnums = [ordered]@{}
@@ -289,7 +309,7 @@ foreach ($set in $sets) { foreach ($n in @($set.items)) { $c = $cards | Where-Ob
 
 $data = [ordered]@{
   fetched = (Get-Date -Format 'yyyy-MM-dd')
-  passives = $passives; passiveTables = $passiveTables; sets = $sets; rank = $rank; temporary = $temporary; permanent = $permanent; equipment = $equipment; equipClasses = $equipClasses; alchemy = $alchemy; itemVnums = $itemVnums; stones = $stones
+  passives = $passives; passiveTables = $passiveTables; sets = $sets; rank = $rank; temporary = $temporary; permanent = $permanent; equipment = $equipment; equipClasses = $equipClasses; alchemy = $alchemy; itemVnums = $itemVnums; stones = $stones; talismans = $talismans
 }
 $current = Get-SettingValue $server 'damage' -Optional
 if ($null -ne $current) {

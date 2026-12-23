@@ -1,6 +1,6 @@
 // The user's settings: starting values, and reading saved settings back in safely.
 import { HIT_DEFAULTS, WEAPONS } from "../lib/hit.js";
-import { STONES } from "../lib/damage/steps.js";
+import { STONES, TALISMANS, talismanData } from "../lib/damage/steps.js";
 import { cleanOthers } from "../lib/compare.js";
 
 export const clone = o => JSON.parse(JSON.stringify(o));
@@ -67,6 +67,7 @@ export function defaultSettings(data) {
       level: 1, petLevel: 1, rank: 0, cls: -1, ownSkins: data.extra.skins.map(() => false),
       sets: {}, perms: {},
       stones: {},   // { name: true } for the weapon stones the player has (damage.stones)
+      talismans: Object.fromEntries(TALISMANS.map(k => [k, -1])),   // each talisman's level, -1 for none (lib/damage/steps.js)
       // the player's current bonuses in % (for the damage gain), and how the sections sort: "bonus" or "damage"
       // attack: the character window's (average); str/int/dex/vit: stat points; group: the skill group (0 or 1), whose
       // buffs count at P (see GROUP_BUFFS in lib/damage/rank.js)
@@ -157,6 +158,10 @@ export function mergeSettings(current, saved, data) {
         if (WEAPONS[c] && WEAPONS[c].includes(w) && m && [m.hits, m.seconds, m.atkSpeed].every(x => typeof x === "number" && x > 0)) H.rates[key] = { hits: m.hits, seconds: m.seconds, atkSpeed: m.atkSpeed };
       }
     }
+    // talismans: a level the item has, or none
+    const tal = data.damage ? talismanData(data.damage, data.byName) : null;
+    state.ext.talismans = { ...d.ext.talismans };
+    if (se.talismans && typeof se.talismans === "object") for (const k of TALISMANS) if (whole(se.talismans[k], 0, tal ? tal.top[k] : 25)) state.ext.talismans[k] = se.talismans[k];
     state.ext.alchemy = { ...d.ext.alchemy };
     if (se.alchemy && typeof se.alchemy === "object") for (const k in d.ext.alchemy) if (whole(se.alchemy[k], 0, 6)) state.ext.alchemy[k] = se.alchemy[k];
     // equipment: an item of the slot's kind and a level it has; anything else empties the slot

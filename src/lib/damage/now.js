@@ -4,13 +4,13 @@
 // It can only be a floor. The page does not know the random bonuses rolled on items, the weapon's own bonuses,
 // costumes, the pouch, ring, gloves and emblem, temporary items (the free Bronze ones included), guild skills or
 // anything else the character window adds; so the window should show at least this much, never less.
-import { existingSteps, newSteps, stoneBonus, alchemySetOn, weaponStones, EQUIP_SLOTS, STONES } from "./steps.js";
+import { existingSteps, newSteps, stoneBonus, alchemySetOn, weaponStones, talismanData, talismanSet, EQUIP_SLOTS, STONES } from "./steps.js";
 import { statEffects } from "./rank.js";
 
 // The bonuses added up, in the order they are shown: the six percentages of "Your bonuses now".
 export const NOW_KEYS = ["monsters", "metins", "bosses", "dungeons", "avg", "mm"];
 // Where a bonus comes from, in the order of the "What you have" card.
-export const NOW_SOURCES = ["rank", "equip", "stone", "alch", "skill", "pet", "skin", "mount", "bio", "passive", "set", "perm"];
+export const NOW_SOURCES = ["rank", "equip", "stone", "talisman", "alch", "skill", "pet", "skin", "mount", "bio", "passive", "set", "perm"];
 
 const add = (into, gain) => { for (const k in gain) if (NOW_KEYS.includes(k) && gain[k]) into[k] = (into[k] || 0) + gain[k]; };
 const tidy = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100) / 100]));
@@ -34,6 +34,8 @@ export function bonusesNow(extra, damage, settings, world) {
   }
   // the stones in the weapon's sockets the player ticked (damage.stones: the +4 ones, from the wiki's tooltips)
   for (const x of weaponStones(damage)) if (E.stones && E.stones[x.name] === true) add(by.stone, x.gain);
+  // the talisman set, at the lowest level of the six
+  add(by.talisman, talismanSet(talismanData(damage, world.byName), E.talismans).gain);
   // the class's skill group: its buffs at P turn the stat points typed into monster strength and magic/melee
   // (GROUP_BUFFS in rank.js); nothing while no class is chosen
   if (E.cls >= 0) { const fx = statEffects(E.stats || {}, { cls: E.cls, group: E.group }); add(by.skill, { monsters: fx.monsters, mm: fx.mm }); }

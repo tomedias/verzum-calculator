@@ -131,6 +131,18 @@ a{color:var(--gold)}
 .dmg-gem.on::after{background:rgba(160,255,200,.28);box-shadow:none}
 .dmg-gem.on{filter:drop-shadow(0 0 8px rgba(120,255,180,.85))}
 .dmg-circle{position:relative;width:min(300px,100%);aspect-ratio:396/375;background-size:100% 100%;background-repeat:no-repeat;border:1px solid var(--line2);border-radius:4px;margin-bottom:8px}
+/* the talisman panel: small next to the equipment (one button), big in its dialog */
+.dmg-tal{display:block;position:relative;width:100%;aspect-ratio:283/328;background-size:100% 100%;background-repeat:no-repeat;border:1px solid var(--line2);border-radius:4px}
+.dmg-talisman::before,.dmg-talisman::after{inset:3px;clip-path:polygon(22% 0,78% 0,100% 22%,100% 78%,78% 100%,22% 100%,0 78%,0 22%)}
+.dmg-tal-open{flex:0 0 auto;width:min(210px,100%);padding:0;border:0;background:none;cursor:pointer}
+.dmg-tal-open:hover .dmg-tal,.dmg-tal-open:focus-visible .dmg-tal{border-color:var(--gold)}
+.dmg-tal-open .dmg-talisman{cursor:pointer}
+.dmg-tal-open .dmg-slot-lv{right:4px;bottom:2px;font-size:10px}
+.dmg-alch-box .dmg-tal{width:min(360px,100%);margin:0 auto 10px}
+.dmg-tal-sets{list-style:none;margin:4px 0 6px;padding:0;font-size:14px}
+.dmg-tal-sets li{display:flex;gap:10px;padding:3px 0;color:var(--mute);border-bottom:1px solid var(--line)}
+.dmg-tal-sets li b{flex:0 0 36px;font-weight:600}
+.dmg-tal-sets li.on{color:var(--good)}
 .dmg-slot-edit{flex:1 1 200px;min-width:0}
 .dmg-slot-edit h3{font-size:15px;color:var(--gold);margin:0 0 6px}
 .dmg-slot-edit .sel{max-width:240px}

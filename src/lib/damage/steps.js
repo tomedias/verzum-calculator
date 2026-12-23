@@ -331,6 +331,32 @@ export const BUY_FROM = 4;   // only mythic flawless, brilliant and excellent ar
 // no usable list. The player ticks the ones they have (ext.stones).
 export const weaponStones = damage => (Array.isArray(damage.stones) ? damage.stones.filter(x => x && typeof x.name === "string" && x.gain && typeof x.gain === "object") : []);
 
+// ----- talismans: six, one per element, each in its own slot of the talisman panel. The player says the level of
+// each (ext.talismans: -1 for none). With all six worn the set counts at the lowest level, and every set level
+// reached adds its bonus to the ones below (damage.talismans.sets, from the wiki).
+export const TALISMANS = ["fire", "ice", "lightning", "wind", "dark", "earth"];
+// What the data says about them, as far as it can be used: { items: { element: item name }, top: { element: its
+// highest level }, sets: [{ level, gain }] from the lowest level up }, or null without all six items.
+export function talismanData(damage, byName) {
+  const t = damage && damage.talismans;
+  if (!t || typeof t !== "object" || !t.items || typeof t.items !== "object") return null;
+  const items = {}, top = {};
+  for (const k of TALISMANS) {
+    const it = typeof t.items[k] === "string" ? byName[t.items[k]] : null;
+    if (!it) return null;
+    items[k] = it.n; top[k] = it.mx;
+  }
+  const sets = (Array.isArray(t.sets) ? t.sets : []).filter(s => s && Number.isInteger(s.level) && s.level >= 0 && s.gain && typeof s.gain === "object").sort((a, b) => a.level - b.level);
+  return { items, top, sets };
+}
+// The set the player has: { level: the lowest of the six (-1 while one is missing), gain: { section: % } }.
+export function talismanSet(talismans, levels) {
+  const have = TALISMANS.map(k => { const v = (levels || {})[k]; return Number.isInteger(v) ? v : -1; });
+  const level = Math.min(...have), gain = {};
+  if (talismans && level >= 0) for (const s of talismans.sets) if (s.level <= level) for (const k in s.gain) gain[k] = (gain[k] || 0) + s.gain[k];
+  return { level, gain };
+}
+
 const setExtra = v => Math.floor(v * 0.2);
 // Whether the stones the player has (ext.alchemy) make the set, and what one stone of grade g gives: { section: % }.
 export const alchemySetOn = alchemy => STONES.every(st => ((alchemy || {})[st.key] || 0) >= SET_MYTHIC);
