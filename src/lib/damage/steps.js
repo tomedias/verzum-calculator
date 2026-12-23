@@ -327,6 +327,10 @@ export const stoneTopLevel = g => [0, 4, 4, 4, 4, 5, 6][g] || 0;
 const SET_MYTHIC = 2;   // the set needs every stone mythic (any clarity)
 export const BUY_FROM = 4;   // only mythic flawless, brilliant and excellent are priced and bought
 
+// The stones a weapon's sockets take (damage.stones, the +4 ones: [{ name, vnum, gain }]), or none when the data has
+// no usable list. The player ticks the ones they have (ext.stones).
+export const weaponStones = damage => (Array.isArray(damage.stones) ? damage.stones.filter(x => x && typeof x.name === "string" && x.gain && typeof x.gain === "object") : []);
+
 const setExtra = v => Math.floor(v * 0.2);
 // Whether the stones the player has (ext.alchemy) make the set, and what one stone of grade g gives: { section: % }.
 export const alchemySetOn = alchemy => STONES.every(st => ((alchemy || {})[st.key] || 0) >= SET_MYTHIC);

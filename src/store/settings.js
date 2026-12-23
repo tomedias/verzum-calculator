@@ -66,6 +66,7 @@ export function defaultSettings(data) {
       // sets and perms: { name: true } for the sets and permanent items the player has
       level: 1, petLevel: 1, rank: 0, cls: -1, ownSkins: data.extra.skins.map(() => false),
       sets: {}, perms: {},
+      stones: {},   // { name: true } for the weapon stones the player has (damage.stones)
       // the player's current bonuses in % (for the damage gain), and how the sections sort: "bonus" or "damage"
       // attack: the character window's (average); str/int/dex/vit: stat points; group: the skill group (0 or 1), whose
       // buffs count at P (see GROUP_BUFFS in lib/damage/rank.js)
@@ -133,7 +134,7 @@ export function mergeSettings(current, saved, data) {
     if (se.sortBy === "damage" || se.sortBy === "bonus") state.ext.sortBy = se.sortBy;
     if (se.group === 0 || se.group === 1) state.ext.group = se.group;
     state.ext.ownSkins = d.ext.ownSkins.map((v, i) => (Array.isArray(se.ownSkins) && se.ownSkins[i] === true) || v);
-    for (const k of ["sets", "perms"]) {   // { name: true } for what the player has
+    for (const k of ["sets", "perms", "stones"]) {   // { name: true } for what the player has
       state.ext[k] = {};
       if (se[k] && typeof se[k] === "object") for (const name in se[k]) if (se[k][name] === true) state.ext[k][name] = true;
     }

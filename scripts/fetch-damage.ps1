@@ -273,13 +273,23 @@ foreach ($t in (Get-Tables (Get-Page 'alchemy'))) {
   }
 }
 
+# ----- weapon stones: the +4 stones a weapon's sockets take, from each stone's wiki tooltip (item numbers 28430 to
+# 28443; no wiki page lists them). Only those that give a section bonus (Stone of monsters +4).
+$stones = @()
+foreach ($v in 28430..28443) {
+  $tip = Get-Tip $v
+  if (-not $tip -or -not $tip.name) { continue }
+  $g = Get-ItemGain $tip
+  if ($g.Count) { $stones += [ordered]@{ name = [string]$tip.name; vnum = $v; gain = $g } }
+}
+
 # wiki item numbers of every set item (for the page's icons and tooltips)
 $itemVnums = [ordered]@{}
 foreach ($set in $sets) { foreach ($n in @($set.items)) { $c = $cards | Where-Object { $_.name -eq $n } | Select-Object -First 1; if ($c) { $itemVnums[$n] = [int]$c.vnum } } }
 
 $data = [ordered]@{
   fetched = (Get-Date -Format 'yyyy-MM-dd')
-  passives = $passives; passiveTables = $passiveTables; sets = $sets; rank = $rank; temporary = $temporary; permanent = $permanent; equipment = $equipment; equipClasses = $equipClasses; alchemy = $alchemy; itemVnums = $itemVnums
+  passives = $passives; passiveTables = $passiveTables; sets = $sets; rank = $rank; temporary = $temporary; permanent = $permanent; equipment = $equipment; equipClasses = $equipClasses; alchemy = $alchemy; itemVnums = $itemVnums; stones = $stones
 }
 $current = Get-SettingValue $server 'damage' -Optional
 if ($null -ne $current) {

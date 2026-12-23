@@ -3,7 +3,7 @@ import { useApp } from "../../store/useApp.js";
 import LevelSelect from "../../components/LevelSelect.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
-import { sectionOf, permanentItems, bonusSections, gainLabel, tileName, SECTIONS } from "../../lib/damage/steps.js";
+import { sectionOf, permanentItems, bonusSections, gainLabel, tileName, weaponStones, SECTIONS } from "../../lib/damage/steps.js";
 import Icon from "../../components/Icon.jsx";
 import { parseNum, short } from "../../lib/format.js";
 import EquipPanel from "./EquipPanel.jsx";
@@ -29,7 +29,9 @@ export default function HavePanel() {
   const damage = useApp(s => s.data.damage);
   const canCompare = useApp(s => s.data.site.tabs.includes("compare"));   // the site offers the Compare tab
   const { update } = useApp.getState();
-  const [showNow, setShowNow] = useState(false);   // the test that adds the bonuses up (NowPanel), under the card
+  // Being tried out, so for admins only: the bonuses added up (NowPanel, under the card) and the weapon stones it counts
+  const beta = useApp(s => s.db.admin);
+  const [showNow, setShowNow] = useState(false);
   const whole = (lo, hi, set) => text => { const v = Math.floor(+text); if (v >= lo && v <= hi) update(s => set(s.ext, v)); };
   const row = (label, control, key) => <label className="dmg-field" key={key}><span>{label}</span>{control}</label>;
   const choice = (id, value, labels, set) => <LevelSelect id={id} labels={labels} value={value} onChange={v => update(s => set(s.ext, v))} />;
@@ -47,6 +49,14 @@ export default function HavePanel() {
           {row(t("dmg.budget"), <CommitInput id="dmg-budget" type="text" inputMode="decimal" placeholder={t("dmg.budgetPh")} value={budget > 0 ? short(budget) : ""}
             onCommit={text => { const v = parseNum(text); if (v === null) update(s => { s.budget = 0; }); else if (isFinite(v) && v >= 0) update(s => { s.budget = v; }); }} />)}
           <EquipPanel />
+          {beta && weaponStones(damage).length > 0 && (
+            <>
+              <h3>{t("dmg.stones")}</h3>
+              {weaponStones(damage).map(x => (
+                <label className="dmg-field dmg-check" key={x.name}><input type="checkbox" id={"dmg-stone-have-" + x.vnum} checked={!!(E.stones && E.stones[x.name])} onChange={ev => update(st => { st.ext.stones = { ...st.ext.stones }; if (ev.target.checked) st.ext.stones[x.name] = true; else delete st.ext.stones[x.name]; })} /><span>{n(x.name)}</span></label>
+              ))}
+            </>
+          )}
         </div>
 
         {/* the player's bonuses now: the damage gain of every step is worked out from these */}
@@ -55,8 +65,8 @@ export default function HavePanel() {
           <p className="sub dmg-extra">{t("dmg.statsHelp")}</p>
           {STAT_KEYS.map(k => row(t("dmg.stat." + k), <span className="dmg-pct"><CommitInput id={"dmg-stat-" + k} type="number" step="any" value={E.stats[k]}
             onCommit={text => { const v = +text; if (text !== "" && isFinite(v)) update(s => { s.ext.stats[k] = v; }); }} /> %</span>, k))}
-          {/* a test: the same six bonuses added up from the rest of the card, shown under it */}
-          <button type="button" className="btn dmg-now-button" id="dmg-now-button" aria-expanded={showNow} aria-controls="dmg-now" onClick={() => setShowNow(v => !v)}>{t(showNow ? "dmg.now.hide" : "dmg.now.button")}</button>
+          {/* a test, admins only: the same six bonuses added up from the rest of the card, shown under it */}
+          {beta && <button type="button" className="btn dmg-now-button" id="dmg-now-button" aria-expanded={showNow} aria-controls="dmg-now" onClick={() => setShowNow(v => !v)}>{t(showNow ? "dmg.now.hide" : "dmg.now.button")}</button>}
           {/* attack and stat points: stat items (fish, jewellery) turn into attack and hit rating from these */}
           <p className="sub dmg-extra">{t("dmg.pointsHelp")}</p>
           {POINT_KEYS.map(k => row(t("dmg.stat." + k), <CommitInput id={"dmg-stat-" + k} type="number" step="1" min="0" value={E.stats[k]}
@@ -121,7 +131,7 @@ export default function HavePanel() {
           ))}
         </div>
       </div>
-      {showNow && <NowPanel />}
+      {beta && showNow && <NowPanel />}
       {/* everything above as one line of text, for another player to paste on their Compare tab */}
       {canCompare && (
         <div className="pad cmp-share">

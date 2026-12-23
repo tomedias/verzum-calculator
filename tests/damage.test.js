@@ -816,7 +816,9 @@ check("a tile shows an item's name without its note in brackets", () => {
 });
 
 // ----- "Calculate from what you have": the bonuses the page can add up (lib/damage/now.js)
-const now = s => bonusesNow(extra, damage, s, { byName: data.byName });
+// the fixture's damage row with the weapon stones a server lists (one that gives a bonus, one that does not)
+const stoned = { ...damage, stones: [{ name: "Stone of monsters +4", vnum: 28437, gain: { monsters: 8 } }, { name: "Stone of attack +4", vnum: 28440, gain: {} }, null, { name: 5 }] };
+const now = (s, d = stoned) => bonusesNow(extra, d, s, { byName: data.byName });
 const part = (r, source) => (r.parts.find(p => p.source === source) || { gain: {} }).gain;
 const same = (a, b) => JSON.stringify(Object.entries(a).filter(([, v]) => v).sort()) === JSON.stringify(Object.entries(b).filter(([, v]) => v).sort());
 check("added up, a first visit has only what the passives give at their first level", () => {
@@ -854,8 +856,23 @@ check("added up, each thing the player has counts under its own source", () => {
   ok(part(now(s), "set").monsters === damage.sets.find(x => x.name === "Passive Master").gain.monsters, "Passive Master follows");
   E.perms["Monster Fish (Permanent)"] = true; E.perms["Strength Fish (Permanent)"] = true;
   ok(same(part(now(s), "perm"), { monsters: 8 }), "permanent items, without stat points: " + JSON.stringify(part(now(s), "perm")));
+  // weapon stones: only the ticked ones, and nothing while the data lists none
+  E.stones = { "Stone of attack +4": true };
+  ok(same(part(now(s), "stone"), {}), "a stone without a bonus: " + JSON.stringify(part(now(s), "stone")));
+  E.stones["Stone of monsters +4"] = true;
+  ok(same(part(now(s), "stone"), { monsters: 8 }), "the monster stone: " + JSON.stringify(part(now(s), "stone")));
+  ok(same(part(now(s, damage), "stone"), {}) && same(part(now(s, { ...damage, stones: "x" }), "stone"), {}), "no list of stones in the data");
+  // the skill group's buffs at P, from the stat points typed: nothing without a class, or in a group without one
+  E.stats.int = 200; E.stats.str = 100; E.stats.dex = 50;
+  ok(same(part(now(s), "skill"), {}), "no class chosen: " + JSON.stringify(part(now(s), "skill")));
+  E.cls = 2; E.group = 0;
+  ok(same(part(now(s), "skill"), {}), "Sura, Weapon gives attack only: " + JSON.stringify(part(now(s), "skill")));
+  E.group = 1;
+  ok(same(part(now(s), "skill"), { monsters: 16 }), "Sura, Black magic, 200 INT: " + JSON.stringify(part(now(s), "skill")));
+  E.cls = 3;
+  ok(same(part(now(s), "skill"), { monsters: 15, mm: 6 }), "Shaman, Healing, 200 INT: " + JSON.stringify(part(now(s), "skill")));
   const r = now(s);
-  ok(same(r.parts.map(p => p.source), NOW_SOURCES.filter(x => r.parts.some(p => p.source === x))) && r.parts.length === 10, "sources in the card's order: " + r.parts.map(p => p.source).join());
+  ok(same(r.parts.map(p => p.source), NOW_SOURCES) && r.parts.length === 12, "every source, in the card's order: " + r.parts.map(p => p.source).join());
   for (const k of NOW_KEYS) near(r.total[k], r.parts.reduce((t, p) => t + (p.gain[k] || 0), 0), 1e-9, "total " + k);
   ok(Object.keys(r.total).every(k => NOW_KEYS.includes(k)), "only the six percentages: " + Object.keys(r.total).join());
 });
@@ -879,6 +896,13 @@ check("added up, doing a step the tab offers raises the total by what the step s
     for (const k of NOW_KEYS) near(after[k] - before[k], st.gain[k] || 0, 1e-9, st.id + " " + k);
   }
   for (const system of Object.keys(did)) ok([...seen].some(c => c.startsWith(system === "equip" ? "eq:" : system)), "no " + system + " step was tried: " + [...seen].join());
+});
+check("the weapon stones ticked are kept with the saved settings", () => {
+  const s = fresh();
+  ok(same(s.ext.stones, {}), "a first visit has none");
+  const m = mergeSettings(s, { ext: { stones: { "Stone of monsters +4": true, "x": 1, "y": false } } }, data);
+  ok(JSON.stringify(m.ext.stones) === '{"Stone of monsters +4":true}', JSON.stringify(m.ext.stones));
+  ok(same(mergeSettings(s, { ext: { stones: "x" } }, data).ext.stones, {}) && same(mergeSettings(s, { ext: {} }, data).ext.stones, {}), "broken or missing");
 });
 check("added up, every source has a name in both languages", () => {
   for (const src of NOW_SOURCES) for (const [lang, tx] of [["en", en], ["pt", pt]]) ok(typeof tx["dmg.now.src." + src] === "string", lang + " has no dmg.now.src." + src);
