@@ -3,7 +3,7 @@ import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, TALISMANS, talismanData, talismanSet, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, canWield, weaponOf, WEAPON_CAT, WEAPON_AVG, STONES, TALISMANS, talismanData, talismanSet, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, columnsFor, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
@@ -859,6 +859,20 @@ check("added up, each thing the player has counts under its own source", () => {
   ok(part(now(s), "set").monsters === damage.sets.find(x => x.name === "Passive Master").gain.monsters, "Passive Master follows");
   E.perms["Monster Fish (Permanent)"] = true; E.perms["Strength Fish (Permanent)"] = true;
   ok(same(part(now(s), "perm"), { monsters: 8 }), "permanent items, without stat points: " + JSON.stringify(part(now(s), "perm")));
+  // the weapon: the average damage typed for it; that and the stones in it only count while a weapon is chosen
+  const blade = data.items.find(i => i.cat === WEAPON_CAT);
+  E.stones = { "Stone of monsters +4": true };
+  E.weapon = { item: "", lv: 0, avg: 30 };
+  ok(same(part(now(s), "weapon"), {}) && same(part(now(s), "stone"), {}), "no weapon chosen: " + JSON.stringify(now(s).parts.map(p => p.source)));
+  E.weapon = { item: helm.n, lv: 0, avg: 30 };
+  ok(same(part(now(s), "weapon"), {}) && same(part(now(s), "stone"), {}), "a helmet is no weapon");
+  E.weapon = { item: blade.n, lv: 9, avg: 30 };
+  ok(same(part(now(s), "weapon"), { avg: 30 }), "the weapon's average damage: " + JSON.stringify(part(now(s), "weapon")));
+  E.weapon.avg = -12;
+  ok(same(part(now(s), "weapon"), { avg: -12 }), "a weapon can take average damage away: " + JSON.stringify(part(now(s), "weapon")));
+  E.weapon.avg = "40";
+  ok(same(part(now(s), "weapon"), {}), "not a number");
+  E.weapon.avg = 45;
   // weapon stones: only the ticked ones, and nothing while the data lists none
   E.stones = { "Stone of attack +4": true };
   ok(same(part(now(s), "stone"), {}), "a stone without a bonus: " + JSON.stringify(part(now(s), "stone")));
@@ -880,7 +894,7 @@ check("added up, each thing the player has counts under its own source", () => {
   E.cls = 3;
   ok(same(part(now(s), "skill"), { monsters: 15, mm: 6 }), "Shaman, Healing, 200 INT: " + JSON.stringify(part(now(s), "skill")));
   const r = now(s);
-  ok(same(r.parts.map(p => p.source), NOW_SOURCES) && r.parts.length === 13, "every source, in the card's order: " + r.parts.map(p => p.source).join());
+  ok(same(r.parts.map(p => p.source), NOW_SOURCES) && r.parts.length === 14, "every source, in the card's order: " + r.parts.map(p => p.source).join());
   for (const k of NOW_KEYS) near(r.total[k], r.parts.reduce((t, p) => t + (p.gain[k] || 0), 0), 1e-9, "total " + k);
   ok(Object.keys(r.total).every(k => NOW_KEYS.includes(k)), "only the six percentages: " + Object.keys(r.total).join());
 });
@@ -938,6 +952,27 @@ check("the weapon stones ticked are kept with the saved settings", () => {
   const m = mergeSettings(s, { ext: { stones: { "Stone of monsters +4": true, "x": 1, "y": false } } }, data);
   ok(JSON.stringify(m.ext.stones) === '{"Stone of monsters +4":true}', JSON.stringify(m.ext.stones));
   ok(same(mergeSettings(s, { ext: { stones: "x" } }, data).ext.stones, {}) && same(mergeSettings(s, { ext: {} }, data).ext.stones, {}), "broken or missing");
+});
+check("the weapon: only the classes on the item may use it, and the saved one is read back safely", () => {
+  const weapons = data.items.filter(i => i.cat === WEAPON_CAT);
+  ok(weapons.length > 0 && weapons.every(w => typeof w.cls === "string" && w.cls.length > 0), "every weapon says who uses it");
+  const fan = weapons.find(w => w.cls === "Shaman"), sword = weapons.find(w => /Warrior/.test(w.cls) && /Sura/.test(w.cls));
+  ok(fan && sword, "a Shaman weapon and a sword for several classes");
+  ok(canWield(fan, 3) && !canWield(fan, 0) && !canWield(fan, 2) && canWield(fan, -1), "a fan: Shaman only, or anyone while no class is chosen");
+  ok(canWield(sword, 0) && canWield(sword, 2) && !canWield(sword, 3), "a sword: not for a Shaman");
+  ok(canWield({ n: "x", cls: "" }, 1) && canWield({ n: "x" }, 1), "an item without a class list is allowed");
+  for (let c = 0; c < CLASSES.length; c++) ok(weapons.some(w => canWield(w, c)), CLASSES[c] + " has no weapon");
+  const s = fresh();
+  ok(JSON.stringify(s.ext.weapon) === '{"item":"","lv":0,"avg":0}' && weaponOf(s.ext, data.byName) === null, "a first visit has none: " + JSON.stringify(s.ext.weapon));
+  let m = mergeSettings(s, { ext: { weapon: { item: sword.n, lv: sword.mx, avg: 37, more: 1 } } }, data).ext.weapon;
+  ok(JSON.stringify(m) === JSON.stringify({ item: sword.n, lv: sword.mx, avg: 37 }), JSON.stringify(m));
+  m = mergeSettings(s, { ext: { weapon: { item: sword.n, lv: sword.mx + 1, avg: WEAPON_AVG[1] + 1 } } }, data).ext.weapon;
+  ok(m.item === sword.n && m.lv === 0 && m.avg === 0, "a level or an average damage out of range: " + JSON.stringify(m));
+  const helm = data.items.find(i => i.cat === "Helmet");
+  for (const bad of [{ item: helm.n, lv: 1, avg: 5 }, { item: "A weapon of another server", lv: 1, avg: 5 }, "x", null, 5])
+    ok(mergeSettings(s, { ext: { weapon: bad } }, data).ext.weapon.item === "", "not a weapon: " + JSON.stringify(bad));
+  const w = weaponOf({ weapon: { item: sword.n, lv: 99, avg: 20 } }, data.byName);
+  ok(w && w.item === data.byName[sword.n] && w.lv === sword.mx && w.avg === 20, "the weapon as the calculation reads it");
 });
 check("added up, every source has a name in both languages", () => {
   for (const src of NOW_SOURCES) for (const [lang, tx] of [["en", en], ["pt", pt]]) ok(typeof tx["dmg.now.src." + src] === "string", lang + " has no dmg.now.src." + src);

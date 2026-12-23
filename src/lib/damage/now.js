@@ -1,16 +1,16 @@
 // A try at working out the player's bonuses ("Your bonuses now") instead of asking for them: everything the Damage
 // tab knows the player has, added up per bonus. Pure functions, no React and no DOM.
 //
-// It can only be a floor. The page does not know the random bonuses rolled on items, the weapon's own bonuses,
-// costumes, the pouch, ring, gloves and emblem, temporary items (the free Bronze ones included), guild skills or
+// It can only be a floor. The page does not know the random bonuses rolled on items (but for the weapon's average
+// damage, which the player types), costumes, the pouch, ring, gloves and emblem, temporary items (the free Bronze ones included), guild skills or
 // anything else the character window adds; so the window should show at least this much, never less.
-import { existingSteps, newSteps, stoneBonus, alchemySetOn, weaponStones, talismanData, talismanSet, EQUIP_SLOTS, STONES } from "./steps.js";
+import { existingSteps, newSteps, stoneBonus, alchemySetOn, weaponStones, weaponOf, talismanData, talismanSet, EQUIP_SLOTS, STONES } from "./steps.js";
 import { statEffects } from "./rank.js";
 
 // The bonuses added up, in the order they are shown: the six percentages of "Your bonuses now".
 export const NOW_KEYS = ["monsters", "metins", "bosses", "dungeons", "avg", "mm"];
 // Where a bonus comes from, in the order of the "What you have" card.
-export const NOW_SOURCES = ["rank", "equip", "stone", "talisman", "alch", "skill", "pet", "skin", "mount", "bio", "passive", "set", "perm"];
+export const NOW_SOURCES = ["rank", "equip", "weapon", "stone", "talisman", "alch", "skill", "pet", "skin", "mount", "bio", "passive", "set", "perm"];
 
 const add = (into, gain) => { for (const k in gain) if (NOW_KEYS.includes(k) && gain[k]) into[k] = (into[k] || 0) + gain[k]; };
 const tidy = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100) / 100]));
@@ -32,8 +32,13 @@ export function bonusesNow(extra, damage, settings, world) {
     const cur = (E.equip || {})[slot], item = cur && world.byName[cur.item], levels = item && (damage.equipment || {})[item.n];
     if (levels) add(by.equip, levels[Math.max(0, Math.min(cur.lv | 0, item.mx))] || {});
   }
-  // the stones in the weapon's sockets the player ticked (damage.stones: the +4 ones, from the wiki's tooltips)
-  for (const x of weaponStones(damage)) if (E.stones && E.stones[x.name] === true) add(by.stone, x.gain);
+  // the weapon: the average damage rolled on it, and the stones in its sockets the player ticked (damage.stones:
+  // the +4 ones, from the wiki's tooltips). Neither counts while no weapon is chosen.
+  const weapon = weaponOf(E, world.byName);
+  if (weapon) {
+    add(by.weapon, { avg: weapon.avg });
+    for (const x of weaponStones(damage)) if (E.stones && E.stones[x.name] === true) add(by.stone, x.gain);
+  }
   // the talisman set, at the lowest level of the six
   add(by.talisman, talismanSet(talismanData(damage, world.byName), E.talismans).gain);
   // the class's skill group: its buffs at P turn the stat points typed into monster strength and magic/melee

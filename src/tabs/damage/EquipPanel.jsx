@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../store/useApp.js";
 import Icon from "../../components/Icon.jsx";
 import Overlay from "../../components/Overlay.jsx";
-import { EQUIP_SLOTS, CLASSES, canWear } from "../../lib/damage/steps.js";
+import CommitInput from "../../components/CommitInput.jsx";
+import { EQUIP_SLOTS, CLASSES, canWear, canWield, weaponStones, WEAPON_CAT, WEAPON_AVG } from "../../lib/damage/steps.js";
 import { useT, useName } from "../../i18n/index.jsx";
 
 import windowArt from "../../assets/equip-window.png";
@@ -10,8 +11,9 @@ import AlchemyPanel from "./AlchemyPanel.jsx";
 import TalismanPanel, { TalismanSlots, useTalismans } from "./TalismanPanel.jsx";
 
 // The game's equipment window (a screenshot, with the costume, pouch, ring, gloves and emblem squares painted out;
-// the green gem opens the alchemy; the weapon is shown but not used). Down the body: helmet, armour (chest and body), belt, shoes.
-// Next to it, for admins while it is tried out, the talisman panel (TalismanPanel.jsx).
+// the green gem opens the alchemy). Down the body: helmet, armour (chest and body), belt, shoes.
+// For admins while they are tried out: the weapon (its three squares on the left, with its average damage and the
+// stones in it) and, next to the window, the talisman panel (TalismanPanel.jsx).
 // The boxes are the frames' measured edges (dark inner corner to bright outer edge). Each slot's square on it, in pixels of the 274 × 330 picture.
 const ART = { w: 274, h: 330 };
 const PLACE = {
@@ -19,6 +21,7 @@ const PLACE = {
   shield: [136, 65, 57, 56], bracelet: [136, 121, 57, 56],
   earrings: [208, 65, 56, 56], necklace: [208, 121, 56, 56],
 };
+const WEAPON = [11, 9, 56, 168];   // the weapon: three squares, one on top of the other
 const GEM = [136, 191, 57, 56];   // the green gem: opens the alchemy page
 const placeStyle = ([x, y, w, h]) => ({
   left: (x / ART.w) * 100 + "%", top: (y / ART.h) * 100 + "%", width: (w / ART.w) * 100 + "%", height: (h / ART.h) * 100 + "%",
@@ -31,6 +34,8 @@ export default function EquipPanel() {
   const n = useName();
   const equip = useApp(s => s.settings.ext.equip);
   const cls = useApp(s => s.settings.ext.cls);
+  const weapon = useApp(s => s.settings.ext.weapon);
+  const stones = useApp(s => s.settings.ext.stones);
   const items = useApp(s => s.data.items);
   const byName = useApp(s => s.data.byName);
   const damage = useApp(s => s.data.damage);
@@ -49,19 +54,24 @@ export default function EquipPanel() {
     addEventListener("keydown", onKey);
     return () => { removeEventListener("keydown", onKey); opener.current && opener.current.focus(); };
   }, [dialog]);
-  // the talismans are being tried out with the calculation they feed: admins only for now
+  // the weapon and the talismans are being tried out with the calculation they feed: admins only for now
   const beta = useApp(s => s.db.admin);
   const talismans = useTalismans();
 
+  // the slot being edited: one of the eight, or the weapon
+  const isWeapon = beta && open === "weapon";
   const slot = EQUIP_SLOTS.find(x => x.slot === open) || EQUIP_SLOTS[0];
-  const cur = equip[slot.slot], item = byName[cur.item];
-  const choices = items.filter(it => it.cat === slot.cat && canWear(damage, it.n, cls));
-  // a new class empties the slots holding items it cannot wear
+  const cur = isWeapon ? weapon : equip[slot.slot], item = byName[cur.item];
+  const choices = isWeapon ? items.filter(it => it.cat === WEAPON_CAT && canWield(it, cls)) : items.filter(it => it.cat === slot.cat && canWear(damage, it.n, cls));
+  // a new class empties the slots holding items it cannot wear, and the weapon when it cannot use it
   const setClass = c => update(s => {
     s.ext.cls = c;
     for (const { slot: k } of EQUIP_SLOTS) if (s.ext.equip[k].item && !canWear(damage, s.ext.equip[k].item, c)) s.ext.equip[k] = { item: "", lv: 0 };
+    if (s.ext.weapon.item && !canWield(byName[s.ext.weapon.item], c)) s.ext.weapon = { item: "", lv: 0, avg: 0 };
   });
-  const set = v => update(s => { s.ext.equip[slot.slot] = v; });
+  // the weapon keeps the average damage typed for it while its item or level changes
+  const set = v => update(s => { if (isWeapon) s.ext.weapon = { ...s.ext.weapon, ...v }; else s.ext.equip[slot.slot] = v; });
+  const wornWeapon = byName[weapon.item];
 
   return (
     <div className="dmg-equip" role="group" aria-label={t("dmg.equip")}>
@@ -78,6 +88,12 @@ export default function EquipPanel() {
               </button>
             );
           })}
+          {beta && (
+            <button type="button" id="dmg-slot-weapon" className={"dmg-slot tall3" + (isWeapon ? " on" : "") + (wornWeapon ? " filled" : "")} style={placeStyle(WEAPON)}
+              aria-pressed={isWeapon} aria-label={t("dmg.slot.weapon") + ": " + (wornWeapon ? n(wornWeapon.n) + " +" + weapon.lv : t("dmg.none"))} onClick={() => setOpen("weapon")}>
+              {wornWeapon && <><Icon name={wornWeapon.n} size={120} level={weapon.lv} /><span className="dmg-slot-lv">+{weapon.lv}</span></>}
+            </button>
+          )}
           <button type="button" ref={gemRef} id="dmg-slot-alchemy" className={"dmg-slot dmg-gem" + (alchOpen ? " on" : "")} style={placeStyle(GEM)}
             aria-haspopup="dialog" aria-expanded={alchOpen} aria-label={t("dmg.alchemy")} title={t("dmg.alchemy")} onClick={() => setDialog("alchemy")} />
         </div>
@@ -94,7 +110,7 @@ export default function EquipPanel() {
               {CLASSES.map((c, i) => <option key={c} value={i}>{t("dmg.cls." + c)}</option>)}
             </select>
           </label>
-          <h3>{t("dmg.slot." + open)}</h3>
+          <h3>{t("dmg.slot." + (isWeapon ? "weapon" : slot.slot))}</h3>
           <label className="dmg-field"><span>{t("dmg.eqItem")}</span>
             <select className="sel" id="dmg-eq-item" value={cur.item} onChange={ev => { const it = byName[ev.target.value]; set({ item: it ? it.n : "", lv: it ? Math.min(cur.lv, it.mx) : 0 }); }}>
               <option value="">{t("dmg.none")}</option>
@@ -108,7 +124,22 @@ export default function EquipPanel() {
               </select>
             </label>
           )}
-          <p className="sub dmg-extra">{t("dmg.equipHelp")} {t("dmg.socketsHelp")}</p>
+          {/* the weapon's own: the average damage rolled on it, and the stones in its sockets (the ones the data lists) */}
+          {isWeapon && item && (
+            <label className="dmg-field"><span>{t("dmg.weaponAvg")}</span>
+              <span className="dmg-pct"><CommitInput id="dmg-weapon-avg" type="number" step="1" min={WEAPON_AVG[0]} max={WEAPON_AVG[1]} value={weapon.avg}
+                onCommit={text => { const v = +text; if (text !== "" && v >= WEAPON_AVG[0] && v <= WEAPON_AVG[1]) set({ avg: v }); }} /> %</span>
+            </label>
+          )}
+          {isWeapon && item && weaponStones(damage).length > 0 && (
+            <>
+              <h3>{t("dmg.stones")}</h3>
+              {weaponStones(damage).map(x => (
+                <label className="dmg-field dmg-check" key={x.name}><input type="checkbox" id={"dmg-stone-have-" + x.vnum} checked={!!stones[x.name]} onChange={ev => update(st => { st.ext.stones = { ...st.ext.stones }; if (ev.target.checked) st.ext.stones[x.name] = true; else delete st.ext.stones[x.name]; })} /><span>{n(x.name)}</span></label>
+              ))}
+            </>
+          )}
+          <p className="sub dmg-extra">{isWeapon ? t("dmg.weaponHelp") : t("dmg.equipHelp") + " " + t("dmg.socketsHelp")}</p>
         </div>
       </div>
       {dialog && (

@@ -1,6 +1,6 @@
 // The user's settings: starting values, and reading saved settings back in safely.
 import { HIT_DEFAULTS, WEAPONS } from "../lib/hit.js";
-import { STONES, TALISMANS, talismanData } from "../lib/damage/steps.js";
+import { STONES, TALISMANS, talismanData, WEAPON_CAT, WEAPON_AVG } from "../lib/damage/steps.js";
 import { cleanOthers } from "../lib/compare.js";
 
 export const clone = o => JSON.parse(JSON.stringify(o));
@@ -66,7 +66,8 @@ export function defaultSettings(data) {
       // sets and perms: { name: true } for the sets and permanent items the player has
       level: 1, petLevel: 1, rank: 0, cls: -1, ownSkins: data.extra.skins.map(() => false),
       sets: {}, perms: {},
-      stones: {},   // { name: true } for the weapon stones the player has (damage.stones)
+      weapon: { item: "", lv: 0, avg: 0 },   // the weapon: item name ("" for none), level, and the average damage % rolled on it
+      stones: {},   // { name: true } for the stones in the weapon (damage.stones)
       talismans: Object.fromEntries(TALISMANS.map(k => [k, -1])),   // each talisman's level, -1 for none (lib/damage/steps.js)
       // the player's current bonuses in % (for the damage gain), and how the sections sort: "bonus" or "damage"
       // attack: the character window's (average); str/int/dex/vit: stat points; group: the skill group (0 or 1), whose
@@ -171,6 +172,11 @@ export function mergeSettings(current, saved, data) {
       const v = se.equip[k], it = v && data.byName[v.item];
       if (it && it.cat === slotCat[k]) state.ext.equip[k] = { item: it.n, lv: whole(v.lv, 0, it.mx) ? v.lv : 0 };
     }
+    // the weapon: a weapon of this site, a level it has and an average damage in range; anything else leaves none
+    state.ext.weapon = { ...d.ext.weapon };
+    const sw = se.weapon, wit = sw && typeof sw === "object" && data.byName[sw.item];
+    if (wit && wit.cat === WEAPON_CAT) state.ext.weapon = { item: wit.n, lv: whole(sw.lv, 0, wit.mx) ? sw.lv : 0,
+      avg: typeof sw.avg === "number" && sw.avg >= WEAPON_AVG[0] && sw.avg <= WEAPON_AVG[1] ? sw.avg : 0 };
     // Herbalist and Blessing of the Sea used to be ticks of their own; they are now made of their items
     if (data.damage) for (const set of data.damage.sets) if (set.items && state.ext.sets[set.name]) {
       set.items.forEach(n => { state.ext.perms[n] = true; });

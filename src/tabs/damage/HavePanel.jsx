@@ -3,7 +3,7 @@ import { useApp } from "../../store/useApp.js";
 import LevelSelect from "../../components/LevelSelect.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
-import { sectionOf, permanentItems, bonusSections, gainLabel, tileName, weaponStones, SECTIONS } from "../../lib/damage/steps.js";
+import { sectionOf, permanentItems, bonusSections, gainLabel, tileName, SECTIONS } from "../../lib/damage/steps.js";
 import Icon from "../../components/Icon.jsx";
 import { parseNum, short } from "../../lib/format.js";
 import EquipPanel from "./EquipPanel.jsx";
@@ -29,7 +29,7 @@ export default function HavePanel() {
   const damage = useApp(s => s.data.damage);
   const canCompare = useApp(s => s.data.site.tabs.includes("compare"));   // the site offers the Compare tab
   const { update } = useApp.getState();
-  // Being tried out, so for admins only: the bonuses added up (NowPanel, under the card) and the weapon stones it counts
+  // Being tried out, so for admins only: the bonuses added up (NowPanel, under the card)
   const beta = useApp(s => s.db.admin);
   const [showNow, setShowNow] = useState(false);
   const whole = (lo, hi, set) => text => { const v = Math.floor(+text); if (v >= lo && v <= hi) update(s => set(s.ext, v)); };
@@ -49,14 +49,6 @@ export default function HavePanel() {
           {row(t("dmg.budget"), <CommitInput id="dmg-budget" type="text" inputMode="decimal" placeholder={t("dmg.budgetPh")} value={budget > 0 ? short(budget) : ""}
             onCommit={text => { const v = parseNum(text); if (v === null) update(s => { s.budget = 0; }); else if (isFinite(v) && v >= 0) update(s => { s.budget = v; }); }} />)}
           <EquipPanel />
-          {beta && weaponStones(damage).length > 0 && (
-            <>
-              <h3>{t("dmg.stones")}</h3>
-              {weaponStones(damage).map(x => (
-                <label className="dmg-field dmg-check" key={x.name}><input type="checkbox" id={"dmg-stone-have-" + x.vnum} checked={!!(E.stones && E.stones[x.name])} onChange={ev => update(st => { st.ext.stones = { ...st.ext.stones }; if (ev.target.checked) st.ext.stones[x.name] = true; else delete st.ext.stones[x.name]; })} /><span>{n(x.name)}</span></label>
-              ))}
-            </>
-          )}
         </div>
 
         {/* the player's bonuses now: the damage gain of every step is worked out from these */}

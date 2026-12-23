@@ -234,6 +234,24 @@ export function canWear(damage, name, cls) {
   return !(cls >= 0) || !c || !!c[cls];
 }
 
+// ----- the weapon: its own slot of the equipment window (ext.weapon: the item, its level and the average damage %
+// rolled on it). Nothing is ranked from it: it only counts in "Calculate from what you have", with the stones in it.
+export const WEAPON_CAT = "Weapons";
+export const WEAPON_AVG = [-100, 500];   // the average damage % a weapon can be said to have (a sanity range)
+// Whether class number cls may use the weapon: the item's own class list ("Warrior, Ninja, Sura"). No class chosen,
+// or an item without a list, is allowed.
+export function canWield(item, cls) {
+  const list = item && typeof item.cls === "string" ? item.cls.split(",").map(x => x.trim()).filter(Boolean) : [];
+  return !(cls >= 0) || !list.length || list.includes(CLASSES[cls]);
+}
+// The weapon the player has: { item (the site's item), lv, avg }, or null while none is chosen.
+export function weaponOf(ext, byName) {
+  const w = ext && ext.weapon, item = w && byName[w.item];
+  if (!item || item.cat !== WEAPON_CAT) return null;
+  const avg = typeof w.avg === "number" && w.avg >= WEAPON_AVG[0] && w.avg <= WEAPON_AVG[1] ? w.avg : 0;
+  return { item, lv: Math.max(0, Math.min(w.lv | 0, item.mx)), avg };
+}
+
 // world: { byName, allm, pity } (the page's data). Each step costs the Calculator's average for its range, with the
 // player's scroll picks, the shared guarantee numbers and any chance bonus; its gain is the change in the item's
 // section bonus (damage.equipment, one map per level).
@@ -328,7 +346,7 @@ const SET_MYTHIC = 2;   // the set needs every stone mythic (any clarity)
 export const BUY_FROM = 4;   // only mythic flawless, brilliant and excellent are priced and bought
 
 // The stones a weapon's sockets take (damage.stones, the +4 ones: [{ name, vnum, gain }]), or none when the data has
-// no usable list. The player ticks the ones they have (ext.stones).
+// no usable list. The player ticks the ones in their weapon (ext.stones); they count while a weapon is chosen.
 export const weaponStones = damage => (Array.isArray(damage.stones) ? damage.stones.filter(x => x && typeof x.name === "string" && x.gain && typeof x.gain === "object") : []);
 
 // ----- talismans: six, one per element, each in its own slot of the talisman panel. The player says the level of
