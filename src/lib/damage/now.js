@@ -12,8 +12,9 @@ export const NOW_KEYS = ["monsters", "metins", "bosses", "dungeons", "avg", "mm"
 // Where a bonus comes from, in the order of the "What you have" card.
 export const NOW_SOURCES = ["rank", "equip", "weapon", "stone", "talisman", "alch", "skill", "pet", "skin", "mount", "bio", "passive", "set", "perm"];
 
-// A source may also give a plain attack value (Leadership's "Attack value (PvM)"). It is no percentage and the
-// character window does not show it, so it is listed with its source and has no total to compare.
+// A source may also give a plain attack value (Leadership's "Attack value (PvM)", the biologist's "Attack Value
+// +50"). It is no percentage, and the attack in the character window comes mostly from the weapon and the stats,
+// which the page does not add up; so it is listed with its source and has no total to compare.
 export const NOW_FLAT = "attack";
 
 const add = (into, gain, keys = [...NOW_KEYS, NOW_FLAT]) => { for (const k in gain) if (keys.includes(k) && gain[k]) into[k] = (into[k] || 0) + gain[k]; };

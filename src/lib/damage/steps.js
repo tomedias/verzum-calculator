@@ -15,24 +15,29 @@ import { effectivePity } from "../pity.js";
 // What one of an item costs: its crafting recipe when there is one (damage.recipes), else the item itself.
 const itemLine = (recipes, name) => (recipes[name] ? { ...recipes[name] } : { yang: 0, items: [[name, 1]] });
 
-const STAT_POINTS = new Set(["str", "int", "dex", "vit"]);
+// bonuses that are a plain number, not a percentage: an attack value and the four stats
+const STAT_POINTS = new Set(["attack", "str", "int", "dex", "vit"]);
 export const SECTIONS = ["monsters", "metins", "bosses", "dungeons"];
 // The sections (and stats) a bonus map has something for, in this order: the database does not keep the order of an
 // object's keys. Ones the page does not know come last.
-const BONUS_ORDER = [...SECTIONS, "avg", "mm", "str", "int", "dex", "vit"];
+const BONUS_ORDER = [...SECTIONS, "avg", "mm", "attack", "str", "int", "dex", "vit"];
 export const bonusSections = gain => BONUS_ORDER.filter(k => k in gain).concat(Object.keys(gain).filter(k => !BONUS_ORDER.includes(k)).sort());
 // How one of those reads on a tile or in a tooltip: the text key of its name (the four sections have short names of
-// their own, everything else is named as in "Your bonuses now") and its unit: stat points (Strength +12) are no percentage.
+// their own, everything else is named as in "Your bonuses now") and its unit: stat points (Strength +12) and an
+// attack value (+50) are no percentage.
 export const gainLabel = key => ({ key: (SECTIONS.includes(key) ? "dmg.sec." : "dmg.stat.") + key, unit: STAT_POINTS.has(key) ? "" : "%" });
 export const SKILL_MASTER_LEVEL = 103;   // the Skill Master set opens at this level (from the game, not on the wiki)
 
 // Which of the four sections a bonus text is about, or null; "mm" (magic/melee attack) and "avg" (average damage)
-// help against every target. All races (PvP), half-humans, elements, Razador/Nemere and defence never count.
+// help against every target, and so does "attack": an attack value as a plain number ("Attack Value +50", a
+// biologist reward), which the damage view counts over the player's attack. "Attack Value +10%" is not one: how
+// that percentage counts is not known. All races (PvP), half-humans, elements, Razador/Nemere and defence never count.
 export function sectionOf(text) {
   const s = String(text || "");
   if (/all races|half|element|razador|nemere|defen/i.test(s)) return null;
   if (/magic\/melee attack/i.test(s)) return "mm";
   if (/^\s*average damage/i.test(s)) return "avg";
+  if (/^\s*attack value\s*\+?\s*\d+(\.\d+)?\s*$/i.test(s)) return "attack";
   // the four stats as points ("Strength +12"), never the "Strength against …" bonuses
   const stat = s.match(/^\s*(strength|intelligence|dexterity|vitality)\s*[+-]?\s*\d/i);
   if (stat) return { strength: "str", intelligence: "int", dexterity: "dex", vitality: "vit" }[stat[1].toLowerCase()];
@@ -49,9 +54,15 @@ export function pctOf(text) {
   return m ? +m[1] : 0;
 }
 
+// "Attack Value +50" -> 50, "Strength +12" -> 12: the number a plain bonus ends with.
+export function plainOf(text) {
+  const m = String(text || "").match(/(\d+(?:\.\d+)?)\s*$/);
+  return m ? +m[1] : 0;
+}
+
 const gainOf = texts => {
   const g = {};
-  for (const t of texts) { const s = sectionOf(t); if (s) g[s] = (g[s] || 0) + pctOf(t); }
+  for (const t of texts) { const s = sectionOf(t); if (s) g[s] = (g[s] || 0) + (STAT_POINTS.has(s) ? plainOf(t) : pctOf(t)); }
   return g;
 };
 const ext = settings => settings.ext || {};

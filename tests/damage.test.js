@@ -3,7 +3,7 @@ import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, canWield, weaponOf, weaponSquares, WEAPON_CAT, WEAPON_AVG, STONES, TALISMANS, talismanData, talismanSet, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, plainOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, canWield, weaponOf, weaponSquares, WEAPON_CAT, WEAPON_AVG, STONES, TALISMANS, talismanData, talismanSet, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, columnsFor, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
@@ -816,6 +816,28 @@ check("Leadership: each level adds its attack value, ranked in the damage view o
   s.ext.lead = [40, 40];
   ok(mine(rankSection(existingSteps(extra, led, s), "metins", px, 0, opts("damage"))).length === 0, "at P: nothing left");
 });
+check("a biologist mission that gives an attack value is a step of its own in the damage view", () => {
+  ok(sectionOf("Attack Value +50") === "attack" && sectionOf("Attack value 60") === "attack", "a plain attack value");
+  ok(sectionOf("Attack Value +10%") === null && sectionOf("Attack Speed +5%") === null && sectionOf("Magic/melee attack +3%") === "mm", "a percentage of it, attack speed and magic/melee are not");
+  ok(plainOf("Attack Value +50") === 50 && plainOf("Strength +12") === 12 && plainOf("Max. HP") === 0, "the plain number");
+  const bio = lv => extra.biology.findIndex(m => +m.level === lv), i92 = bio(92), i94 = bio(94), i96 = bio(96);
+  ok(i92 >= 0 && i94 === i92 + 1 && i96 === i94 + 1, "the fixture has the level 92, 94 and 96 missions");
+  ok(extra.biology[i92].reward.includes("Attack Value +50") && extra.biology[i94].reward.includes("Attack Value +60"), JSON.stringify(extra.biology[i94].reward));
+  const s = fresh(); s.ext.level = 98; s.ext.bio.from = i92;
+  const steps = existingSteps(extra, damage, s), st = k => steps.find(x => x.id === "bio:" + k);
+  ok(JSON.stringify(st(i92).gain) === '{"attack":50}' && JSON.stringify(st(i94).gain) === '{"attack":60}', JSON.stringify(st(i92).gain) + JSON.stringify(st(i94).gain));
+  // priced the same for every item, the two attack missions are worth doing before the level 96 one
+  const px = n => (n === "Yang" ? 1 : 1000), opts = { by: "damage", stats: { attack: 2500 }, who: { level: 98, cls: 2 } };
+  const all = k => { const r = rankSection(steps, k, px, 0, opts); return r.ranked.concat(r.over, r.blocked, r.later).filter(e => e.step.chain === "bio"); };
+  const e = all("metins")[0];
+  ok(e && (e.step.id === "bio:" + i92 || e.step.id === "bio:" + i94), "Metins: the entry ends at an attack mission, " + (e && e.step.id));
+  near(e.gain, (e.step.id === "bio:" + i94 ? 110 : 50) / 2500 * 100, 1e-9, "its attack over 2,500");
+  ok(rankSection(steps, "metins", px, 0, { ...opts, by: "bonus" }).ranked.filter(x => x.step.id === "bio:" + i92 || x.step.id === "bio:" + i94).length === 0, "bonus view: an attack value is no section's percentage");
+  // added up: the missions done give their attack under the biologist, outside the six percentages
+  s.ext.bio.from = i96;
+  const r = bonusesNow(extra, damage, s, { byName: data.byName }), got = (r.parts.find(p => p.source === "bio") || { gain: {} }).gain;
+  ok(got.attack === extra.biology.slice(0, i96).reduce((t, m) => t + m.reward.reduce((a, x) => a + (sectionOf(x) === "attack" ? plainOf(x) : 0), 0), 0) && got.attack >= 110 && !("attack" in r.total), JSON.stringify(got));
+});
 check("stat steps rank in the damage view only, and your attack and stats are saved", () => {
   const st = [mk("s", 1, { str: 10 })];
   ok(rankSection(st, "metins", tpx, 0, { by: "bonus", stats: { attack: 2000 } }).ranked.length === 0, "bonus view: no stat steps");
@@ -836,7 +858,7 @@ check("every bonus a permanent item or a dragon stone gives has a caption, and s
   for (const k of keys) for (const [lang, tx] of [["en", en], ["pt", pt]]) ok(typeof tx[gainLabel(k).key] === "string", lang + " has no text for " + gainLabel(k).key);
   ok(gainLabel("metins").key === "dmg.sec.metins" && gainLabel("mm").key === "dmg.stat.mm" && gainLabel("str").key === "dmg.stat.str", "text keys");
   for (const k of ["mm", "avg", "bosses"]) ok(gainLabel(k).unit === "%", k + " is a percentage");
-  for (const k of ["str", "int", "dex", "vit"]) ok(gainLabel(k).unit === "", k + " is points, not a percentage");
+  for (const k of ["str", "int", "dex", "vit", "attack"]) ok(gainLabel(k).unit === "", k + " is points, not a percentage");
 });
 
 check("a tile shows an item's name without its note in brackets", () => {
