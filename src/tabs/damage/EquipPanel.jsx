@@ -12,8 +12,8 @@ import TalismanPanel, { TalismanSlots, useTalismans } from "./TalismanPanel.jsx"
 
 // The game's equipment window (a screenshot, with the costume, pouch, ring, gloves and emblem squares painted out;
 // the green gem opens the alchemy). Down the body: helmet, armour (chest and body), belt, shoes.
-// For admins while they are tried out: the weapon (its three squares on the left, with its average damage and the
-// stones in it) and, next to the window, the talisman panel (TalismanPanel.jsx).
+// The weapon has its three squares on the left (with its average damage and the stones in it) and, next to the
+// window, the talisman panel (TalismanPanel.jsx). Both only feed "Calculate from what you have", which admins try out.
 // The boxes are the frames' measured edges (dark inner corner to bright outer edge). Each slot's square on it, in pixels of the 274 × 330 picture.
 const ART = { w: 274, h: 330 };
 const PLACE = {
@@ -54,12 +54,12 @@ export default function EquipPanel() {
     addEventListener("keydown", onKey);
     return () => { removeEventListener("keydown", onKey); opener.current && opener.current.focus(); };
   }, [dialog]);
-  // the weapon and the talismans are being tried out with the calculation they feed: admins only for now
+  // the calculation the weapon and the talismans feed is being tried out by admins: only they are told about it
   const beta = useApp(s => s.db.admin);
   const talismans = useTalismans();
 
   // the slot being edited: one of the eight, or the weapon
-  const isWeapon = beta && open === "weapon";
+  const isWeapon = open === "weapon";
   const slot = EQUIP_SLOTS.find(x => x.slot === open) || EQUIP_SLOTS[0];
   const cur = isWeapon ? weapon : equip[slot.slot], item = byName[cur.item];
   const choices = isWeapon ? items.filter(it => it.cat === WEAPON_CAT && canWield(it, cls)) : items.filter(it => it.cat === slot.cat && canWear(damage, it.n, cls));
@@ -88,17 +88,15 @@ export default function EquipPanel() {
               </button>
             );
           })}
-          {beta && (
-            <button type="button" id="dmg-slot-weapon" className={"dmg-slot tall3" + (isWeapon ? " on" : "") + (wornWeapon ? " filled" : "")} style={placeStyle(WEAPON)}
-              aria-pressed={isWeapon} aria-label={t("dmg.slot.weapon") + ": " + (wornWeapon ? n(wornWeapon.n) + " +" + weapon.lv : t("dmg.none"))} onClick={() => setOpen("weapon")}>
-              {wornWeapon && <><Icon name={wornWeapon.n} size={120} level={weapon.lv} /><span className="dmg-slot-lv">+{weapon.lv}</span></>}
-            </button>
-          )}
+          <button type="button" id="dmg-slot-weapon" className={"dmg-slot tall3" + (isWeapon ? " on" : "") + (wornWeapon ? " filled" : "")} style={placeStyle(WEAPON)}
+            aria-pressed={isWeapon} aria-label={t("dmg.slot.weapon") + ": " + (wornWeapon ? n(wornWeapon.n) + " +" + weapon.lv : t("dmg.none"))} onClick={() => setOpen("weapon")}>
+            {wornWeapon && <><Icon name={wornWeapon.n} size={120} level={weapon.lv} /><span className="dmg-slot-lv">+{weapon.lv}</span></>}
+          </button>
           <button type="button" ref={gemRef} id="dmg-slot-alchemy" className={"dmg-slot dmg-gem" + (alchOpen ? " on" : "")} style={placeStyle(GEM)}
             aria-haspopup="dialog" aria-expanded={alchOpen} aria-label={t("dmg.alchemy")} title={t("dmg.alchemy")} onClick={() => setDialog("alchemy")} />
         </div>
         {/* the game's talisman panel next to the equipment, with the talismans the player has: click it to fill them in */}
-        {beta && talismans && (
+        {talismans && (
           <button type="button" ref={talRef} id="dmg-talismans-open" className="dmg-tal-open" aria-haspopup="dialog" aria-expanded={dialog === "talismans"} aria-label={t("dmg.talismansOpen")} title={t("dmg.talismansOpen")} onClick={() => setDialog("talismans")}>
             <TalismanSlots icon={30} />
           </button>
@@ -139,7 +137,7 @@ export default function EquipPanel() {
               ))}
             </>
           )}
-          <p className="sub dmg-extra">{isWeapon ? t("dmg.weaponHelp") : t("dmg.equipHelp") + " " + t("dmg.socketsHelp")}</p>
+          <p className="sub dmg-extra">{isWeapon ? t("dmg.weaponHelp") + (beta ? " " + t("dmg.weaponHelpNow") : "") : t("dmg.equipHelp") + " " + t("dmg.socketsHelp")}</p>
         </div>
       </div>
       {dialog && (
