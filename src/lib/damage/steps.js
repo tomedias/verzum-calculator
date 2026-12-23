@@ -198,6 +198,9 @@ export function newSteps(damage, settings) {
 // Every permanent item the page knows: those that give damage (damage.permanent, with what each adds over its
 // free Bronze version) and the other items of the Herbalist and Blessing of the Sea sets (no damage of their own).
 // [{ name, vnum, gain, sets: [set names] }], in game order: dragon god items, dews, potions, fish.
+// An item's name as a small tile shows it: without the note in brackets at its end ("Red dew (Permanent)" is
+// "Red dew"; the tiles sit under a heading that already says they are the permanent ones).
+export const tileName = name => String(name).replace(/\s*\([^()]*\)\s*$/, "");
 export function permanentItems(damage) {
   const list = (damage.permanent || []).map(x => ({ name: x.name, vnum: x.vnum, gain: { ...x.gain }, sets: [] }));
   const ref = [];

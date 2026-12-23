@@ -2,7 +2,7 @@ import { useApp } from "../../store/useApp.js";
 import LevelSelect from "../../components/LevelSelect.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
-import { sectionOf, permanentItems, bonusSections, gainLabel, SECTIONS } from "../../lib/damage/steps.js";
+import { sectionOf, permanentItems, bonusSections, gainLabel, tileName, SECTIONS } from "../../lib/damage/steps.js";
 import Icon from "../../components/Icon.jsx";
 import { parseNum, short } from "../../lib/format.js";
 import EquipPanel from "./EquipPanel.jsx";
@@ -92,11 +92,13 @@ export default function HavePanel() {
               const have = !!E.perms[x.name], secs = bonusSections(x.gain);
               const everywhere = secs.length === SECTIONS.length && SECTIONS.every(s => s in x.gain);
               const where = everywhere ? t("dmg.allSections") : secs.map(s => t(gainLabel(s).key, undefined, s)).join(", ");
-              // what the tile says: what it adds (points for a stat, a percentage for the rest), else the set it belongs to
-              const caption = secs.length ? "+" + x.gain[secs[0]] + gainLabel(secs[0]).unit + " " + where : x.sets.map(n).join(", ");
+              // what the tile says: what it adds (points for a stat, a percentage for the rest); an item that adds nothing
+              // by itself (it only counts towards a set) shows its own name; its set is in the label read out for the tile
+              const sets = x.sets.map(n).join(", ");
+              const caption = secs.length ? "+" + x.gain[secs[0]] + gainLabel(secs[0]).unit + " " + where : tileName(n(x.name));
               return (
                 <button type="button" key={x.name} id={"dmg-perm-" + x.vnum} className={"dmg-perm" + (have ? " owned" : "")} aria-pressed={have}
-                  aria-label={n(x.name) + ": " + (have ? t("dmg.haveIt") : t("dmg.notYet"))}
+                  aria-label={n(x.name) + (sets ? " (" + sets + ")" : "") + ": " + (have ? t("dmg.haveIt") : t("dmg.notYet"))}
                   onClick={() => update(st => { if (have) delete st.ext.perms[x.name]; else st.ext.perms[x.name] = true; })}>
                   <Icon name={x.name} size={36} vnum={x.vnum} />
                   <span className="dmg-mark" aria-hidden="true">{have ? "✓" : "✗"}</span>

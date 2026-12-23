@@ -3,7 +3,7 @@ import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
-import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps, stoneTopLevel, gainLabel } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, STONES, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, columnsFor, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
@@ -804,6 +804,14 @@ check("every bonus a permanent item or a dragon stone gives has a caption, and s
   ok(gainLabel("metins").key === "dmg.sec.metins" && gainLabel("mm").key === "dmg.stat.mm" && gainLabel("str").key === "dmg.stat.str", "text keys");
   for (const k of ["mm", "avg", "bosses"]) ok(gainLabel(k).unit === "%", k + " is a percentage");
   for (const k of ["str", "int", "dex", "vit"]) ok(gainLabel(k).unit === "", k + " is points, not a percentage");
+});
+
+check("a tile shows an item's name without its note in brackets", () => {
+  ok(tileName("Red dew (Permanent)") === "Red dew" && tileName("Peixe Metin (Permanente)") === "Peixe Metin", "the note goes");
+  ok(tileName("Clam") === "Clam" && tileName("Dragon god attack") === "Dragon god attack", "a plain name stays");
+  ok(tileName("Fish (Small) (Permanent)") === "Fish (Small)", "only the last note goes");
+  // every item that adds nothing by itself (it only counts towards a set) has a name left to show
+  for (const x of permanentItems(damage)) if (!Object.keys(x.gain).length) ok(tileName(x.name).length > 0 && x.sets.length > 0, x.name);
 });
 
 const failed = results.filter(r => r.startsWith("FAIL")).length;
