@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useApp } from "../../store/useApp.js";
-import { bonusesNow, NOW_KEYS, NOW_FLAT } from "../../lib/damage/now.js";
+import { bonusesNow, NOW_KEYS, NOW_EXTRA } from "../../lib/damage/now.js";
 import { gainLabel } from "../../lib/damage/steps.js";
 import { useT } from "../../i18n/index.jsx";
 
@@ -16,6 +16,8 @@ export default function NowPanel() {
   const now = useMemo(() => bonusesNow(data.extra, data.damage, settings, { byName: data.byName }), [settings, data]);
   const typed = settings.ext.stats;
   const name = k => t(gainLabel(k).key, undefined, k);
+  // what is listed with its source only: "+120 Attack value", "+10 Attack speed", "+5% Chance of critical hit"
+  const extra = (k, v) => "+" + num(v) + gainLabel(k).unit + " " + (k === "attack" ? t("dmg.now.attack") : name(k));
 
   return (
     <div className="pad dmg-now" id="dmg-now">
@@ -48,8 +50,7 @@ export default function NowPanel() {
               {now.parts.map(p => (
                 <li key={p.source} id={"dmg-now-src-" + p.source}>
                   <b>{t("dmg.now.src." + p.source)}</b>
-                  {/* the attack value is no percentage: "+120 Attack value" */}
-                  <span>{NOW_KEYS.filter(k => p.gain[k]).map(k => "+" + num(p.gain[k]) + "% " + name(k)).concat(p.gain[NOW_FLAT] ? ["+" + num(p.gain[NOW_FLAT]) + " " + t("dmg.now.attack")] : []).join(", ")}</span>
+                  <span>{NOW_KEYS.filter(k => p.gain[k]).map(k => "+" + num(p.gain[k]) + "% " + name(k)).concat(NOW_EXTRA.filter(k => p.gain[k]).map(k => extra(k, p.gain[k]))).join(", ")}</span>
                 </li>
               ))}
             </ul>

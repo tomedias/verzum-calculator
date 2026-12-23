@@ -159,17 +159,37 @@ export function statEffects(g, who = {}) {
 // Hit rating (original game): every hit is multiplied by it; it stops growing once 4 × DEX + 2 × level reaches 540.
 export const hitRating = (dex, level) => (Math.min(90, (4 * (dex || 0) + 2 * (level || 1)) / 6) + 210) / 300;
 
+// The average hit with critical hits counted, over a hit that is never critical: a critical hit does
+// 2 × (1 + critical attack bonus), as on the Hit damage tab, and its chance stops at 100%. The chance above the
+// rule's cap turns into critical attack bonus (rule: { over, per, critDmg }, the game's conversion; none without it).
+const critFactor = (chance, bonus, rule) => {
+  const c = Math.max(0, chance), p = Math.min(c, 100) / 100;
+  const turned = rule && rule.per > 0 && c > rule.over ? Math.floor((c - rule.over) / rule.per) * (rule.critDmg || 0) : 0;
+  return 1 + p * (1 + 2 * (bonus + turned) / 100);
+};
+
 // How much more damage (%) a gain gives on a target, from the player's current stats (all in %, plus attack and
 // stat points): the % bonuses that hit the target multiply; stat points and a plain attack value (gain.attack:
-// Leadership's) add attack over the player's attack (none counted while no attack is typed), and DEX changes the hit
-// rating; the group's buffs at P add their monster strength and magic/melee like any other bonus.
-// who: { level, cls, group }.
-export function damageGain(stats, gain, target, who = {}) {
+// Leadership's, a mission's) add attack over the player's attack (none counted while no attack is typed), and DEX
+// changes the hit rating; the group's buffs at P add their monster strength and magic/melee like any other bonus.
+// gain.atkPct ("Attack Value +10%") multiplies the attack. gain.crit and gain.critDmg change the average hit
+// (critFactor, from stats.crit and stats.critDmg). gain.speed, attack speed, counts as attack value by the game's
+// conversion (rules.speed: { per, over, attack }): that only applies above its cap, so the player is taken to be
+// above it already. who: { level, cls, group }; rules: the game's conversions (data.damage.conversions), none
+// counted without them.
+export function damageGain(stats, gain, target, who = {}, rules = {}) {
+  const R = rules || {};
   let f = 1;
   const eff = gain.str || gain.int || gain.dex ? statEffects(gain, who) : null;
   const all = eff ? { ...gain, monsters: (gain.monsters || 0) + eff.monsters, mm: (gain.mm || 0) + eff.mm } : gain;
   for (const k of TARGETS[target]) { const s = (stats && +stats[k]) || 0, g = all[k] || 0; if (g) f *= (100 + s + g) / (100 + s); }
-  const atk = (stats && +stats.attack) || 0, more = (+gain.attack || 0) + (eff ? eff.attack : 0);
+  const sp = R.speed, fromSpeed = sp && sp.per > 0 && +gain.speed ? gain.speed / sp.per * (sp.attack || 0) : 0;
+  const atk = (stats && +stats.attack) || 0, more = (+gain.attack || 0) + (eff ? eff.attack : 0) + fromSpeed;
+  if (+gain.atkPct) f *= 1 + gain.atkPct / 100;
+  if (+gain.crit || +gain.critDmg) {
+    const c = (stats && +stats.crit) || 0, b = (stats && +stats.critDmg) || 0;
+    f *= critFactor(c + (+gain.crit || 0), b + (+gain.critDmg || 0), R.crit) / critFactor(c, b, R.crit);
+  }
   if (atk > 0) {
     if (more) f *= (atk + more) / atk;
     if (eff && gain.dex) { const d = (stats && +stats.dex) || 0; f *= hitRating(d + gain.dex, who.level) / hitRating(d, who.level); }
@@ -193,12 +213,13 @@ const addGains = list => {
 // budget (optional, Yang): entries that cost more go to `over` instead of `ranked`, before each chain keeps its best
 // entry, so the best affordable step of a skill or item shows (necklace +3 → +5 instead of +3 → +9).
 // opts: { by: "bonus" (Yang per 1% of the bonus, the default) | "damage" (Yang per 1% more damage on the section's
-// target), stats: the player's current % (plus attack and stat points), who: { level, cls, group } }. Every entry also carries dmg: { metins, bosses }, its damage gain on
+// target), stats: the player's current % (plus attack and stat points), who: { level, cls, group }, rules: the
+// game's conversions (see damageGain) }. Every entry also carries dmg: { metins, bosses }, its damage gain on
 // Metins outside dungeons and on bosses inside one.
 export function rankSection(steps, section, px, budget = 0, opts = {}) {
-  const byDamage = opts.by === "damage", stats = opts.stats || {}, who = opts.who || {};
-  const measure = g => (byDamage ? damageGain(stats, g, section, who) : SECTION_GAIN(g, section));
-  const dmgOf = g => Object.fromEntries(DAMAGE_COLUMNS.map(c => [c, damageGain(stats, g, c, who)]));
+  const byDamage = opts.by === "damage", stats = opts.stats || {}, who = opts.who || {}, rules = opts.rules || {};
+  const measure = g => (byDamage ? damageGain(stats, g, section, who, rules) : SECTION_GAIN(g, section));
+  const dmgOf = g => Object.fromEntries(DAMAGE_COLUMNS.map(c => [c, damageGain(stats, g, c, who, rules)]));
   const byId = new Map(steps.map(s => [s.id, s]));
   const costs = new Map();
   const costOf = s => { if (!costs.has(s.id)) costs.set(s.id, stepCost(s, px)); return costs.get(s.id); };

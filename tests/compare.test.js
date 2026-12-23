@@ -157,7 +157,7 @@ check("the player with everything is ahead wherever there is more to have", () =
 });
 check("only what the Damage tab counts is listed", () => {
   const r = rowsOf(compareProfiles(mine(), theirs(), data));
-  data.extra.skills.forEach((sk, i) => ok(!!r["pet-" + i] === /monsters|Metin|Magic\/melee/i.test(sk.bonus), sk.name));
+  data.extra.skills.forEach((sk, i) => ok(!!r["pet-" + i] === /monsters|Metin|Magic\/melee|critical/i.test(sk.bonus), sk.name));
   ok(r["set-Herbalist"].kind === "count" && same(r["set-Herbalist"].b, [8, 8]) && same(r["set-Herbalist"].a, [0, 8]), "Herbalist: " + JSON.stringify(r["set-Herbalist"]));
   ok(!r["set-Passive Master"], "Passive Master follows from the passives");
 });

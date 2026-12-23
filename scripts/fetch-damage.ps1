@@ -1,5 +1,5 @@
-# Reads the damage bonuses that only the wiki has (passive skill tables, passive sets, rank,
-# permanent boost items) and writes supabase-damage.sql, which replaces the database's "damage" row (the Damage tab).
+# Reads the damage bonuses that only the wiki has (passive skill tables, passive sets, the game's bonus conversions,
+# rank, permanent boost items) and writes supabase-damage.sql, which replaces the database's "damage" row (the Damage tab).
 # The shop recipes of the boost items (the "damageRecipes" row) are kept by hand and are not touched.
 #
 # Run from the project folder:  powershell -ExecutionPolicy Bypass -File scripts/fetch-damage.ps1
@@ -14,6 +14,7 @@ $root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'server-file.ps1')
 Remove-OldSql 'supabase-damage.sql'
 $server = Get-ServerFile   # first, so a database that cannot be read stops the script before the wiki is asked
+$current = Get-SettingValue $server 'damage' -Optional   # the row as it is now
 $base = 'https://wiki.verzum.to/en/systems/'
 
 # Every wiki request goes through here. The wiki limits how fast it may be asked: a short pause before each request,
@@ -54,6 +55,13 @@ function Get-Section($text) {
   if ($text -match '(?i)all races|half|element|razador|nemere|defen') { return $null }
   if ($text -match '(?i)magic/melee attack') { return 'mm' }
   if ($text -match '(?i)^average damage') { return 'avg' }
+  # what only the damage view counts: an attack value as a plain number ("Attack Value +50", "Attack value (PvM) +50"),
+  # a percentage of it, attack speed (the game turns it into attack value), critical chance and critical attack bonus
+  if ($text -match '(?i)^attack value(\s*\(pvm\))?\s*\+?\s*\d+(\.\d+)?\s*$') { return 'attack' }
+  if ($text -match '(?i)^attack value\s*\+?\s*\d+(\.\d+)?\s*%') { return 'atkPct' }
+  if ($text -match '(?i)^attack speed\b') { return 'speed' }
+  if ($text -match '(?i)^chance of critical hit\b') { return 'crit' }
+  if ($text -match '(?i)^critical attack bonus\b') { return 'critDmg' }
   # the four stats as points (str/int/dex/vit), never the "Strength against …" bonuses
   if ($text -match '(?i)^strength\s*[+-]?\s*\d') { return 'str' }
   if ($text -match '(?i)^intelligence\s*[+-]?\s*\d') { return 'int' }
@@ -65,6 +73,12 @@ function Get-Section($text) {
   if ($text -match '(?i)in dungeons') { return 'dungeons' }
   return $null
 }
+# The section of a table row, which names its bonus without a value ("Strength", "Attack value (PvM)").
+function Get-RowSection($name) {
+  $s = Get-Section $name
+  if ($s) { return $s }
+  Get-Section ($name + ' +1')
+}
 # a percentage; failing that a plain number (the stat points: "Strength +12")
 function Get-Pct($text) { if ($text -match '([\d.]+)\s*%') { [double]$Matches[1] } elseif ($text -match '([\d.]+)') { [double]$Matches[1] } else { 0 } }
 function Get-Num($text) { [double](($text -replace '[^\d]', '')) }
@@ -74,14 +88,6 @@ function Get-LevelIndex($label) {
   if ($label -match '^M(\d+)$') { return 19 + [int]$Matches[1] }
   if ($label -match '^G(\d+)$') { return 29 + [int]$Matches[1] }
   return [int]$label - 1
-}
-# One bonus line spread over all 41 levels: the value of the highest listed level at or below each level.
-function Expand-Levels($labels, $values) {
-  $at = @{}
-  for ($i = 0; $i -lt $labels.Count; $i++) { $at[(Get-LevelIndex $labels[$i])] = Get-Pct $values[$i] }
-  $cur = 0; $out = @()
-  for ($i = 0; $i -le 40; $i++) { if ($at.ContainsKey($i)) { $cur = $at[$i] }; $out += $cur }
-  , $out
 }
 function Get-Gain($text) {
   $g = [ordered]@{}
@@ -93,19 +99,6 @@ function Get-Gain($text) {
 $html = Get-Page 'passive_skills'
 $tables = @(Get-Tables $html)
 $keys = @{ "Brave warrior" = 'brave'; "Champion of the dungeons" = 'champ'; "Dragon God's Warrior" = 'dragon'; "Leadership" = 'lead' }
-$passives = [ordered]@{}
-foreach ($t in $tables) {
-  $name = $keys.Keys | Where-Object { $t.before.EndsWith($_) } | Select-Object -First 1
-  if (-not $name -or $t.rows.Count -lt 2) { continue }
-  $labels = $t.rows[0][1..($t.rows[0].Count - 1)]
-  foreach ($row in $t.rows[1..($t.rows.Count - 1)]) {
-    $sec = Get-Section $row[0]
-    if (-not $sec) { continue }
-    $k = $keys[$name]
-    if (-not $passives.Contains($k)) { $passives[$k] = [ordered]@{} }
-    $passives[$k][$sec] = Expand-Levels $labels $row[1..($row.Count - 1)]
-  }
-}
 # every bonus of every passive at the levels the wiki lists, for the Passives tab. The Portuguese page has the same
 # tables in the same order, and gives the bonuses' Portuguese names.
 function Get-LevelTables($all) { @($all | Where-Object { $_.rows.Count -ge 2 -and $_.rows[0].Count -ge 3 -and $_.rows[0][1] -eq '1' -and $_.rows[0][-1] -eq 'P' }) }
@@ -131,6 +124,48 @@ for ($i = 0; $i -lt $levelTables.Count; $i++) {
   $entry = [ordered]@{ key = $keys[$name]; levels = @($t.rows[0][1..$cols] | ForEach-Object { Get-LevelIndex $_ }); rows = $rows }
   if ($name -eq 'Leadership') { $entry.solo = $solo }
   $passiveTables += $entry
+}
+# what each passive gives at each of the 41 levels, for the Damage tab: the rows the tab counts, each spread over the
+# levels (the value of the highest listed level at or below each). Of Leadership's two tables the "Solo" one counts:
+# it is what the player has alone.
+$passives = [ordered]@{}
+foreach ($e in $passiveTables) {
+  if ($e.key -eq 'lead' -and -not $e.solo) { continue }
+  foreach ($r in $e.rows) {
+    $sec = Get-RowSection $r.name
+    if (-not $sec) { continue }
+    $at = @{}
+    for ($i = 0; $i -lt $e.levels.Count; $i++) { $at[[int]$e.levels[$i]] = $r.values[$i] }
+    $cur = 0; $spread = @()
+    for ($i = 0; $i -le 40; $i++) { if ($at.ContainsKey($i)) { $cur = $at[$i] }; $spread += $cur }
+    if (-not $passives.Contains($e.key)) { $passives[$e.key] = [ordered]@{} }
+    $passives[$e.key][$sec] = $spread
+  }
+}
+# Leadership grows between the levels the wiki lists (the other passives do not: their tables list every level that
+# changes something). The row's attack values between them were worked out by hand along the game's skill curve:
+# they are kept as long as they agree with the wiki at the levels it lists.
+if ($null -ne $current -and $passives.Contains('lead') -and $passives['lead'].Contains('attack')) {
+  $mine = $null
+  try { $mine = @($current['passives']['lead']['attack']) } catch { }
+  $lead = $passiveTables | Where-Object { $_.key -eq 'lead' -and $_.solo } | Select-Object -First 1
+  $row = $lead.rows | Where-Object { (Get-RowSection $_.name) -eq 'attack' } | Select-Object -First 1
+  $agrees = $mine -and $mine.Count -eq 41
+  if ($agrees) {
+    for ($i = 0; $i -lt $lead.levels.Count; $i++) { if ([double]$mine[[int]$lead.levels[$i]] -ne [double]$row.values[$i]) { $agrees = $false } }
+    for ($i = 1; $i -le 40; $i++) { if ([double]$mine[$i] -lt [double]$mine[$i - 1]) { $agrees = $false } }
+  }
+  if ($agrees) { $passives['lead']['attack'] = @($mine | ForEach-Object { [double]$_ }) }
+  else { Write-Host "Leadership's attack values between the wiki's levels were NOT kept: the wiki's own numbers changed, or the row had none." }
+}
+# the game's conversions (section 5 of the page), as the Damage tab uses them: attack speed above its cap becomes
+# attack value, critical chance above its cap becomes critical attack bonus
+$conversions = [ordered]@{}
+$convAt = $html.IndexOf('5. Passive bonus conversions')
+if ($convAt -ge 0) {
+  $convText = Clean($html.Substring($convAt))
+  if ($convText -match '(?i)Every (\d+) attack speed above (\d+): \+(\d+) attack value') { $conversions['speed'] = [ordered]@{ per = [int]$Matches[1]; over = [int]$Matches[2]; attack = [int]$Matches[3] } }
+  if ($convText -match '(?i)Every (\d+)% critical chance above (\d+)%: \+(\d+)% critical damage') { $conversions['crit'] = [ordered]@{ per = [int]$Matches[1]; over = [int]$Matches[2]; critDmg = [int]$Matches[3] } }
 }
 # set bonuses: section 4 of the page; "Set bonus: ..." follows each set's table
 $setText = Clean($html.Substring($html.IndexOf('4. Passive set bonuses')))
@@ -188,6 +223,8 @@ $temporary = @()
 # Read from each item's wiki tooltip. Only permanent ones; the Bronze versions are free for every character, so an
 # item counts what it adds over its Bronze version, and a permanent dew over its normal version. "Magic/melee attack" helps everywhere: it counts in all four.
 # Rings and amulets are not marked permanent; the Buffi love items are left out (not up to the player alone).
+# An item that has no icon on the site's sheet yet is left out and named at the end: add its icon with
+# fetch-icons.ps1 first, then run this again (the page would show it as an empty tile).
 # Tooltips are kept in scripts/out/tips (git-ignored), so a re-run only asks the wiki for new ones.
 $tipDir = Join-Path $root 'scripts/out/tips'
 New-Item -ItemType Directory -Force $tipDir | Out-Null
@@ -219,17 +256,23 @@ foreach ($p in 'item_boost_potions', 'item_boost_items', 'item_fish') {
 $bronze = @{}
 foreach ($c in $cards | Where-Object { $_.name -match '\(Bronze\)$' }) { $bronze[($c.name -replace '\s*\(Bronze\)$', '')] = Get-ItemGain (Get-Tip $c.vnum) -AttackEverywhere }
 $permanent = @()
+$iconCells = (Get-SettingValue $server 'icons')['cells']
+$noIcon = @()
 foreach ($c in $cards) {
   if ($c.name -match '(?i)\(Bronze\)|ring|amulet|love|harmony|namer') { continue }
   $tip = Get-Tip $c.vnum
   if (-not ($c.name -match '\(Permanent\)' -or $tip.summary -match '(?i)permanent')) { continue }
   $g = Get-ItemGain $tip -AttackEverywhere
-  if ($bronze.ContainsKey($c.name)) { foreach ($sec in @($g.Keys)) { if ($bronze[$c.name].Contains($sec)) { $g[$sec] = $g[$sec] - $bronze[$c.name][$sec] } } }
+  # "Green potion (Permanent)" is over "Green potion (Bronze)", "Dragon god attack" over "Dragon god attack (Bronze)"
+  $free = $bronze[($c.name -replace '\s*\(Permanent\)$', '')]
+  if ($free) { foreach ($sec in @($g.Keys)) { if ($free.Contains($sec)) { $g[$sec] = $g[$sec] - $free[$sec] } } }
   # the normal dew is used anyway: a permanent dew adds only the difference (fish are not: they count in full)
   $normal = if ($c.name -match '(?i)dew') { $cards | Where-Object { $_.name -eq ($c.name -replace '\s*\(Permanent\)$', '') -and $_.name -ne $c.name } | Select-Object -First 1 }
   if ($normal) { $ng = Get-ItemGain (Get-Tip $normal.vnum) -AttackEverywhere; foreach ($sec in @($g.Keys)) { if ($ng.Contains($sec)) { $g[$sec] = $g[$sec] - $ng[$sec] } } }
   foreach ($sec in @($g.Keys)) { if ($g[$sec] -le 0) { $g.Remove($sec) } }
-  if ($g.Count) { $permanent += [ordered]@{ name = $c.name; vnum = [int]$c.vnum; gain = $g } }
+  if (-not $g.Count) { continue }
+  if (-not $iconCells.ContainsKey($c.name)) { $noIcon += $c.name; continue }
+  $permanent += [ordered]@{ name = $c.name; vnum = [int]$c.vnum; gain = $g }
 }
 
 # ----- equipment (helmet, armour, shield, earrings, bracelet, necklace, belt, shoes): the section bonus at every level,
@@ -261,14 +304,15 @@ foreach ($it in $itemList | Where-Object { $slots -contains $_.cat -and [int]$_.
 }
 
 # ----- dragon stone alchemy: per stone, the section bonus at each of the six grades the wiki lists (legendary matt,
-# mythic matt, clear, flawless, brilliant, excellent), at the top level of that grade; all bonuses (rotatable too).
+# mythic matt, clear, flawless, brilliant, excellent), at the top level of that grade; all bonuses (rotatable too),
+# the attack value, stat points, attack speed and critical chance with them.
 $alchemy = [ordered]@{}
 foreach ($t in (Get-Tables (Get-Page 'alchemy'))) {
   if ($t.before -notmatch 'Dragon (diamond|ruby|jade|sapphire|garnet|onyx)\s*$') { continue }
   $key = $Matches[1]
   $alchemy[$key] = [ordered]@{}
   foreach ($row in $t.rows) {
-    $sec = Get-Section $row[0]
+    $sec = Get-RowSection $row[0]
     if ($sec -and $row.Count -ge 7) { $alchemy[$key][$sec] = @($row[1..6] | ForEach-Object { Get-Pct $_ }) }
   }
 }
@@ -309,9 +353,8 @@ foreach ($set in $sets) { foreach ($n in @($set.items)) { $c = $cards | Where-Ob
 
 $data = [ordered]@{
   fetched = (Get-Date -Format 'yyyy-MM-dd')
-  passives = $passives; passiveTables = $passiveTables; sets = $sets; rank = $rank; temporary = $temporary; permanent = $permanent; equipment = $equipment; equipClasses = $equipClasses; alchemy = $alchemy; itemVnums = $itemVnums; stones = $stones; talismans = $talismans
+  passives = $passives; passiveTables = $passiveTables; conversions = $conversions; sets = $sets; rank = $rank; temporary = $temporary; permanent = $permanent; equipment = $equipment; equipClasses = $equipClasses; alchemy = $alchemy; itemVnums = $itemVnums; stones = $stones; talismans = $talismans
 }
-$current = Get-SettingValue $server 'damage' -Optional
 if ($null -ne $current) {
   $emptied = @(Get-EmptiedParts $current $data)
   if ($emptied.Count) { throw "Nothing came out for: $($emptied -join ', '). The wiki's pages may have changed. supabase-damage.sql was NOT written." }
@@ -329,5 +372,6 @@ foreach ($part in $data.Keys) {
   }
   Write-Host $line
 }
+if ($noIcon.Count) { Write-Host "Left out of the permanent items, no icon yet (add it with fetch-icons.ps1, then run this again): $($noIcon -join ', ')" }
 $json = $data | ConvertTo-Json -Depth 8 -Compress
 Write-SettingSql 'damage' $json 'supabase-damage.sql'

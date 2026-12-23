@@ -21,7 +21,7 @@ export default function Damage() {
 
   const ranked = useMemo(() => {
     const px = priceOf(settings), steps = allSteps(extra, damage, settings, { byName: data.byName, allm: data.allm, pity: data.pity });
-    return Object.fromEntries(cols.map(sec => [sec, rankSection(steps, sec, px, settings.budget, { by, stats: settings.ext.stats, who: { level: settings.ext.level, cls: settings.ext.cls, group: settings.ext.group } })]));
+    return Object.fromEntries(cols.map(sec => [sec, rankSection(steps, sec, px, settings.budget, { by, stats: settings.ext.stats, who: { level: settings.ext.level, cls: settings.ext.cls, group: settings.ext.group }, rules: damage.conversions })]));
   }, [settings, extra, data, by, cols]);
   const missing = [...new Set(cols.flatMap(sec => ranked[sec].missing))].sort();
 

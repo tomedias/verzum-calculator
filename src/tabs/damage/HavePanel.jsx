@@ -18,6 +18,7 @@ const raise = (pair, v) => { pair[0] = v; if (pair[1] < v) pair[1] = v; };   // 
 // "What you have": reads and writes the same settings the Pet, Mount, Biologist and Passives tabs use (the current
 // level, `[0]`), plus the Damage tab's own (level, pet level, rank, permanent items, Skill Master).
 const STAT_KEYS = ["monsters", "metins", "bosses", "dungeons", "avg", "mm"];
+const CRIT_KEYS = ["crit", "critDmg"];   // the chance of a critical hit (it may be above 100%) and the critical attack bonus
 const POINT_KEYS = ["attack", "str", "int", "dex", "vit"];   // not %: attack value and stat points
 
 export default function HavePanel() {
@@ -55,8 +56,9 @@ export default function HavePanel() {
         <div className="dmg-group">
           <h3>{t("dmg.stats")}</h3>
           <p className="sub dmg-extra">{t("dmg.statsHelp")}</p>
-          {STAT_KEYS.map(k => row(t("dmg.stat." + k), <span className="dmg-pct"><CommitInput id={"dmg-stat-" + k} type="number" step="any" value={E.stats[k]}
+          {STAT_KEYS.concat(CRIT_KEYS).map(k => row(t("dmg.stat." + k), <span className="dmg-pct"><CommitInput id={"dmg-stat-" + k} type="number" step="any" value={E.stats[k]}
             onCommit={text => { const v = +text; if (text !== "" && isFinite(v)) update(s => { s.ext.stats[k] = v; }); }} /> %</span>, k))}
+          <p className="sub dmg-extra">{t("dmg.critHelp")}</p>
           {/* a test, admins only: the same six bonuses added up from the rest of the card, shown under it */}
           {beta && <button type="button" className="btn dmg-now-button" id="dmg-now-button" aria-expanded={showNow} aria-controls="dmg-now" onClick={() => setShowNow(v => !v)}>{t(showNow ? "dmg.now.hide" : "dmg.now.button")}</button>}
           {/* attack and stat points: stat items (fish, jewellery) turn into attack and hit rating from these */}
@@ -104,7 +106,9 @@ export default function HavePanel() {
               // what the tile says: what it adds (points for a stat, a percentage for the rest); an item that adds nothing
               // by itself (it only counts towards a set) shows its own name; its set is in the label read out for the tile
               const sets = x.sets.map(n).join(", ");
-              const caption = secs.length ? "+" + x.gain[secs[0]] + gainLabel(secs[0]).unit + " " + where : tileName(n(x.name));
+              // an item with several bonuses says each ("+20 Attack, +10 Attack speed"), but one that helps in every section
+              const each = secs.map(s => "+" + x.gain[s] + gainLabel(s).unit + " " + t(gainLabel(s).key, undefined, s)).join(", ");
+              const caption = !secs.length ? tileName(n(x.name)) : everywhere ? "+" + x.gain[secs[0]] + gainLabel(secs[0]).unit + " " + where : each;
               return (
                 <button type="button" key={x.name} id={"dmg-perm-" + x.vnum} className={"dmg-perm" + (have ? " owned" : "")} aria-pressed={have}
                   aria-label={n(x.name) + (sets ? " (" + sets + ")" : "") + ": " + (have ? t("dmg.haveIt") : t("dmg.notYet"))}

@@ -72,7 +72,7 @@ export function defaultSettings(data) {
       // the player's current bonuses in % (for the damage gain), and how the sections sort: "bonus" or "damage"
       // attack: the character window's (average); str/int/dex/vit: stat points; group: the skill group (0 or 1), whose
       // buffs count at P (see GROUP_BUFFS in lib/damage/rank.js)
-      stats: { monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0, attack: 0, str: 0, int: 0, dex: 0, vit: 0 }, sortBy: "bonus", group: 0,
+      stats: { monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0, crit: 0, critDmg: 0, attack: 0, str: 0, int: 0, dex: 0, vit: 0 }, sortBy: "bonus", group: 0,
       hit: { ...HIT_DEFAULTS, rates: {} },   // the Hit damage page's values (lib/hit.js); its own rates object
       // equipment the player has, per slot (see EQUIP_SLOTS in lib/damage/steps.js): item name ("" for none) and level
       alchemy: { diamond: 0, ruby: 0, jade: 0, sapphire: 0, garnet: 0, onyx: 0 },   // dragon stone grade 0-6 (see lib/damage/steps.js)

@@ -12,16 +12,17 @@ export const NOW_KEYS = ["monsters", "metins", "bosses", "dungeons", "avg", "mm"
 // Where a bonus comes from, in the order of the "What you have" card.
 export const NOW_SOURCES = ["rank", "equip", "weapon", "stone", "talisman", "alch", "skill", "pet", "skin", "mount", "bio", "passive", "set", "perm"];
 
-// A source may also give a plain attack value (Leadership's "Attack value (PvM)", the biologist's "Attack Value
-// +50"). It is no percentage, and the attack in the character window comes mostly from the weapon and the stats,
-// which the page does not add up; so it is listed with its source and has no total to compare.
-export const NOW_FLAT = "attack";
+// A source may also give what only the damage view counts: a plain attack value (Leadership's "Attack value (PvM)",
+// the biologist's "Attack Value +50"), a percentage of it, attack speed, the chance of a critical hit and the
+// critical attack bonus. The page cannot add those up to what the character window shows (most of the attack comes
+// from the weapon and the stats), so they are listed with their source and have no total to compare.
+export const NOW_EXTRA = ["attack", "atkPct", "speed", "crit", "critDmg"];
 
-const add = (into, gain, keys = [...NOW_KEYS, NOW_FLAT]) => { for (const k in gain) if (keys.includes(k) && gain[k]) into[k] = (into[k] || 0) + gain[k]; };
+const add = (into, gain, keys = [...NOW_KEYS, ...NOW_EXTRA]) => { for (const k in gain) if (keys.includes(k) && gain[k]) into[k] = (into[k] || 0) + gain[k]; };
 const tidy = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v * 100) / 100]));
 
-// { total: { key: % }, parts: [{ source, gain: { key: %, attack?: value } }] }: every source that gives something,
-// and the sum of the percentages.
+// { total: { key: % }, parts: [{ source, gain: { key: %, and any of NOW_EXTRA } }] }: every source that gives
+// something, and the sum of the six percentages.
 // world: { byName } (the page's data), for the equipment.
 export function bonusesNow(extra, damage, settings, world) {
   const E = settings.ext || {}, by = Object.fromEntries(NOW_SOURCES.map(s => [s, {}]));

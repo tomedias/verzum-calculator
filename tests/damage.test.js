@@ -3,11 +3,11 @@ import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
-import { SECTIONS, sectionOf, pctOf, plainOf, existingSteps, newSteps, allSteps, permanentItems, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, canWield, weaponOf, weaponSquares, WEAPON_CAT, WEAPON_AVG, STONES, TALISMANS, talismanData, talismanSet, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, plainOf, existingSteps, newSteps, allSteps, permanentItems, stoneBonus, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, canWield, weaponOf, weaponSquares, WEAPON_CAT, WEAPON_AVG, STONES, TALISMANS, talismanData, talismanSet, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, columnsFor, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
-import { bonusesNow, NOW_KEYS, NOW_SOURCES, NOW_FLAT } from "../src/lib/damage/now.js";
+import { bonusesNow, NOW_KEYS, NOW_SOURCES, NOW_EXTRA } from "../src/lib/damage/now.js";
 import { data, fresh } from "./fixture.js";
 
 const { damage, extra } = data, { recipes } = damage, names = data.names.pt, icons = data.icons.cells;
@@ -23,7 +23,7 @@ check("damage data has every part", () => {
 });
 check("passive tables have 41 levels and never fall", () => {
   for (const [key, secs] of Object.entries(damage.passives)) for (const [sec, arr] of Object.entries(secs)) {
-    ok(SECTIONS.includes(sec) || sec === "avg" || sec === "mm" || sec === "attack", sec); ok(arr.length === 41, key + " " + arr.length);
+    ok(SECTIONS.includes(sec) || ["avg", "mm", "attack", "speed"].includes(sec), sec); ok(arr.length === 41, key + " " + arr.length);
     for (let i = 1; i < 41; i++) ok(arr[i] >= arr[i - 1], key + " falls at " + i);
   }
 });
@@ -48,8 +48,11 @@ check("pet Monster Power level 1 is 0.5% monsters, 5kk + 1 emerald", () => {
   const st = existingSteps(extra, damage, fresh()).find(s => s.id === "pet:0:1");
   near(st.gain.monsters, 0.5); ok(st.lines[0].yang === 5000000, "yang"); ok(!st.done, "done");
 });
-check("pet skills with no section (critical chance) give no steps", () => {
-  ok(!existingSteps(extra, damage, fresh()).some(s => s.id.startsWith("pet:1:")), "crit");
+check("pet skills the tab does not count (blocking, half-humans) give no steps; the critical chance one does", () => {
+  const steps = existingSteps(extra, damage, fresh()), none = extra.skills.map((sk, i) => (sectionOf(sk.bonus) ? -1 : i)).filter(i => i >= 0);
+  ok(none.length > 0 && none.every(i => !steps.some(s => s.id.startsWith("pet:" + i + ":"))), "not counted: " + none.join());
+  const crit = extra.skills.findIndex(sk => sectionOf(sk.bonus) === "crit");
+  ok(crit >= 0 && steps.filter(s => s.chain === "pet:" + crit).length === 10 && steps.find(s => s.id === "pet:" + crit + ":3").gain.crit === 1, "critical chance: " + crit);
 });
 check("biologist level 30 mission: monsters +3%, movement speed ignored", () => {
   const st = existingSteps(extra, damage, fresh()).find(s => s.id === "bio:0");
@@ -358,7 +361,10 @@ check("the grid has every permanent dew, potion and fish, in game order, each wi
   const order = list.map(x => x.name.replace(" (Permanent)", "")).join(" | ");
   ok(order === "Dragon god attack | Dragon god intelligence | Red dew | Pink dew | Yellow dew | Green dew | Blue dew | White dew | Cyan dew | Grey dew | Green potion | Purple potion | Vitality Fish | Strength Fish | Dexterity Fish | Intelligence Fish | Attack Fish | Monster Fish | Element Resistance Fish | Metin Fish | Boss Fish", order);
   for (const x of list) ok(x.vnum > 0, "vnum " + x.name);
-  ok(list.find(x => x.name === "Boss Fish (Permanent)").gain.bosses === 8 && !Object.keys(list.find(x => x.name === "Red dew (Permanent)").gain).length, "gains");
+  ok(list.find(x => x.name === "Boss Fish (Permanent)").gain.bosses === 8 && !Object.keys(list.find(x => x.name === "Pink dew (Permanent)").gain).length, "gains");
+  // the strikes sit between the dragon god items and the dews
+  const withStrike = permanentItems({ ...damage, permanent: damage.permanent.concat([{ name: "Critical strike", vnum: 202174, gain: { crit: 5 } }]) }).map(x => x.name);
+  ok(withStrike.indexOf("Critical strike") === withStrike.indexOf("Dragon god intelligence") + 1, withStrike.slice(0, 4).join(" | "));
 });
 check("Skill Master needs level 103", () => {
   const st = existingSteps(extra, damage, fresh()).find(x => x.id === "set:0");
@@ -382,7 +388,7 @@ check("an old Herbalist or Blessing of the Sea tick marks all its items as owned
   for (const n of damage.sets.find(x => x.name === "Herbalist").items) ok(m.ext.perms[n] === true, n);
 });
 
-// ----- no bonus conversion (attack speed, critical chance): left out
+// ----- no attack speed or critical chance setting of its own (the critical chance is one of "Your bonuses now")
 check("no attack speed or critical chance settings; old ones are dropped", () => {
   const e = fresh().ext;
   ok(!("atkSpeed" in e) && !("crit" in e), "defaults");
@@ -410,7 +416,7 @@ check("equipment data only has the eight slots' items, each level a section map"
   const byName = data.byName;
   for (const [n, lv] of Object.entries(damage.equipment)) {
     ok(byName[n] && cats.has(byName[n].cat), "slot of " + n);
-    for (const g of lv) for (const k of Object.keys(g)) ok(SECTIONS.includes(k) || ["mm", "avg", "str", "int", "dex", "vit"].includes(k), n + " " + k);
+    for (const g of lv) for (const k of Object.keys(g)) ok(SECTIONS.includes(k) || ["mm", "avg", "str", "int", "dex", "vit", "attack", "atkPct", "speed", "crit", "critDmg"].includes(k), n + " " + k);
   }
 });
 
@@ -586,7 +592,8 @@ check("buying a better stone: jade mythic matt → excellent adds 10 - 4 = 6% du
 check("set bonus: all six mythic adds 20% rounded down to each bonus, buying a mythic flawless for those below mythic", () => {
   const s = alc({ diamond: 1, ruby: 2, jade: 6, sapphire: 6, garnet: 6, onyx: 2 });
   const set = alchemySteps(damage, s).find(x => x.id === "alch:set");
-  ok(set && JSON.stringify(set.gain) === '{"dungeons":2,"metins":2,"bosses":2}', JSON.stringify(set && set.gain));
+  // the percentages (the stones' stat points, attack value and the like gain their 20% too)
+  ok(set && ["dungeons", "metins", "bosses"].every(k => set.gain[k] === 2) && !set.gain.monsters && !set.gain.avg && !set.gain.mm, JSON.stringify(set && set.gain));
   ok(set.requires.join() === "alch:diamond:4", set.requires.join());
 });
 check("with the set active a stone upgrade counts the 20% too", () => {
@@ -698,7 +705,7 @@ check("every entry carries its damage gain on Metins outside and bosses inside d
 });
 check("stats and the sort choice are saved and checked", () => {
   const d = defaultSettings(data);
-  ok(JSON.stringify(d.ext.stats) === JSON.stringify({ monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0, attack: 0, str: 0, int: 0, dex: 0, vit: 0 }) && d.ext.sortBy === "bonus", JSON.stringify(d.ext.stats) + d.ext.sortBy);
+  ok(JSON.stringify(d.ext.stats) === JSON.stringify({ monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0, crit: 0, critDmg: 0, attack: 0, str: 0, int: 0, dex: 0, vit: 0 }) && d.ext.sortBy === "bonus", JSON.stringify(d.ext.stats) + d.ext.sortBy);
   const m = mergeSettings(d, { ext: { stats: { monsters: 161, metins: "x", avg: -5, junk: 3 }, sortBy: "damage" } }, data).ext;
   ok(m.stats.monsters === 161 && m.stats.metins === 0 && m.stats.avg === -5 && !("junk" in m.stats) && m.sortBy === "damage", JSON.stringify(m.stats) + m.sortBy);
   ok(mergeSettings(d, { ext: { sortBy: "fast" } }, data).ext.sortBy === "bonus", "bad sort");
@@ -786,7 +793,11 @@ check("damage from stats: extra attack over your attack, times the hit rating ch
 });
 // ----- a plain attack value (Leadership): the damage row lists it per level like any other passive bonus
 const LEAD = [14, 15, 17, 18, 20, 22, 24, 25, 27, 29, 31, 33, 35, 37, 39, 41, 44, 46, 48, 51, 53, 55, 57, 59, 61, 63, 66, 68, 71, 73, 82, 85, 87, 90, 93, 96, 100, 103, 107, 111, 120];
-const led = { ...damage, passives: { ...damage.passives, lead: { attack: LEAD } } };
+// the database lists the passives' attack values by now: the checks make their own row with Leadership's, and
+// one where no passive gives attack or attack speed
+const sectionsOnly = p => Object.fromEntries(Object.entries(p).filter(([k]) => k !== "attack" && k !== "speed"));
+const unled = { ...damage, passives: Object.fromEntries(Object.entries(damage.passives).map(([k, p]) => [k, sectionsOnly(p)])) };
+const led = { ...unled, passives: { ...unled.passives, lead: { attack: LEAD } } };
 check("an attack value counts over your attack, alone or with the attack stat points give", () => {
   const who = { level: 91, cls: 0 };
   near(damageGain({ attack: 2000 }, { attack: 20 }, "metins", who), 1);
@@ -803,7 +814,7 @@ check("Leadership: each level adds its attack value, ranked in the damage view o
   const st = existingSteps(extra, led, s).filter(x => x.chain === "passive:lead");
   ok(st.length === 40 && st.every((x, i) => (x.gain.attack || 0) === LEAD[i + 1] - LEAD[i] && Object.keys(x.gain).every(k => k === "attack")), JSON.stringify(st.map(x => x.gain)));
   near(st.reduce((t, x) => t + (x.gain.attack || 0), 0), LEAD[40] - LEAD[0]);
-  ok(existingSteps(extra, damage, s).filter(x => x.chain === "passive:lead").every(x => Object.keys(x.gain).length === 0), "nothing while the data lists none");
+  ok(existingSteps(extra, unled, s).filter(x => x.chain === "passive:lead").every(x => Object.keys(x.gain).length === 0), "nothing while the data lists none");
   // one made-up price for everything, so that no step is left out for a missing one
   const px = n => (n === "Yang" ? 1 : 1000), opts = by => ({ by, stats: { attack: 2000 }, who: { level: 91, cls: 0 } });
   const all = existingSteps(extra, led, s), mine = r => r.ranked.concat(r.over, r.blocked, r.later).filter(e => e.step.chain === "passive:lead");
@@ -818,7 +829,7 @@ check("Leadership: each level adds its attack value, ranked in the damage view o
 });
 check("a biologist mission that gives an attack value is a step of its own in the damage view", () => {
   ok(sectionOf("Attack Value +50") === "attack" && sectionOf("Attack value 60") === "attack", "a plain attack value");
-  ok(sectionOf("Attack Value +10%") === null && sectionOf("Attack Speed +5%") === null && sectionOf("Magic/melee attack +3%") === "mm", "a percentage of it, attack speed and magic/melee are not");
+  ok(sectionOf("Attack value (PvM) +24") === "attack" && sectionOf("Attack Value +10%") !== "attack" && sectionOf("Attack Speed +5%") !== "attack" && sectionOf("Magical Attack Value +35") === null && sectionOf("Magic/melee attack +3%") === "mm", "a percentage of it, attack speed, the magical one and magic/melee are not");
   ok(plainOf("Attack Value +50") === 50 && plainOf("Strength +12") === 12 && plainOf("Max. HP") === 0, "the plain number");
   const bio = lv => extra.biology.findIndex(m => +m.level === lv), i92 = bio(92), i94 = bio(94), i96 = bio(96);
   ok(i92 >= 0 && i94 === i92 + 1 && i96 === i94 + 1, "the fixture has the level 92, 94 and 96 missions");
@@ -837,6 +848,39 @@ check("a biologist mission that gives an attack value is a step of its own in th
   s.ext.bio.from = i96;
   const r = bonusesNow(extra, damage, s, { byName: data.byName }), got = (r.parts.find(p => p.source === "bio") || { gain: {} }).gain;
   ok(got.attack === extra.biology.slice(0, i96).reduce((t, m) => t + m.reward.reduce((a, x) => a + (sectionOf(x) === "attack" ? plainOf(x) : 0), 0), 0) && got.attack >= 110 && !("attack" in r.total), JSON.stringify(got));
+});
+// ----- attack speed, critical hits and "Attack Value +10%": the game's conversions come with the data
+const RULES = { speed: { per: 1, over: 170, attack: 2 }, crit: { per: 5, over: 100, critDmg: 1 } };
+check("attack speed counts as attack value by the game's conversion, and not without it", () => {
+  ok(sectionOf("Attack Speed +30%") === "speed" && plainOf("Attack Speed +30%") === 30 && gainLabel("speed").unit === "", "read from a tooltip, as points");
+  near(damageGain({ attack: 2000 }, { speed: 10 }, "metins", {}, RULES), 1);              // 10 × 2 over 2,000
+  near(damageGain({ attack: 2000 }, { attack: 20, speed: 10 }, "bosses", {}, RULES), 2);   // the permanent Green potion
+  ok(damageGain({ attack: 2000 }, { speed: 10 }, "metins") === 0 && damageGain({ attack: 2000 }, { speed: 10 }, "metins", {}, null) === 0, "no conversion in the data: nothing");
+  ok(damageGain({ attack: 2000 }, { speed: 10 }, "metins", {}, { speed: { per: 0, over: 170, attack: 2 } }) === 0, "a broken one: nothing");
+  ok(damageGain({}, { speed: 10 }, "metins", {}, RULES) === 0, "no attack typed: nothing");
+  ok(gainIn({ gain: { speed: 10, crit: 5, atkPct: 10 } }, "metins") === 0, "none is a section's percentage");
+});
+check("critical hits: more of them below 100%, and above it every 5% turns into 1% critical attack bonus", () => {
+  ok(sectionOf("Chance of critical hit +15%") === "crit" && sectionOf("Chance of critical hit") === "crit" && sectionOf("Critical attack bonus +5%") === "critDmg" && sectionOf("Chance for piercing Hits") === null, "texts");
+  ok(gainLabel("crit").unit === "%" && gainLabel("critDmg").unit === "%", "percentages");
+  near(damageGain({}, { crit: 15 }, "metins"), 15);   // from none: 15% of the hits do twice the damage
+  near(damageGain({ crit: 50, critDmg: 20 }, { crit: 10 }, "metins"), ((1 + 0.6 * 1.4) / (1 + 0.5 * 1.4) - 1) * 100);
+  near(damageGain({ crit: 100, critDmg: 50 }, { critDmg: 10 }, "bosses"), (3.2 / 3 - 1) * 100);
+  ok(damageGain({ crit: 120 }, { crit: 5 }, "metins") === 0, "above 100% the chance alone adds nothing");
+  near(damageGain({ crit: 100 }, { crit: 5 }, "metins", {}, RULES), 1);   // 105%: +1% critical attack bonus, 2.02 over 2
+  near(damageGain({ crit: 131, critDmg: 20 }, { crit: 5 }, "metins", {}, RULES), (2.54 / 2.52 - 1) * 100);   // 6% turned becomes 7%
+  ok(damageGain({ crit: 131 }, { crit: 3 }, "metins", {}, RULES) === 0, "134% is still 6 whole steps of 5%");
+  near(damageGain({ crit: 95 }, { crit: 10 }, "metins", {}, RULES), ((1 + 1 * 1.02) / (1 + 0.95) - 1) * 100);   // to 100%, and one step above
+});
+check('"Attack Value +10%" multiplies the attack: the biologist level 80 mission is 10% more damage', () => {
+  ok(sectionOf("Attack Value +10%") === "atkPct" && pctOf("Attack Value +10%") === 10 && gainLabel("atkPct").unit === "%", "read as a percentage");
+  near(damageGain({}, { atkPct: 10 }, "metins"), 10);
+  near(damageGain({ attack: 2000, metins: 50 }, { atkPct: 10, metins: 15, attack: 20 }, "metins"), (1.1 * 1.1 * 1.01 - 1) * 100);
+  const i80 = extra.biology.findIndex(m => +m.level === 80);
+  ok(i80 >= 0 && extra.biology[i80].reward.includes("Attack Value +10%"), "the fixture has the level 80 mission");
+  ok(JSON.stringify(existingSteps(extra, damage, fresh()).find(x => x.id === "bio:" + i80).gain) === '{"atkPct":10}', "its step");
+  const i40 = extra.biology.findIndex(m => +m.level === 40), g40 = existingSteps(extra, damage, fresh()).find(x => x.id === "bio:" + i40).gain;
+  ok(g40.speed === 5 && g40.metins === 3, "the level 40 mission's attack speed is read too: " + JSON.stringify(g40));
 });
 check("stat steps rank in the damage view only, and your attack and stats are saved", () => {
   const st = [mk("s", 1, { str: 10 })];
@@ -874,10 +918,12 @@ check("a tile shows an item's name without its note in brackets", () => {
 // and the talismans: which item is each element's, and the set bonuses by set level (out of order, as a database may give them)
 const talismanRow = { items: { fire: "Fire talisman", ice: "Ice talisman", lightning: "Lightning talisman", wind: "Wind talisman", dark: "Dark talisman", earth: "Earth talisman" },
   sets: [{ level: 15, gain: { metins: 5 } }, { level: 5, gain: {} }, { level: 10, gain: { monsters: 5 } }, { level: 25, gain: { mm: 5 } }, { level: 20, gain: { bosses: 5 } }, null, { level: "x", gain: {} }] };
-const stoned = { ...damage, talismans: talismanRow, stones: [{ name: "Stone of monsters +4", vnum: 28437, gain: { monsters: 8 } }, { name: "Stone of attack +4", vnum: 28440, gain: {} }, null, { name: 5 }] };
+const stoned = { ...unled, talismans: talismanRow, stones: [{ name: "Stone of monsters +4", vnum: 28437, gain: { monsters: 8 } }, { name: "Stone of attack +4", vnum: 28440, gain: {} }, null, { name: 5 }] };
 const now = (s, d = stoned) => bonusesNow(extra, d, s, { byName: data.byName });
 const part = (r, source) => (r.parts.find(p => p.source === source) || { gain: {} }).gain;
 const same = (a, b) => JSON.stringify(Object.entries(a).filter(([, v]) => v).sort()) === JSON.stringify(Object.entries(b).filter(([, v]) => v).sort());
+const six = g => Object.fromEntries(Object.entries(g).filter(([k]) => NOW_KEYS.includes(k)));   // the percentages only
+const plain = { ...unled, stones: undefined, talismans: undefined };   // a server that lists no weapon stones and no talismans
 check("added up, a first visit has only what the passives give at their first level", () => {
   const r = now(fresh());
   ok(r.parts.length === 1 && r.parts[0].source === "passive", r.parts.map(p => p.source).join());
@@ -891,9 +937,9 @@ check("added up, each thing the player has counts under its own source", () => {
   const helm = data.items.find(i => i.cat === "Helmet" && damage.equipment[i.n]);
   E.equip.helmet = { item: helm.n, lv: helm.mx };
   const worn = Object.fromEntries(Object.entries(damage.equipment[helm.n][helm.mx]).filter(([k]) => NOW_KEYS.includes(k)));
-  ok(Object.keys(worn).length > 0 && same(part(now(s), "equip"), worn), "equipment: " + JSON.stringify(part(now(s), "equip")));
+  ok(Object.keys(worn).length > 0 && same(six(part(now(s), "equip")), worn), "equipment: " + JSON.stringify(part(now(s), "equip")));
   E.alchemy.jade = 5;
-  ok(same(part(now(s), "alch"), { dungeons: damage.alchemy.jade.dungeons[4] }), "one stone: " + JSON.stringify(part(now(s), "alch")));
+  ok(same(six(part(now(s), "alch")), { dungeons: damage.alchemy.jade.dungeons[4] }), "one stone: " + JSON.stringify(part(now(s), "alch")));
   for (const { key } of STONES) E.alchemy[key] = Math.max(E.alchemy[key], 2);
   const v = damage.alchemy.jade.dungeons[4];
   ok(part(now(s), "alch").dungeons === v + Math.floor(v * 0.2), "the set adds 20%, rounded down: " + part(now(s), "alch").dungeons);
@@ -907,9 +953,9 @@ check("added up, each thing the player has counts under its own source", () => {
   E.mount.skills[ms] = [10, 10];
   ok(same(part(now(s), "mount"), { [sectionOf(extra.mount.skills[ms].bonus)]: pctOf(extra.mount.skills[ms].levels[9].value) }), "mount skill: " + JSON.stringify(part(now(s), "mount")));
   E.bio.from = 3;
-  ok(same(part(now(s), "bio"), { monsters: 3, metins: 3, bosses: 3 }), "biologist: " + JSON.stringify(part(now(s), "bio")));
+  ok(same(six(part(now(s), "bio")), { monsters: 3, metins: 3, bosses: 3 }) && part(now(s), "bio").speed === 5, "biologist: " + JSON.stringify(part(now(s), "bio")));
   for (const p of extra.passives4) E[p.key] = [40, 40];
-  ok(same(part(now(s), "passive"), { metins: P.brave.metins[40], monsters: P.champ.monsters[40], dungeons: P.champ.dungeons[40], avg: P.dragon.avg[40] }), "passives: " + JSON.stringify(part(now(s), "passive")));
+  ok(same(six(part(now(s), "passive")), { metins: P.brave.metins[40], monsters: P.champ.monsters[40], dungeons: P.champ.dungeons[40], avg: P.dragon.avg[40] }), "passives: " + JSON.stringify(part(now(s), "passive")));
   ok(part(now(s), "set").monsters === damage.sets.find(x => x.name === "Passive Master").gain.monsters, "Passive Master follows");
   E.perms["Monster Fish (Permanent)"] = true; E.perms["Strength Fish (Permanent)"] = true;
   ok(same(part(now(s), "perm"), { monsters: 8 }), "permanent items, without stat points: " + JSON.stringify(part(now(s), "perm")));
@@ -932,12 +978,12 @@ check("added up, each thing the player has counts under its own source", () => {
   ok(same(part(now(s), "stone"), {}), "a stone without a bonus: " + JSON.stringify(part(now(s), "stone")));
   E.stones["Stone of monsters +4"] = true;
   ok(same(part(now(s), "stone"), { monsters: 8 }), "the monster stone: " + JSON.stringify(part(now(s), "stone")));
-  ok(same(part(now(s, damage), "stone"), {}) && same(part(now(s, { ...damage, stones: "x" }), "stone"), {}), "no list of stones in the data");
+  ok(same(part(now(s, plain), "stone"), {}) && same(part(now(s, { ...damage, stones: "x" }), "stone"), {}), "no list of stones in the data");
   // the talisman set: at the lowest level of the six
   for (const k of TALISMANS) E.talismans[k] = 25;
   E.talismans.wind = 16;
   ok(same(part(now(s), "talisman"), { monsters: 5, metins: 5 }), "talismans, lowest +16: " + JSON.stringify(part(now(s), "talisman")));
-  ok(same(part(now(s, damage), "talisman"), {}), "no talismans in the data");
+  ok(same(part(now(s, plain), "talisman"), {}), "no talismans in the data");
   // the skill group's buffs at P, from the stat points typed: nothing without a class, or in a group without one
   E.stats.int = 200; E.stats.str = 100; E.stats.dex = 50;
   ok(same(part(now(s), "skill"), {}), "no class chosen: " + JSON.stringify(part(now(s), "skill")));
@@ -954,7 +1000,7 @@ check("added up, each thing the player has counts under its own source", () => {
 });
 check("added up, Leadership's attack value is listed under the passives and stays out of the percentages", () => {
   const s = fresh(), P = damage.passives;
-  ok(NOW_FLAT === "attack" && !NOW_KEYS.includes(NOW_FLAT), NOW_FLAT);
+  ok(NOW_EXTRA.includes("attack") && NOW_EXTRA.every(k => !NOW_KEYS.includes(k)), NOW_EXTRA.join());
   let r = now(s, led);
   ok(part(r, "passive").attack === LEAD[0] && !("attack" in r.total), "level 1: " + JSON.stringify(part(r, "passive")));
   s.ext.lead = [25, 25];
@@ -962,6 +1008,47 @@ check("added up, Leadership's attack value is listed under the passives and stay
   ok(part(r, "passive").attack === LEAD[25] && part(r, "passive").metins === P.brave.metins[0], "M6: " + JSON.stringify(part(r, "passive")));
   ok(same(r.total, now(s).total), "the six totals are the same with and without it");
   ok(!("attack" in part(now(s), "passive")), "nothing while the data lists none");
+});
+
+// ----- dragon stones and permanent items that give attack value, stat points, attack speed or critical chance
+const SIX = [5, 6, 7, 9, 13, 16];
+const alch = { ...damage, alchemy: { ...damage.alchemy, ruby: { str: SIX, attack: [72, 90, 115, 140, 200, 250] }, diamond: { int: SIX }, sapphire: { ...damage.alchemy.sapphire, dex: SIX } } };
+check("dragon stones: the ruby's attack value and strength, the diamond's intelligence and the sapphire's dexterity", () => {
+  ok(same(stoneBonus(alch, "ruby", 6, false), { str: 16, attack: 250 }) && same(stoneBonus(alch, "ruby", 6, true), { str: 19, attack: 300 }), JSON.stringify(stoneBonus(alch, "ruby", 6, true)));
+  ok(same(stoneBonus(alch, "sapphire", 4, false), { metins: damage.alchemy.sapphire.metins[3], dex: 9 }), "the sapphire keeps its Metin stones");
+  const s = fresh(), who = { level: 98, cls: 2, group: 0 }, step = id => alchemySteps(alch, s).find(x => x.id === id);
+  ok(same(step("alch:ruby:6").gain, { str: 16, attack: 250 }), JSON.stringify(step("alch:ruby:6").gain));
+  near(damageGain({ attack: 2500 }, step("alch:ruby:6").gain, "metins", who), 282 / 2500 * 100);       // 250 + 16 STR × 2 (a Sura)
+  near(damageGain({ attack: 2500 }, step("alch:diamond:6").gain, "bosses", who), 28 / 2500 * 100);      // 16 INT × Enchanted Blade's 1.75
+  near(damageGain({ attack: 2500, dex: 300 }, step("alch:sapphire:6").gain, "bosses", who), 0);         // DEX: no attack for a Sura, hit rating at its cap
+  ok(!Object.keys(alchemySteps({ ...damage, alchemy: { ...damage.alchemy, ruby: {} } }, s).find(x => x.id === "alch:ruby:6").gain).length, "nothing while the data lists none");
+  // owned: the next grade adds the difference, and the calculation lists the attack with the stones
+  s.ext.alchemy.ruby = 5;
+  ok(same(alchemySteps(alch, s).find(x => x.id === "alch:ruby:6").gain, { str: 3, attack: 50 }), "brilliant to excellent");
+  ok(part(now(s, alch), "alch").attack === 200 && !("str" in part(now(s, alch), "alch")), JSON.stringify(part(now(s, alch), "alch")));
+  // ranked in the damage view only
+  const px = n => (n === "Yang" ? 1 : 1000), ruby = r => r.ranked.concat(r.over).filter(e => e.step.chain === "alch:ruby");
+  ok(ruby(rankSection(alchemySteps(alch, fresh()), "metins", px, 0, { by: "damage", stats: { attack: 2500 }, who })).length === 1, "damage view");
+  ok(ruby(rankSection(alchemySteps(alch, fresh()), "metins", px, 0, { by: "bonus", stats: { attack: 2500 }, who })).length === 0, "bonus view");
+});
+check("permanent items with an attack value, attack speed or critical chance are steps in the damage view", () => {
+  const more = { ...damage, permanent: damage.permanent.concat([{ name: "Blue dew (Permanent)", vnum: 227066, gain: { attack: 30 } }, { name: "Green potion (Permanent)", vnum: 227070, gain: { attack: 20, speed: 10 } }, { name: "Critical strike", vnum: 202174, gain: { crit: 5 } }]) };
+  const mine = ["Blue dew (Permanent)", "Green potion (Permanent)", "Critical strike"];
+  // made up here, whatever the fixture lists for them
+  const data2 = { ...more, permanent: more.permanent.filter((x, i) => !mine.includes(x.name) || i >= damage.permanent.length) };
+  const st = newSteps(data2, fresh()), by = n => st.find(x => x.id === "perm:" + n);
+  near(damageGain({ attack: 2000 }, by("Green potion (Permanent)").gain, "metins", {}, RULES), 2);   // 20 + 10 × 2
+  near(damageGain({ attack: 2000 }, by("Blue dew (Permanent)").gain, "metins", {}, RULES), 1.5);
+  near(damageGain({ crit: 100 }, by("Critical strike").gain, "bosses", {}, RULES), 1);
+  ok(permanentItems(data2).filter(x => x.name === "Green potion (Permanent)").some(x => x.sets.includes("Herbalist") && x.gain.speed === 10), "the set's item carries the bonus");
+  const px = n => (n === "Yang" ? 1 : 1000), opts = { by: "damage", stats: { attack: 2000, crit: 100 }, rules: RULES };
+  const ranked = rankSection(st, "metins", px, 0, opts).ranked.map(e => e.step.id);
+  ok(mine.every(n => ranked.includes("perm:" + n)), "ranked with the game's conversions: " + ranked.join());
+  const bare = rankSection(st, "metins", px, 0, { ...opts, rules: undefined }).ranked.map(e => e.step.id);
+  ok(bare.includes("perm:Blue dew (Permanent)") && !bare.includes("perm:Critical strike"), "without them a critical chance above 100% is worth nothing: " + bare.join());
+  // the calculation lists them under the permanent items
+  const s = fresh(); for (const n of mine) s.ext.perms[n] = true;
+  ok(same(part(now(s, data2), "perm"), { attack: 50, speed: 10, crit: 5 }), JSON.stringify(part(now(s, data2), "perm")));
 });
 check("added up, doing a step the tab offers raises the total by what the step says", () => {
   const world = { byName: data.byName, allm: data.allm, pity: data.pity };
@@ -988,7 +1075,7 @@ check("talismans: the data is used only with all six items, and the set levels c
   const tal = talismanData(stoned, data.byName);
   ok(tal && same(Object.keys(tal.items), TALISMANS) && TALISMANS.every(k => data.byName[tal.items[k]].cat === "Talisman" && tal.top[k] === 25), JSON.stringify(tal && tal.items));
   ok(tal.sets.map(x => x.level).join() === "5,10,15,20,25", "set levels: " + tal.sets.map(x => x.level).join());
-  ok(talismanData(damage, data.byName) === null && talismanData({ talismans: "x" }, data.byName) === null && talismanData({ talismans: { items: [] } }, data.byName) === null, "no usable data");
+  ok(talismanData(plain, data.byName) === null && talismanData({ talismans: "x" }, data.byName) === null && talismanData({ talismans: { items: [] } }, data.byName) === null, "no usable data");
   ok(talismanData({ talismans: { ...talismanRow, items: { ...talismanRow.items, wind: "Talisman of another server" } } }, data.byName) === null, "an item this site does not have");
   ok(same(talismanData({ talismans: { items: talismanRow.items } }, data.byName).sets, []), "no set list");
 });

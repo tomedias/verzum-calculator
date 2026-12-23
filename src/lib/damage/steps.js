@@ -15,12 +15,12 @@ import { effectivePity } from "../pity.js";
 // What one of an item costs: its crafting recipe when there is one (damage.recipes), else the item itself.
 const itemLine = (recipes, name) => (recipes[name] ? { ...recipes[name] } : { yang: 0, items: [[name, 1]] });
 
-// bonuses that are a plain number, not a percentage: an attack value and the four stats
-const STAT_POINTS = new Set(["attack", "str", "int", "dex", "vit"]);
+// bonuses that are a plain number, not a percentage: an attack value, attack speed and the four stats
+const STAT_POINTS = new Set(["attack", "speed", "str", "int", "dex", "vit"]);
 export const SECTIONS = ["monsters", "metins", "bosses", "dungeons"];
 // The sections (and stats) a bonus map has something for, in this order: the database does not keep the order of an
 // object's keys. Ones the page does not know come last.
-const BONUS_ORDER = [...SECTIONS, "avg", "mm", "attack", "str", "int", "dex", "vit"];
+const BONUS_ORDER = [...SECTIONS, "avg", "mm", "atkPct", "attack", "speed", "crit", "critDmg", "str", "int", "dex", "vit"];
 export const bonusSections = gain => BONUS_ORDER.filter(k => k in gain).concat(Object.keys(gain).filter(k => !BONUS_ORDER.includes(k)).sort());
 // How one of those reads on a tile or in a tooltip: the text key of its name (the four sections have short names of
 // their own, everything else is named as in "Your bonuses now") and its unit: stat points (Strength +12) and an
@@ -29,15 +29,21 @@ export const gainLabel = key => ({ key: (SECTIONS.includes(key) ? "dmg.sec." : "
 export const SKILL_MASTER_LEVEL = 103;   // the Skill Master set opens at this level (from the game, not on the wiki)
 
 // Which of the four sections a bonus text is about, or null; "mm" (magic/melee attack) and "avg" (average damage)
-// help against every target, and so does "attack": an attack value as a plain number ("Attack Value +50", a
-// biologist reward), which the damage view counts over the player's attack. "Attack Value +10%" is not one: how
-// that percentage counts is not known. All races (PvP), half-humans, elements, Razador/Nemere and defence never count.
+// help against every target, and so do the ones only the damage view counts (lib/damage/rank.js damageGain):
+// "attack", an attack value as a plain number ("Attack Value +50", "Attack value (PvM) +50"), over the player's
+// attack; "atkPct", a percentage of it ("Attack Value +10%"); "speed", attack speed, which the game turns into
+// attack value; "crit" and "critDmg", the chance of a critical hit and the critical attack bonus.
+// All races (PvP), half-humans, elements, Razador/Nemere, piercing hits and defence never count.
 export function sectionOf(text) {
   const s = String(text || "");
   if (/all races|half|element|razador|nemere|defen/i.test(s)) return null;
   if (/magic\/melee attack/i.test(s)) return "mm";
   if (/^\s*average damage/i.test(s)) return "avg";
-  if (/^\s*attack value\s*\+?\s*\d+(\.\d+)?\s*$/i.test(s)) return "attack";
+  if (/^\s*attack value(\s*\(pvm\))?\s*\+?\s*\d+(\.\d+)?\s*$/i.test(s)) return "attack";
+  if (/^\s*attack value\s*\+?\s*\d+(\.\d+)?\s*%/i.test(s)) return "atkPct";
+  if (/^\s*attack speed\b/i.test(s)) return "speed";
+  if (/^\s*chance of critical hit\b/i.test(s)) return "crit";
+  if (/^\s*critical attack bonus\b/i.test(s)) return "critDmg";
   // the four stats as points ("Strength +12"), never the "Strength against …" bonuses
   const stat = s.match(/^\s*(strength|intelligence|dexterity|vitality)\s*[+-]?\s*\d/i);
   if (stat) return { strength: "str", intelligence: "int", dexterity: "dex", vitality: "vit" }[stat[1].toLowerCase()];
@@ -54,9 +60,9 @@ export function pctOf(text) {
   return m ? +m[1] : 0;
 }
 
-// "Attack Value +50" -> 50, "Strength +12" -> 12: the number a plain bonus ends with.
+// "Attack Value +50" -> 50, "Strength +12" -> 12, "Attack Speed +5%" -> 5: the number a plain bonus ends with.
 export function plainOf(text) {
-  const m = String(text || "").match(/(\d+(?:\.\d+)?)\s*$/);
+  const m = String(text || "").match(/(\d+(?:\.\d+)?)\s*%?\s*$/);
   return m ? +m[1] : 0;
 }
 
@@ -209,7 +215,7 @@ export function newSteps(damage, settings) {
 
 // Every permanent item the page knows: those that give damage (damage.permanent, with what each adds over its
 // free Bronze version) and the other items of the Herbalist and Blessing of the Sea sets (no damage of their own).
-// [{ name, vnum, gain, sets: [set names] }], in game order: dragon god items, dews, potions, fish.
+// [{ name, vnum, gain, sets: [set names] }], in game order: dragon god items, the strikes, dews, potions, fish.
 // An item's name as a small tile shows it: without the note in brackets at its end ("Red dew (Permanent)" is
 // "Red dew"; the tiles sit under a heading that already says they are the permanent ones).
 export const tileName = name => String(name).replace(/\s*\([^()]*\)\s*$/, "");
@@ -222,7 +228,7 @@ export function permanentItems(damage) {
     if (!x) list.push(x = { name: n, vnum: (damage.itemVnums || {})[n] || 0, gain: {}, sets: [] });
     x.sets.push(s.name);
   }
-  const kind = x => (/dragon god/i.test(x.name) ? 0 : /dew/i.test(x.name) ? 1 : /potion/i.test(x.name) ? 2 : /fish/i.test(x.name) ? 3 : 4);
+  const kind = x => (/dragon god/i.test(x.name) ? 0 : /strike/i.test(x.name) ? 1 : /dew/i.test(x.name) ? 2 : /potion/i.test(x.name) ? 3 : /fish/i.test(x.name) ? 4 : 5);
   const at = x => { const i = ref.indexOf(x.name); return i < 0 ? ref.length : i; };
   return list.sort((a, b) => kind(a) - kind(b) || at(a) - at(b) || a.name.localeCompare(b.name));
 }
