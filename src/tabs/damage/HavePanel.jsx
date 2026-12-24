@@ -3,7 +3,7 @@ import { useApp } from "../../store/useApp.js";
 import LevelSelect from "../../components/LevelSelect.jsx";
 import CommitInput from "../../components/CommitInput.jsx";
 import { PASSIVE_LEVELS } from "../../lib/bills.js";
-import { sectionOf, permanentItems, bonusSections, gainLabel, tileName, SECTIONS } from "../../lib/damage/steps.js";
+import { sectionOf, permanentItems, bonusSections, gainLabel, tileName, attackMiddle, SECTIONS } from "../../lib/damage/steps.js";
 import Icon from "../../components/Icon.jsx";
 import { parseNum, short } from "../../lib/format.js";
 import EquipPanel from "./EquipPanel.jsx";
@@ -19,7 +19,8 @@ const raise = (pair, v) => { pair[0] = v; if (pair[1] < v) pair[1] = v; };   // 
 // level, `[0]`), plus the Damage tab's own (level, pet level, rank, permanent items, Skill Master).
 const STAT_KEYS = ["monsters", "metins", "bosses", "dungeons", "avg", "mm"];
 const CRIT_KEYS = ["crit", "critDmg"];   // the chance of a critical hit (it may be above 100%) and the critical attack bonus
-const POINT_KEYS = ["attack", "str", "int", "dex", "vit"];   // not %: attack value and stat points
+const POINT_KEYS = ["str", "int", "dex", "vit"];   // not %: stat points
+const ATTACK_KEYS = ["atkMin", "atkMax"];   // the attack range of the character window; the page counts its middle (stats.attack)
 
 export default function HavePanel() {
   const t = useT();
@@ -63,6 +64,16 @@ export default function HavePanel() {
           {beta && <button type="button" className="btn dmg-now-button" id="dmg-now-button" aria-expanded={showNow} aria-controls="dmg-now" onClick={() => setShowNow(v => !v)}>{t(showNow ? "dmg.now.hide" : "dmg.now.button")}</button>}
           {/* attack and stat points: stat items (fish, jewellery) turn into attack and hit rating from these */}
           <p className="sub dmg-extra">{t("dmg.pointsHelp")}</p>
+          {/* the attack as the window shows it, lowest to highest: the middle is worked out here and kept with them */}
+          <div className="dmg-field" role="group" aria-label={t("dmg.stat.atkRange")}>
+            <span>{t("dmg.stat.atkRange")}</span>
+            <span className="dmg-range">
+              {ATTACK_KEYS.map((k, i) => [i > 0 && <span key="to" aria-hidden="true">–</span>,
+                <CommitInput key={k} id={"dmg-stat-" + k} type="number" step="1" min="0" aria-label={t("dmg.stat." + k)} value={E.stats[k]}
+                  onCommit={text => { const v = Math.floor(+text); if (text !== "" && v >= 0) update(s => { const st = s.ext.stats; st[k] = v; st.attack = attackMiddle(st.atkMin, st.atkMax); }); }} />])}
+            </span>
+          </div>
+          {E.stats.attack > 0 && <p className="sub dmg-extra" id="dmg-attack-middle">{t("dmg.atkAvg", { avg: E.stats.attack.toLocaleString("en-US", { maximumFractionDigits: 1 }) })}</p>}
           {POINT_KEYS.map(k => row(t("dmg.stat." + k), <CommitInput id={"dmg-stat-" + k} type="number" step="1" min="0" value={E.stats[k]}
             onCommit={text => { const v = Math.floor(+text); if (text !== "" && v >= 0) update(s => { s.ext.stats[k] = v; }); }} />, k))}
           {/* the skill group: its buffs count at P (lib/damage/rank.js GROUP_BUFFS); the class is chosen in the equipment */}

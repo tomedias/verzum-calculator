@@ -72,6 +72,9 @@ const gainOf = texts => {
   return g;
 };
 const ext = settings => settings.ext || {};
+// The attack the damage view counts over: the middle of the range the character window shows ("2,300 - 2,714").
+// With one end only, that end; with nothing typed, 0.
+export const attackMiddle = (lo, hi) => { const a = +lo > 0 ? +lo : 0, b = +hi > 0 ? +hi : 0; return a && b ? (a + b) / 2 : a || b; };
 const levelGate = (need, have) => ({ kind: "level", need, have });
 
 // Skill levels 1..10 of a pet or mount skill. key: "pet" or "mount"; state: [[current, target], ...].

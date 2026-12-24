@@ -1,6 +1,6 @@
 // The user's settings: starting values, and reading saved settings back in safely.
 import { HIT_DEFAULTS, WEAPONS } from "../lib/hit.js";
-import { STONES, TALISMANS, talismanData, WEAPON_CAT, WEAPON_AVG } from "../lib/damage/steps.js";
+import { STONES, TALISMANS, talismanData, WEAPON_CAT, WEAPON_AVG, attackMiddle } from "../lib/damage/steps.js";
 import { cleanOthers } from "../lib/compare.js";
 
 export const clone = o => JSON.parse(JSON.stringify(o));
@@ -72,7 +72,7 @@ export function defaultSettings(data) {
       // the player's current bonuses in % (for the damage gain), and how the sections sort: "bonus" or "damage"
       // attack: the character window's (average); str/int/dex/vit: stat points; group: the skill group (0 or 1), whose
       // buffs count at P (see GROUP_BUFFS in lib/damage/rank.js)
-      stats: { monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0, crit: 0, critDmg: 0, attack: 0, str: 0, int: 0, dex: 0, vit: 0 }, sortBy: "bonus", group: 0,
+      stats: { monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0, crit: 0, critDmg: 0, atkMin: 0, atkMax: 0, attack: 0, str: 0, int: 0, dex: 0, vit: 0 }, sortBy: "bonus", group: 0,
       hit: { ...HIT_DEFAULTS, rates: {} },   // the Hit damage page's values (lib/hit.js); its own rates object
       // equipment the player has, per slot (see EQUIP_SLOTS in lib/damage/steps.js): item name ("" for none) and level
       alchemy: { diamond: 0, ruby: 0, jade: 0, sapphire: 0, garnet: 0, onyx: 0 },   // dragon stone grade 0-6 (see lib/damage/steps.js)
@@ -133,6 +133,12 @@ export function mergeSettings(current, saved, data) {
     if (whole(se.cls, 0, 3)) state.ext.cls = se.cls;   // the class: 0 Warrior, 1 Ninja, 2 Sura, 3 Shaman (-1 none)
     state.ext.stats = { ...d.ext.stats };
     if (se.stats && typeof se.stats === "object") for (const k in state.ext.stats) if (typeof se.stats[k] === "number" && isFinite(se.stats[k])) state.ext.stats[k] = se.stats[k];
+    // the attack is typed as its range (atkMin, atkMax) and counted at the middle (attack). Settings saved before the
+    // range have the middle only: it then stands for both ends
+    const st = state.ext.stats;
+    for (const k of ["atkMin", "atkMax"]) if (!(st[k] >= 0)) st[k] = 0;
+    if (st.atkMin > 0 || st.atkMax > 0) st.attack = attackMiddle(st.atkMin, st.atkMax);
+    else if (st.attack > 0) st.atkMin = st.atkMax = st.attack;
     if (se.sortBy === "damage" || se.sortBy === "bonus") state.ext.sortBy = se.sortBy;
     if (se.group === 0 || se.group === 1) state.ext.group = se.group;
     state.ext.ownSkins = d.ext.ownSkins.map((v, i) => (Array.isArray(se.ownSkins) && se.ownSkins[i] === true) || v);

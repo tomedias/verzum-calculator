@@ -32,7 +32,10 @@ export function applyShared(settings, data, priceRows, settingRows, itemRows, pi
     if (r.name === GAYA_ROW) { if (!("Gaya" in s.over)) s.gaya = v; continue; }
     if (recipes[r.name] || leftOut.includes(r.name)) continue;   // crafted (priced by its recipe) or left out: no row
     if (!allm.includes(r.name)) { xmats.push(r.name); allm.push(r.name); }
-    if (!(r.name in s.over)) s.prices[r.name] = v;
+    // a price the visitor changed in this browser stays theirs (signed in or not): the shared one never replaces it.
+    // It is taken from `over` itself, since a name only these rows bring had no price of its own when the saved
+    // settings were read
+    s.prices[r.name] = r.name in s.over ? s.over[r.name] : v;
   }
   const cfg = Object.fromEntries(settingRows.map(r => [r.key, r.value]));
   if (!s.localCfg && cfg.rules && cfg.rules.rules) {

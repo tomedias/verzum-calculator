@@ -3,7 +3,7 @@ import en from "../src/i18n/en.js";
 import pt from "../src/i18n/pt.js";
 import { computeChain, evoChain, bonusOf } from "../src/lib/logic.js";
 import { applyShared } from "../src/store/shared.js";
-import { SECTIONS, sectionOf, pctOf, plainOf, existingSteps, newSteps, allSteps, permanentItems, stoneBonus, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, canWield, weaponOf, weaponSquares, WEAPON_CAT, WEAPON_AVG, STONES, TALISMANS, talismanData, talismanSet, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
+import { SECTIONS, sectionOf, pctOf, plainOf, existingSteps, newSteps, allSteps, permanentItems, stoneBonus, attackMiddle, equipmentSteps, EQUIP_SLOTS, CLASSES, canWear, canWield, weaponOf, weaponSquares, WEAPON_CAT, WEAPON_AVG, STONES, TALISMANS, talismanData, talismanSet, alchemyItem, alchemySteps, stoneTopLevel, gainLabel, tileName } from "../src/lib/damage/steps.js";
 import { priceOf, bill, bookPassiveLines } from "../src/lib/bills.js";
 import { stepCost, rankSection, bundleRuns, equipRange, levelRange, gainIn, damageGain, TARGETS, columnsFor, statAttack, statEffects, hitRating } from "../src/lib/damage/rank.js";
 import { defaultSettings, mergeSettings } from "../src/store/settings.js";
@@ -703,7 +703,7 @@ check("every entry carries its damage gain on Metins outside and bosses inside d
 });
 check("stats and the sort choice are saved and checked", () => {
   const d = defaultSettings(data);
-  ok(JSON.stringify(d.ext.stats) === JSON.stringify({ monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0, crit: 0, critDmg: 0, attack: 0, str: 0, int: 0, dex: 0, vit: 0 }) && d.ext.sortBy === "bonus", JSON.stringify(d.ext.stats) + d.ext.sortBy);
+  ok(JSON.stringify(d.ext.stats) === JSON.stringify({ monsters: 0, metins: 0, bosses: 0, dungeons: 0, avg: 0, mm: 0, crit: 0, critDmg: 0, atkMin: 0, atkMax: 0, attack: 0, str: 0, int: 0, dex: 0, vit: 0 }) && d.ext.sortBy === "bonus", JSON.stringify(d.ext.stats) + d.ext.sortBy);
   const m = mergeSettings(d, { ext: { stats: { monsters: 161, metins: "x", avg: -5, junk: 3 }, sortBy: "damage" } }, data).ext;
   ok(m.stats.monsters === 161 && m.stats.metins === 0 && m.stats.avg === -5 && !("junk" in m.stats) && m.sortBy === "damage", JSON.stringify(m.stats) + m.sortBy);
   ok(mergeSettings(d, { ext: { sortBy: "fast" } }, data).ext.sortBy === "bonus", "bad sort");
@@ -879,6 +879,20 @@ check('"Attack Value +10%" multiplies the attack: the biologist level 80 mission
   ok(JSON.stringify(existingSteps(extra, damage, fresh()).find(x => x.id === "bio:" + i80).gain) === '{"atkPct":10}', "its step");
   const i40 = extra.biology.findIndex(m => +m.level === 40), g40 = existingSteps(extra, damage, fresh()).find(x => x.id === "bio:" + i40).gain;
   ok(g40.speed === 5 && g40.metins === 3, "the level 40 mission's attack speed is read too: " + JSON.stringify(g40));
+});
+check("the attack is typed as its range and counted at the middle", () => {
+  ok(attackMiddle(2300, 2714) === 2507 && attackMiddle(2714, 2300) === 2507 && attackMiddle(100, 101) === 100.5, "the middle, whichever end comes first");
+  ok(attackMiddle(2300, 0) === 2300 && attackMiddle(0, 2714) === 2714 && attackMiddle("", undefined) === 0 && attackMiddle(-5, "x") === 0, "one end only, or nothing");
+  const d = defaultSettings(data), merged = stats => mergeSettings(d, { ext: { stats } }, data).ext.stats;
+  ok(d.ext.stats.atkMin === 0 && d.ext.stats.atkMax === 0 && d.ext.stats.attack === 0, "nothing typed at first");
+  let m = merged({ atkMin: 2300, atkMax: 2714 });
+  ok(m.attack === 2507 && m.atkMin === 2300 && m.atkMax === 2714, "the range: " + JSON.stringify(m));
+  m = merged({ atkMin: 2300, atkMax: 2714, attack: 9999 });
+  ok(m.attack === 2507, "the range decides, not a middle saved with it: " + m.attack);
+  m = merged({ attack: 2507 });
+  ok(m.attack === 2507 && m.atkMin === 2507 && m.atkMax === 2507, "saved before the range: the middle on both ends, " + JSON.stringify(m));
+  m = merged({ atkMin: -3, atkMax: 2714 });
+  ok(m.atkMin === 0 && m.attack === 2714, "a bad end is dropped: " + JSON.stringify(m));
 });
 check("stat steps rank in the damage view only, and your attack and stats are saved", () => {
   const st = [mk("s", 1, { str: 10 })];

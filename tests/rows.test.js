@@ -50,6 +50,18 @@ check("old saved settings with unknown names still load", () => {
   // the item the site starts on is shown instead, as it always was
   ok(out.settings.sel.item === rows.settings.find(r => r.key === "site").value.start.item && !("No such material" in out.settings.prices), out.settings.sel.item);
 });
+check("a price changed in this browser is the one in use, also for a name only the price rows bring", () => {
+  // what a reload does: the saved settings are read first (they hold the visitor's change), then the rows are laid over
+  const d = baseData(rows), known = d.allm[0], only = "A material only the price rows know";
+  const prices = rows.prices.concat({ name: only, price: 5 });
+  const saved = { prices: { [known]: 111, [only]: 222 }, over: { [known]: 111, [only]: 222 } };
+  const out = applyShared(mergeSettings(defaultSettings(d), saved, d), d, prices, rows.settings, rows.items, rows.pity, []);
+  ok(out.settings.prices[known] === 111, "a material the site knows: " + out.settings.prices[known]);
+  ok(out.data.allm.includes(only) && out.settings.prices[only] === 222, "one from the price rows: " + out.settings.prices[only]);
+  // with no change of the visitor's, the shared price
+  const plain = applyShared(mergeSettings(defaultSettings(d), null, d), d, prices, rows.settings, rows.items, rows.pity, []);
+  ok(plain.settings.prices[only] === 5 && !(only in plain.settings.over), "the shared price: " + plain.settings.prices[only]);
+});
 check("a malformed damage row reads as no damage data", () => {
   for (const bad of [{ rank: [] }, "x", [], { rank: [], temporary: [], sets: {} }]) {
     const d = baseData(withRow("damage", bad));
