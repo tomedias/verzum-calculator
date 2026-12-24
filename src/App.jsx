@@ -76,13 +76,15 @@ function Page() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  // a tab starts over for another character, so nothing typed or opened for the last one stays on screen
+  const character = useApp(s => s.settings.cur);
   const View = VIEWS[tab];
   return (
     <>
       <Header tab={tab} tabs={tabs} />
       <DbBar />
       <main className="view on" id={"view-" + tab}>
-        <ErrorBoundary key={tab}><View /></ErrorBoundary>
+        <ErrorBoundary key={tab + ":" + character}><View /></ErrorBoundary>
       </main>
       <footer style={{ padding: "0 20px 28px", color: "var(--mute)", fontSize: 13, maxWidth: "80ch" }}>
         {t("app.footer")}

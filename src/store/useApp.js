@@ -1,7 +1,7 @@
 // The one store for the whole page (zustand). Components read from it with useApp(s => s.something)
 // and change it by calling the actions below.
 import { create } from "zustand";
-import { clone, defaultSettings, mergeSettings } from "./settings.js";
+import { clone, defaultSettings, mergeSettings, switchChar, addChar, renameChar, removeChar } from "./settings.js";
 import { baseData, missingRows } from "./rows.js";
 import { languagesOf } from "../lib/site.js";
 import { applyShared, makePublished, GAYA_ROW } from "./shared.js";
@@ -173,6 +173,12 @@ export const useApp = create((set, get) => {
     resetSettings() {
       set({ settings: defaultSettings(get().data) });
     },
+    // ----- characters: each keeps its own "what you have" (see store/settings.js)
+    switchChar(i) { get().update(s => { switchChar(s, i); }); },
+    // opts: { name, copy }; copy starts it with what the character in use has
+    addChar(opts) { get().update(s => { addChar(s, get().data, opts); }); },
+    renameChar(i, name) { get().update(s => { renameChar(s, i, name); }); },
+    removeChar(i) { get().update(s => { removeChar(s, i); }); },
 
     // ----- shared database
     // "Save prices to database" on the Prices tab: an editor sends the prices changed in this browser to the
@@ -283,9 +289,23 @@ export const useApp = create((set, get) => {
   };
 });
 
+// Another tab of this page saved its settings: take them over. Each tab holds the settings and saves them whole, so
+// without this the tab that saves last would undo the other's work (a character added there would be gone).
+let fromOtherTab = false;
+if (typeof window !== "undefined") window.addEventListener("storage", e => {
+  if (e.key !== KEY || !e.newValue) return;
+  const { data, boot } = useApp.getState();
+  if (boot !== "ready") return;
+  let saved;
+  try { saved = JSON.parse(e.newValue); } catch (err) { return; }
+  fromOtherTab = true;
+  try { useApp.setState({ settings: mergeSettings(defaultSettings(data), saved, data) }); } finally { fromOtherTab = false; }
+});
+
 // Keep the settings in this browser, so they are still there next time.
 useApp.subscribe((state, before) => {
   if (!state.settings || state.settings === before.settings) return;
+  if (fromOtherTab) return;   // they are what the browser already holds
   if (fromCopy && state.settings === fromCopy.settings) return;   // built from the copy, not changed by the visitor
   try { localStorage.setItem(KEY, JSON.stringify(state.settings)); } catch (e) {}
 });

@@ -2,6 +2,7 @@ import { useT, LANGUAGES } from "../i18n/index.jsx";
 import { useApp } from "../store/useApp.js";
 import { safeAddress, languagesOf } from "../lib/site.js";
 import Account from "./Account.jsx";
+import Characters from "./Characters.jsx";
 import InstallButton from "./InstallButton.jsx";
 
 // tabs: the ones the site offers (App works them out).
@@ -24,6 +25,7 @@ export default function Header({ tab, tabs }) {
       </nav>
       <div className="topright">
         <InstallButton />
+        <Characters />
         <Account />
         <div className="chips lang" role="group" aria-label={t("app.language")}>
           {languagesOf(site, Object.keys(LANGUAGES)).map(code => (

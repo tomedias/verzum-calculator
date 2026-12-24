@@ -3,17 +3,21 @@ import { useApp } from "../store/useApp.js";
 import Icon from "../components/Icon.jsx";
 import CopyCode from "../components/CopyCode.jsx";
 import { profileOf, fromCode, compareProfiles, tally, MAX_OTHERS, NAME_LENGTH } from "../lib/compare.js";
+import { otherChars } from "../store/settings.js";
+import { charLabel } from "../components/Characters.jsx";
 import { CLASSES, alchemyItem, tileName } from "../lib/damage/steps.js";
 import { PASSIVE_LEVELS } from "../lib/bills.js";
 import { useT, useName } from "../i18n/index.jsx";
 
 // The Compare tab: what you have (the Damage tab's "What you have" card) next to what another player has. The other
 // player's side comes from a code they copied on their Damage tab; pasted codes are kept in this browser
-// (settings.others). The reading and the comparison are in lib/compare.js.
+// (settings.others). The user's other characters (settings.chars) are listed first, read as they are, with no code.
+// The reading and the comparison are in lib/compare.js.
 export default function Compare() {
   const t = useT();
   const ext = useApp(s => s.settings.ext);
   const others = useApp(s => s.settings.others) || [];
+  const chars = useApp(s => s.settings.chars), cur = useApp(s => s.settings.cur);
   const data = useApp(s => s.data);
   const { update } = useApp.getState();
   const [text, setText] = useState(""), [name, setName] = useState("");
@@ -21,9 +25,13 @@ export default function Compare() {
   const [picked, setPicked] = useState(0);      // which saved player is shown
   const [onlyDiff, setOnlyDiff] = useState(false);
 
-  const at = Math.min(picked, others.length - 1), other = others[at];
+  // who can be compared with: the user's other characters, then the pasted players (i: the position in `others`)
+  const own = useMemo(() => otherChars({ chars, cur }), [chars, cur]);
+  const players = [...own.map(c => ({ name: charLabel(t, c.name, c.index), ext: c.ext })), ...others.map((o, i) => ({ name: o.name, code: o.code, i }))];
+  const at = Math.min(picked, players.length - 1), other = players[at];
   const mine = useMemo(() => profileOf(ext, data), [ext, data]);
-  const theirs = useMemo(() => (other ? fromCode(other.code, data) : null), [other, data]);
+  const otherExt = other && other.ext, otherCode = other && other.code;
+  const theirs = useMemo(() => (otherExt ? { profile: profileOf(otherExt, data), dropped: 0 } : otherCode ? fromCode(otherCode, data) : null), [otherExt, otherCode, data]);
   const groups = useMemo(() => (theirs && theirs.profile ? compareProfiles(mine, theirs.profile, data) : null), [mine, theirs, data]);
   const count = groups && tally(groups);
 
@@ -34,13 +42,13 @@ export default function Compare() {
     if (r.error) return setNote({ key: "cmp.err." + r.error, bad: true });
     const called = name.trim().slice(0, NAME_LENGTH) || t("cmp.player", { n: others.length + 1 });
     update(s => { s.others = [...(s.others || []), { name: called, code: r.code }]; });
-    setPicked(others.length);
+    setPicked(players.length);
     setText(""); setName("");
     setNote(r.dropped ? { key: "cmp.dropped", vars: { n: r.dropped }, bad: true } : { key: "cmp.added", vars: { name: called } });
   };
   const remove = i => {
     update(s => { s.others.splice(i, 1); });
-    setPicked(p => (i < p ? p - 1 : p));
+    setPicked(p => (own.length + i < p ? p - 1 : p));
     setNote(null);
   };
 
@@ -72,12 +80,12 @@ export default function Compare() {
           {groups && <label><input type="checkbox" id="cmp-only-diff" checked={onlyDiff} onChange={ev => setOnlyDiff(ev.target.checked)} /> {t("cmp.onlyDiff")}</label>}
         </div>
         <div className="pad">
-          {others.length === 0 ? <p className="mute" id="cmp-none">{t("cmp.none")}</p> : (
+          {players.length === 0 ? <p className="mute" id="cmp-none">{t("cmp.none")}</p> : (
             <ul className="cmp-players">
-              {others.map((o, i) => (
-                <li key={i}>
-                  <button type="button" className="chip" aria-pressed={i === at} onClick={() => setPicked(i)}>{o.name}</button>
-                  <button type="button" className="cmp-x" aria-label={t("cmp.remove", { name: o.name })} title={t("cmp.remove", { name: o.name })} onClick={() => remove(i)}>×</button>
+              {players.map((o, k) => (
+                <li key={k} className={o.ext ? "cmp-own" : undefined}>
+                  <button type="button" className="chip" aria-pressed={k === at} onClick={() => setPicked(k)}>{o.name}{o.ext && <> <span className="cmp-own-tag">{t("cmp.yours")}</span></>}</button>
+                  {!o.ext && <button type="button" className="cmp-x" aria-label={t("cmp.remove", { name: o.name })} title={t("cmp.remove", { name: o.name })} onClick={() => remove(o.i)}>×</button>}
                 </li>
               ))}
             </ul>

@@ -90,6 +90,9 @@ export function defaultSettings(data) {
     plans: d.plans,    // per item: { picks: { level: scroll } }
     filt: { cat: "", cls: "", q: "" },
     others: [],        // the Compare tab's other players: [{ name, code }] (lib/compare.js)
+    // the user's characters, and which one is in use: see "characters" at the end of this file
+    chars: [{ name: "" }],
+    cur: 0,
   };
 }
 
@@ -215,5 +218,66 @@ export function mergeSettings(current, saved, data) {
   state.others = cleanOthers(saved.others);
   state.localCfg = !!saved.localCfg;
   if (!data.byName[state.sel.item]) state.sel = d.sel;
+  // characters: the one in use is the settings themselves (read above); the others are checked the same way
+  const chars = Array.isArray(saved.chars) ? saved.chars.filter(c => c && typeof c === "object").slice(0, MAX_CHARS) : [];
+  state.cur = Number.isInteger(saved.cur) && saved.cur >= 0 && saved.cur < chars.length ? saved.cur : 0;
+  state.chars = chars.length ? chars.map((c, i) => ({ name: charName(c.name), ...(i === state.cur ? {} : cleanChar(c, data)) })) : [{ name: "" }];
   return state;
 }
+
+// ----- characters
+// The settings hold one character at a time: ext, have and budget are those of the character in use. The others wait
+// in settings.chars, which lists every character in order: { name } for the one in use (settings.cur is its position)
+// and { name, ext, have, budget } for the rest. Prices, rules and everything else are the same for all of them.
+// A name may be empty: the page then shows "Character 2" in its language.
+export const MAX_CHARS = 20, CHAR_NAME = 30;
+const OWN = ["ext", "have", "budget"];   // what each character keeps for itself
+const KEPT = ["craft", "sortBy"];        // the parts of ext that are not about a character: they stay when switching
+
+const charName = name => (typeof name === "string" ? name.trim().slice(0, CHAR_NAME) : "");
+// A waiting character's values, checked like saved settings are.
+function cleanChar(c, data) {
+  const m = mergeSettings(defaultSettings(data), { ext: c.ext, have: c.have, budget: c.budget }, data);
+  return { ext: m.ext, have: m.have, budget: m.budget };
+}
+// These change the settings they are given, as the store's update does.
+// Puts the character in use back in the list, with its values.
+function park(s) {
+  for (const k of OWN) s.chars[s.cur][k] = s[k];
+}
+// Makes the character at position i the one in use.
+function wake(s, i) {
+  const c = s.chars[i], kept = KEPT.map(k => s.ext[k]);
+  for (const k of OWN) { s[k] = c[k]; delete c[k]; }
+  KEPT.forEach((k, n) => { s.ext[k] = kept[n]; });
+  s.cur = i;
+}
+export function switchChar(s, i) {
+  if (i === s.cur || !s.chars[i]) return;
+  park(s);
+  wake(s, i);
+}
+// Adds a character and makes it the one in use: empty, or with copy a copy of the one in use. False when the list is full.
+export function addChar(s, data, { name = "", copy = false } = {}) {
+  if (s.chars.length >= MAX_CHARS) return false;
+  const d = copy ? s : defaultSettings(data);
+  const values = clone({ ext: d.ext, have: d.have, budget: d.budget });
+  park(s);
+  s.chars.push({ name: charName(name), ...values });
+  wake(s, s.chars.length - 1);
+  return true;
+}
+export function renameChar(s, i, name) {
+  if (s.chars[i]) s.chars[i].name = charName(name);
+}
+// Deletes a character with everything filled in for it. Deleting the one in use puts the one before it in use
+// (the next one for the first). False for the last character, which stays.
+export function removeChar(s, i) {
+  if (s.chars.length < 2 || !s.chars[i]) return false;
+  if (i === s.cur) wake(s, i ? i - 1 : 1);
+  s.chars.splice(i, 1);
+  if (s.cur > i) s.cur--;
+  return true;
+}
+// The characters not in use, for the Compare tab: [{ index, name, ext }].
+export const otherChars = s => s.chars.map((c, index) => ({ index, name: c.name, ext: c.ext })).filter(c => c.index !== s.cur);
