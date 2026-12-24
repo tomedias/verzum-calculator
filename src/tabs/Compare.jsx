@@ -12,6 +12,7 @@ import { useT, useName } from "../i18n/index.jsx";
 // The Compare tab: what you have (the Damage tab's "What you have" card) next to what another player has. The other
 // player's side comes from a code they copied on their Damage tab; pasted codes are kept in this browser
 // (settings.others). The user's other characters (settings.chars) are listed first, read as they are, with no code.
+// A code made before weapons and talismans were in it does not say them: those rows are left out, with a note.
 // The reading and the comparison are in lib/compare.js.
 export default function Compare() {
   const t = useT();
@@ -32,7 +33,7 @@ export default function Compare() {
   const mine = useMemo(() => profileOf(ext, data), [ext, data]);
   const otherExt = other && other.ext, otherCode = other && other.code;
   const theirs = useMemo(() => (otherExt ? { profile: profileOf(otherExt, data), dropped: 0 } : otherCode ? fromCode(otherCode, data) : null), [otherExt, otherCode, data]);
-  const groups = useMemo(() => (theirs && theirs.profile ? compareProfiles(mine, theirs.profile, data) : null), [mine, theirs, data]);
+  const groups = useMemo(() => (theirs && theirs.profile ? compareProfiles(mine, theirs.profile, data, theirs.old) : null), [mine, theirs, data]);
   const count = groups && tally(groups);
 
   const add = ev => {
@@ -97,6 +98,7 @@ export default function Compare() {
                 {count.a + count.b + count.other === 0 ? t("cmp.allSame") : t("cmp.summary", { a: count.a, b: count.b, same: count.same, name: other.name }) + (count.other ? " " + t("cmp.summaryOther", { n: count.other }) : "")}
               </p>
               {theirs.dropped > 0 && <p className="cmp-note bad">{t("cmp.dropped", { n: theirs.dropped })}</p>}
+              {theirs.old && <p className="cmp-note" id="cmp-old">{t("cmp.old", { name: other.name })}</p>}
               <Table groups={groups} name={other.name} onlyDiff={onlyDiff} />
             </>
           )}
@@ -149,6 +151,8 @@ function Value({ kind, v }) {
   const none = <span className="mute">—</span>;
   switch (kind) {
     case "pct": return v + "%";
+    case "avg": return v == null ? none : v + "%";
+    case "plus": return v < 0 ? none : "+" + v;
     case "cls": return v < 0 ? none : t("dmg.cls." + CLASSES[v]);
     case "group": return v[0] < 0 ? none : t(`dmg.group.${v[0]}.${v[1]}`);
     case "rank": return t("dmg.rank" + v);
